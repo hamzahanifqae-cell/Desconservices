@@ -1,0 +1,101 @@
+/* Shared, framework-free helpers (safe in server and client components). */
+
+export type Role = 'admin' | 'client' | 'employee';
+export type Urgency = 'Normal' | 'Urgent' | 'Emergency';
+
+export const STATUS: Record<string, string> = {
+  new: 'New', review: 'Under review', assigned: 'Assigned', accepted: 'Accepted', on_way: 'On the way',
+  in_progress: 'In progress', on_hold: 'On hold', completed: 'Completed', closed: 'Closed', cancelled: 'Cancelled',
+};
+// Vuexy palette
+export const STATUS_COLOR: Record<string, string> = { new: '#00bad1', review: '#7367f0', assigned: '#8f85f3', accepted: '#5cafff', on_way: '#00d4ec', in_progress: '#ff9f43', on_hold: '#ea5455', completed: '#28c76f', closed: '#808390', cancelled: '#ff4c51' };
+export const STEPS = ['new', 'assigned', 'accepted', 'on_way', 'in_progress', 'completed', 'closed'];
+export const STEP_LABELS = ['Requested', 'Assigned', 'Accepted', 'On the way', 'Working', 'Done', 'Closed'];
+export const OPEN = ['new', 'review', 'assigned', 'accepted', 'on_way', 'in_progress', 'on_hold'];
+export const ACTIVE_WORK = ['assigned', 'accepted', 'on_way', 'in_progress', 'on_hold'];
+export const SLA_HOURS: Record<string, number> = { Emergency: 4, Urgent: 24, Normal: 72 };
+export const EMP_STATUS: Record<string, [string, 'good' | 'warn' | 'bad']> = { available: ['Available', 'good'], on_job: ['On a job', 'warn'], leave: ['On leave', 'bad'] };
+/** Pakistan's main industrial cities and estates, A–Z (used wherever a city is chosen). */
+export const CITIES = [
+  'Attock', 'Bahawalpur', 'Chakwal', 'Daharki', 'Dera Ghazi Khan', 'Faisalabad', 'Gadoon Amazai', 'Gujranwala', 'Gujrat', 'Gwadar',
+  'Haripur (Hattar)', 'Hub', 'Hyderabad', 'Islamabad', 'Jhelum', 'Karachi', 'Kasur', 'Khanewal', 'Kotri', 'Lahore', 'Mardan',
+  'Mirpur (AJK)', 'Multan', 'Muzaffargarh', 'Nooriabad', 'Nowshera', 'Okara', 'Peshawar', 'Quetta', 'Rahim Yar Khan', 'Rawalpindi',
+  'Sahiwal', 'Sargodha', 'Sheikhupura', 'Sialkot', 'Sukkur', 'Wah Cantt',
+];
+
+export const code = (id: number) => `FF-${id}`;
+export function parseCode(v: string): number | null {
+  const m = v.trim().toUpperCase().match(/^(?:FF-?)?(\d{1,7})$/);
+  return m ? Number(m[1]) : null;
+}
+
+export function stepIndex(s: string) {
+  if (s === 'review') return 0;
+  if (s === 'on_hold') return 4;
+  if (s === 'cancelled') return -1;
+  return STEPS.indexOf(s);
+}
+export function progressPct(s: string) {
+  const i = stepIndex(s);
+  return i < 0 ? 0 : Math.round((i / (STEPS.length - 1)) * 100);
+}
+
+const d = (v: Date | string) => (v instanceof Date ? v : new Date(v));
+export const fmtDate = (v: Date | string) => d(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+export const fmtTime = (v: Date | string) => d(v).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+export const fmtDT = (v: Date | string) => d(v).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export function ago(v: Date | string) {
+  const m = Math.round((Date.now() - d(v).getTime()) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  return `${Math.round(h / 24)} d ago`;
+}
+export const daysUntil = (v: Date | string) => Math.ceil((d(v).getTime() - Date.now()) / 864e5);
+export const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+
+export const COLORS = ['#7367f0', '#28c76f', '#ff9f43', '#00bad1', '#8f85f3', '#ea5455', '#ff4c51', '#4b4b9f'];
+export const initials = (n: string) => n.split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
+export const avatarColor = (n: string) => COLORS[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+
+export type Cert = { name: string; expiresAt: Date | string };
+export function certState(certs: Cert[]): { cls: 'good' | 'warn' | 'bad'; text: string } {
+  if (!certs.length) return { cls: 'warn', text: 'No certificates' };
+  const dmin = Math.min(...certs.map(c => daysUntil(c.expiresAt)));
+  if (dmin < 0) return { cls: 'bad', text: 'Certificate expired' };
+  if (dmin <= 30) return { cls: 'warn', text: `Expires in ${dmin}d` };
+  return { cls: 'good', text: 'Valid' };
+}
+
+/** Response clock: how long the office has to assign the request. */
+export function sla(r: { urgency: string; status: string; createdAt: Date | string; assignedAt?: Date | string | null }) {
+  const target = SLA_HOURS[r.urgency] ?? 72;
+  if (r.status === 'cancelled') return null;
+  if (r.assignedAt) {
+    const took = (d(r.assignedAt).getTime() - d(r.createdAt).getTime()) / 36e5;
+    return took <= target ? { cls: 'good' as const, text: 'Met', icon: 'bi-check2' } : { cls: 'bad' as const, text: 'Missed', icon: 'bi-x' };
+  }
+  const left = target - (Date.now() - d(r.createdAt).getTime()) / 36e5;
+  if (left < 0) return { cls: 'bad' as const, text: `Overdue ${Math.ceil(-left)}h`, icon: 'bi-alarm' };
+  return { cls: left < target / 3 ? 'warn' as const : 'good' as const, text: `${left < 1 ? Math.round(left * 60) + 'm' : Math.floor(left) + 'h'} left`, icon: 'bi-alarm' };
+}
+export function responseHours(r: { createdAt: Date | string; assignedAt?: Date | string | null }) {
+  return r.assignedAt ? (d(r.assignedAt).getTime() - d(r.createdAt).getTime()) / 36e5 : null;
+}
+
+/** Ranks an employee for a request: skill, city, availability, rating, certificates. */
+export function matchScore(e: { skills: string[]; city: string; status: string; rating: number; certs: Cert[] }, catId: string | null, city: string) {
+  let score = 0;
+  const why: [string, string][] = [];
+  if (catId && e.skills.includes(catId)) { score += 40; why.push(['good', 'Right skill']); } else why.push(['bad', 'Different trade']);
+  if (e.city === city) { score += 25; why.push(['good', 'Same city']); } else why.push(['warn', e.city]);
+  if (e.status === 'available') { score += 20; why.push(['good', 'Free now']); } else if (e.status === 'on_job') { score += 5; why.push(['warn', 'On a job']); } else why.push(['bad', 'On leave']);
+  score += Math.max(0, Math.round((e.rating - 4) * 10));
+  const c = certState(e.certs);
+  if (c.cls === 'bad') { score -= 30; why.push(['bad', 'Cert expired']); } else if (c.cls === 'warn') why.push(['warn', 'Cert expiring']); else { score += 5; why.push(['good', 'Certified']); }
+  return { score: Math.max(0, Math.min(100, score)), why, blocked: e.status === 'leave' || c.cls === 'bad' };
+}
+
+/** A database id from a URL or form, or null when it is not a positive whole number (Postgres int range). */
+export const validId = (v: unknown): number | null => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 && n <= 2147483647 ? n : null; };

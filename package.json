@@ -1,0 +1,39 @@
+{
+  "name": "factoryfix",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "tsc --noEmit",
+    "db:push": "drizzle-kit push",
+    "db:seed": "tsx src/db/seed.ts",
+    "db:reset": "drizzle-kit push --force && tsx src/db/seed.ts",
+    "db:studio": "drizzle-kit studio"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "bootstrap": "^5.3.9",
+    "bootstrap-icons": "^1.13.2",
+    "chart.js": "^4.6.3",
+    "drizzle-orm": "^0.45.4",
+    "next": "^16.5.3",
+    "nodemailer": "^10.6.7",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-chartjs-2": "^6.0.0",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "dotenv": "^17",
+    "drizzle-kit": "^0.31",
+    "tsx": "^4.23.16",
+    "typescript": "^5"
+  }
+}

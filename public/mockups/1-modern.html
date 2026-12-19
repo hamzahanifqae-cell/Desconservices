@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Direction 1 · Modern SaaS</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<style>body{font-family:Inter,sans-serif;-webkit-font-smoothing:antialiased}</style></head>
+<body class="bg-white text-zinc-900">
+<div class="flex min-h-screen">
+  <!-- sidebar -->
+  <aside class="w-64 shrink-0 border-r border-zinc-200 bg-zinc-50/60 flex flex-col">
+    <div class="h-14 px-4 flex items-center gap-2.5 border-b border-zinc-200">
+      <div class="size-7 rounded-md bg-zinc-900 grid place-items-center"><i data-lucide="wrench" class="size-4 text-amber-400"></i></div>
+      <div class="leading-tight"><div class="text-sm font-semibold">FactoryFix</div><div class="text-[11px] text-zinc-500">Admin workspace</div></div>
+      <i data-lucide="chevrons-up-down" class="size-4 text-zinc-400 ml-auto"></i>
+    </div>
+    <nav class="p-3 text-sm space-y-0.5">
+      <div class="px-2 pb-1 pt-2 text-[11px] font-medium text-zinc-400">Overview</div>
+      <a class="flex items-center gap-2.5 px-2 py-1.5 rounded-md bg-white shadow-sm ring-1 ring-zinc-200 font-medium"><i data-lucide="layout-dashboard" class="size-4"></i>Dashboard</a>
+      <a class="flex items-center gap-2.5 px-2 py-1.5 rounded-md text-zinc-600 hover:bg-zinc-100"><i data-lucide="inbox" class="size-4"></i>Requests<span class="ml-auto text-[11px] font-medium rounded bg-red-500/10 text-red-600 px-1.5">3</span></a>
+      <a class="flex items-center gap-2.5 px-2 py-1.5 rounded-md text-zinc-600 hover:bg-zinc-100"><i data-lucide="calendar-range" class="size-4"></i>Schedule</a>
+      <div class="px-2 pb-1 pt-4 text-[11px] font-medium text-zinc-400">Operations</div>
+      <a class="flex items-center gap-2.5 px-2 py-1.5 rounded-md text-zinc-600 hover:bg-zinc-100"><i data-lucide="hard-hat" class="size-4"></i>Workforce</a>
+      <a class="flex items-center gap-2.5 px-2 py-1.5 rounded-md text-zinc-600 hover:bg-zinc-100"><i data-lucide="factory" class="size-4"></i>Clients</a>
+      <a class="flex items-center gap-2.5 px-2 py-1.5 rounded-md text-zinc-600 hover:bg-zinc-100"><i data-lucide="layers" class="size-4"></i>Service catalog</a>
+      <a class="flex items-center gap-2.5 px-2 py-1.5 rounded-md text-zinc-600 hover:bg-zinc-100"><i data-lucide="chart-no-axes-column" class="size-4"></i>Reports</a>
+    </nav>
+    <div class="mt-auto p-3"><div class="flex items-center gap-2.5 rounded-lg p-2 hover:bg-zinc-100">
+      <div class="size-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 grid place-items-center text-white text-xs font-semibold">OA</div>
+      <div class="leading-tight text-sm"><div class="font-medium">Operations Admin</div><div class="text-[11px] text-zinc-500">admin@factoryfix.demo</div></div>
+      <i data-lucide="ellipsis-vertical" class="size-4 text-zinc-400 ml-auto"></i></div></div>
+  </aside>
+
+  <main class="flex-1 min-w-0">
+    <header class="h-14 border-b border-zinc-200 px-6 flex items-center gap-4">
+      <div class="text-sm text-zinc-500">Admin <span class="mx-1.5 text-zinc-300">/</span><span class="text-zinc-900 font-medium">Dashboard</span></div>
+      <div class="ml-auto flex items-center gap-2">
+        <button class="h-9 w-72 rounded-md border border-zinc-200 px-3 text-sm text-zinc-400 flex items-center gap-2"><i data-lucide="search" class="size-4"></i>Search requests, people…<kbd class="ml-auto text-[10px] rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5">⌘K</kbd></button>
+        <button class="size-9 rounded-md border border-zinc-200 grid place-items-center relative"><i data-lucide="bell" class="size-4"></i><span class="absolute top-2 right-2 size-1.5 rounded-full bg-red-500"></span></button>
+        <button class="h-9 rounded-md bg-zinc-900 text-white text-sm font-medium px-3 flex items-center gap-1.5"><i data-lucide="plus" class="size-4"></i>New request</button>
+      </div>
+    </header>
+
+    <div class="p-6 space-y-6">
+      <div class="flex items-end justify-between">
+        <div><h1 class="text-2xl font-semibold tracking-tight">Good afternoon, Admin</h1><p class="text-sm text-zinc-500 mt-1">Here's what is happening across your plants today.</p></div>
+        <div class="inline-flex rounded-md border border-zinc-200 p-0.5 text-sm"><button class="px-3 py-1 rounded bg-zinc-100 font-medium">Today</button><button class="px-3 py-1 text-zinc-500">7 days</button><button class="px-3 py-1 text-zinc-500">30 days</button></div>
+      </div>
+
+      <div class="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3">
+        <span class="relative flex size-2.5"><span class="absolute inline-flex size-full rounded-full bg-red-400 opacity-75 animate-ping"></span><span class="relative inline-flex size-2.5 rounded-full bg-red-500"></span></span>
+        <p class="text-sm"><span class="font-semibold text-red-700">Emergency · FF-1009</span> <span class="text-red-900/80">GreenField Foods, Karachi — main air compressor tripped. Packing line stopped.</span></p>
+        <span class="ml-auto text-xs font-medium text-red-700 flex items-center gap-1"><i data-lucide="timer" class="size-3.5"></i>2h 14m to respond</span>
+        <button class="h-8 rounded-md bg-red-600 text-white text-xs font-medium px-3">Assign now</button>
+      </div>
+
+      <div class="grid grid-cols-4 gap-4">
+        <div class="rounded-xl border border-zinc-200 p-5"><div class="flex items-center justify-between text-sm text-zinc-500">Open requests<i data-lucide="inbox" class="size-4"></i></div><div class="mt-3 flex items-end justify-between"><div class="text-3xl font-semibold tracking-tight">8</div><svg width="90" height="32"><path d="M0 26 L15 22 L30 24 L45 16 L60 18 L75 9 L90 11" fill="none" stroke="#18181b" stroke-width="1.5"/></svg></div><div class="mt-2 text-xs text-zinc-500"><span class="text-emerald-600 font-medium">+2</span> since yesterday</div></div>
+        <div class="rounded-xl border border-zinc-200 p-5"><div class="flex items-center justify-between text-sm text-zinc-500">Waiting to assign<i data-lucide="hourglass" class="size-4"></i></div><div class="mt-3 flex items-end justify-between"><div class="text-3xl font-semibold tracking-tight">3</div><svg width="90" height="32"><path d="M0 10 L15 14 L30 12 L45 20 L60 18 L75 22 L90 24" fill="none" stroke="#18181b" stroke-width="1.5"/></svg></div><div class="mt-2 text-xs text-zinc-500">1 emergency · 1 custom</div></div>
+        <div class="rounded-xl border border-zinc-200 p-5"><div class="flex items-center justify-between text-sm text-zinc-500">Engineers available<i data-lucide="hard-hat" class="size-4"></i></div><div class="mt-3 flex items-end justify-between"><div class="text-3xl font-semibold tracking-tight">21<span class="text-lg text-zinc-400">/30</span></div></div><div class="mt-3 h-1.5 rounded-full bg-zinc-100 overflow-hidden flex"><div class="bg-emerald-500 w-[70%]"></div><div class="bg-amber-400 w-[23%]"></div><div class="bg-red-400 w-[7%]"></div></div></div>
+        <div class="rounded-xl border border-zinc-200 p-5"><div class="flex items-center justify-between text-sm text-zinc-500">Response SLA met<i data-lucide="gauge" class="size-4"></i></div><div class="mt-3 flex items-end justify-between"><div class="text-3xl font-semibold tracking-tight">94%</div><svg width="90" height="32"><path d="M0 20 L15 18 L30 19 L45 12 L60 10 L75 8 L90 6" fill="none" stroke="#18181b" stroke-width="1.5"/></svg></div><div class="mt-2 text-xs text-zinc-500">avg. 3.0 h to assign</div></div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-4">
+        <div class="col-span-2 rounded-xl border border-zinc-200">
+          <div class="flex items-center justify-between px-5 pt-5"><div><div class="font-semibold">Requests vs. completed</div><div class="text-sm text-zinc-500">Last 30 days, all plants</div></div><div class="flex gap-4 text-xs text-zinc-500"><span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-zinc-900"></span>Requested</span><span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-amber-400"></span>Completed</span></div></div>
+          <svg viewBox="0 0 700 220" class="w-full h-56 px-2"><defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#18181b" stop-opacity=".14"/><stop offset="1" stop-color="#18181b" stop-opacity="0"/></linearGradient><linearGradient id="g2" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f59e0b" stop-opacity=".25"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></linearGradient></defs>
+            <g stroke="#f4f4f5"><line x1="20" x2="690" y1="40" y2="40"/><line x1="20" x2="690" y1="95" y2="95"/><line x1="20" x2="690" y1="150" y2="150"/><line x1="20" x2="690" y1="200" y2="200"/></g>
+            <path d="M20 150 C70 120 100 135 140 110 S220 70 260 95 S340 60 380 75 S460 40 500 60 S580 30 620 50 S670 45 690 38 L690 200 L20 200 Z" fill="url(#g1)"/>
+            <path d="M20 150 C70 120 100 135 140 110 S220 70 260 95 S340 60 380 75 S460 40 500 60 S580 30 620 50 S670 45 690 38" fill="none" stroke="#18181b" stroke-width="2"/>
+            <path d="M20 175 C70 160 100 168 140 150 S220 120 260 130 S340 105 380 115 S460 90 500 100 S580 75 620 88 S670 80 690 72 L690 200 L20 200 Z" fill="url(#g2)"/>
+            <path d="M20 175 C70 160 100 168 140 150 S220 120 260 130 S340 105 380 115 S460 90 500 100 S580 75 620 88 S670 80 690 72" fill="none" stroke="#f59e0b" stroke-width="2"/>
+            <g fill="#a1a1aa" font-size="11"><text x="20" y="216">Nov 18</text><text x="240" y="216">Nov 28</text><text x="460" y="216">Dec 8</text><text x="650" y="216">Today</text></g></svg>
+        </div>
+        <div class="rounded-xl border border-zinc-200 p-5">
+          <div class="font-semibold">Live activity</div><div class="text-sm text-zinc-500 mb-4">Updates from all portals</div>
+          <ol class="space-y-4 text-sm">
+            <li class="flex gap-3"><div class="size-7 rounded-full bg-red-50 text-red-600 grid place-items-center shrink-0"><i data-lucide="siren" class="size-3.5"></i></div><div><span class="font-medium">Sara Khan</span> reported an emergency<div class="text-xs text-zinc-500">FF-1009 · 1 h ago</div></div></li>
+            <li class="flex gap-3"><div class="size-7 rounded-full bg-zinc-100 grid place-items-center shrink-0"><i data-lucide="message-square" class="size-3.5"></i></div><div><span class="font-medium">Usman Tariq</span> sent a custom request<div class="text-xs text-zinc-500">FF-1008 · 2 h ago</div></div></li>
+            <li class="flex gap-3"><div class="size-7 rounded-full bg-emerald-50 text-emerald-600 grid place-items-center shrink-0"><i data-lucide="check" class="size-3.5"></i></div><div><span class="font-medium">Zainab Hussain</span> completed PLC repair<div class="text-xs text-zinc-500">FF-1003 · 1 d ago</div></div></li>
+            <li class="flex gap-3"><div class="size-7 rounded-full bg-amber-50 text-amber-600 grid place-items-center shrink-0"><i data-lucide="truck" class="size-3.5"></i></div><div><span class="font-medium">Kamran Shah</span> arrived on site<div class="text-xs text-zinc-500">FF-1001 · 5 h ago</div></div></li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-zinc-200">
+        <div class="flex items-center justify-between px-5 py-4"><div class="font-semibold">Needs your action</div><div class="flex gap-2"><button class="h-8 rounded-md border border-zinc-200 px-3 text-xs flex items-center gap-1.5"><i data-lucide="filter" class="size-3.5"></i>Filter</button><button class="h-8 rounded-md border border-zinc-200 px-3 text-xs">View all</button></div></div>
+        <table class="w-full text-sm"><thead class="text-xs text-zinc-500 border-y border-zinc-200 bg-zinc-50/60"><tr><th class="text-left font-medium px-5 py-2.5">Request</th><th class="text-left font-medium">Client</th><th class="text-left font-medium">Priority</th><th class="text-left font-medium">Response clock</th><th class="text-left font-medium">Status</th><th></th></tr></thead>
+          <tbody class="divide-y divide-zinc-100">
+            <tr><td class="px-5 py-3"><div class="font-medium">Breakdown repair</div><div class="text-xs text-zinc-500">FF-1009</div></td><td>GreenField Foods<div class="text-xs text-zinc-500">Karachi</div></td><td><span class="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700"><span class="size-1.5 rounded-full bg-red-500"></span>Emergency</span></td><td><div class="w-32"><div class="flex justify-between text-xs"><span>2h 14m left</span></div><div class="mt-1 h-1 rounded-full bg-zinc-100"><div class="h-1 w-[45%] rounded-full bg-red-500"></div></div></div></td><td><span class="rounded-md border border-zinc-200 px-2 py-0.5 text-xs">New</span></td><td class="pr-5 text-right"><button class="h-8 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white">Assign</button></td></tr>
+            <tr><td class="px-5 py-3"><div class="font-medium">Steam leak in heat exchanger</div><div class="text-xs text-zinc-500">FF-1008 · custom</div></td><td>Northstar Textiles<div class="text-xs text-zinc-500">Faisalabad</div></td><td><span class="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700"><span class="size-1.5 rounded-full bg-amber-500"></span>Urgent</span></td><td><div class="w-32"><div class="text-xs">21h left</div><div class="mt-1 h-1 rounded-full bg-zinc-100"><div class="h-1 w-[12%] rounded-full bg-amber-500"></div></div></div></td><td><span class="rounded-md border border-zinc-200 px-2 py-0.5 text-xs">New</span></td><td class="pr-5 text-right"><button class="h-8 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white">Assign</button></td></tr>
+            <tr><td class="px-5 py-3"><div class="font-medium">Vibration analysis</div><div class="text-xs text-zinc-500">FF-1010</div></td><td>Ravi Steel Works<div class="text-xs text-zinc-500">Lahore</div></td><td><span class="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 px-2 py-0.5 text-xs font-medium text-zinc-600"><span class="size-1.5 rounded-full bg-zinc-400"></span>Normal</span></td><td><div class="w-32"><div class="text-xs">51h left</div><div class="mt-1 h-1 rounded-full bg-zinc-100"><div class="h-1 w-[28%] rounded-full bg-zinc-400"></div></div></div></td><td><span class="rounded-md border border-violet-200 bg-violet-50 text-violet-700 px-2 py-0.5 text-xs">Under review</span></td><td class="pr-5 text-right"><button class="h-8 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white">Assign</button></td></tr>
+          </tbody></table>
+      </div>
+    </div>
+  </main>
+</div>
+<script>lucide.createIcons();</script>
+</body></html>

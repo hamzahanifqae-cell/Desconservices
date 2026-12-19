@@ -1,0 +1,49 @@
+import Link from 'next/link';
+import { getCatalog, getEmployees, getRequests } from '@/lib/queries';
+import { ACTIVE_WORK, OPEN, ago } from '@/lib/format';
+import { Avatar, ClientCell, EmptyRow, ReceivedCell, RequestCell, SlaClock, StatusBadge, Urgency } from '@/components/ui';
+import { AssignButton } from '@/components/forms';
+
+export const metadata = { title: 'Requests' };
+const TABS: [string, string, (r: Awaited<ReturnType<typeof getRequests>>[number]) => boolean][] = [
+  ['all', 'All', () => true], ['new', 'Unassigned', r => ['new', 'review'].includes(r.status)], ['custom', 'Custom', r => r.custom],
+  ['emergency', 'Emergency', r => r.urgency === 'Emergency' && OPEN.includes(r.status)], ['progress', 'In progress', r => ACTIVE_WORK.includes(r.status)],
+  ['done', 'Completed', r => ['completed', 'closed'].includes(r.status)],
+];
+
+export default async function Requests({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string }> }) {
+  const { tab = 'all', q = '' } = await searchParams;
+  const [R, E, catalog] = await Promise.all([getRequests(), getEmployees(), getCatalog()]);
+  const f = TABS.find(t => t[0] === tab) ?? TABS[0];
+  const needle = q.toLowerCase();
+  const rows = R.filter(f[2]).filter(r => !needle || `${r.code} ${r.title} ${r.client.name} ${r.plant.name} ${r.plant.city} ${r.team.map(t => t.name).join(' ')}`.toLowerCase().includes(needle));
+  const cats = catalog.map(c => ({ id: c.id, name: c.name }));
+  return (
+    <div className="card">
+      <div className="card-header d-flex flex-wrap gap-2 align-items-center">
+        <ul className="nav nav-pills">{TABS.map(([id, l, fn]) => (
+          <li className="nav-item" key={id}><Link className={`nav-link py-1 ${tab === id ? 'active' : 'text-dark'}`} href={`/admin/requests?tab=${id}${q ? `&q=${encodeURIComponent(q)}` : ''}`}>{l} <span className="badge bg-light text-dark">{R.filter(fn).length}</span></Link></li>
+        ))}</ul>
+        <form className="ms-auto" action="/admin/requests"><input type="hidden" name="tab" value={tab} /><input className="form-control form-control-sm" style={{ maxWidth: 260 }} name="q" defaultValue={q} placeholder="Search ID, client, city, employee" /></form>
+      </div>
+      <div className="table-responsive"><table className="table table-clean mb-0 align-middle">
+        <thead><tr><th>ID</th><th>Request</th><th>Client / plant</th><th>Received</th><th>Urgency</th><th>Response clock</th><th>Assigned</th><th>Status</th><th /></tr></thead>
+        <tbody>
+          {rows.map(r => (
+            <tr key={r.id} className={`req-row urg-row-${r.urgency}`}>
+              <td className="fw-semibold"><Link href={`/admin/requests/${r.id}`}>{r.code}</Link></td>
+              <td><RequestCell serviceId={r.serviceId} categoryId={r.category?.id} href={`/admin/requests/${r.id}`} title={r.title} code={r.category?.name ?? 'Custom'} icon={r.category?.icon} color={r.category?.color} custom={r.custom} /></td>
+              <td><ClientCell name={r.client.name} sub={r.plant.name} icon="bi-buildings" /></td>
+              <td><ReceivedCell at={r.createdAt} by={r.requestedBy} /></td>
+              <td><Urgency u={r.urgency} /></td><td><SlaClock {...r} /></td>
+              <td>{r.team.length ? r.team.map(t => <span key={t.id} title={t.name} className="me-1"><Avatar name={t.name} size="sm" /></span>) : <span className="text-muted small">—</span>}</td>
+              <td><StatusBadge status={r.status} /></td>
+              <td className="text-end">{['new', 'review'].includes(r.status) && <AssignButton declined={r.declinedBy} className="btn btn-sm btn-primary" label="Assign" requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} current={r.team.map(t => t.id)} employees={E} categories={cats} />}</td>
+            </tr>
+          ))}
+          {!rows.length && <EmptyRow cols={9} text="No requests match." />}
+        </tbody>
+      </table></div>
+    </div>
+  );
+}

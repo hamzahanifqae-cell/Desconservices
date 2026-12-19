@@ -1,0 +1,19 @@
+import { validId } from '@/lib/format';
+import { notFound } from 'next/navigation';
+import { requireAdmin } from '@/lib/auth';
+import { getCatalog, getEmployees, getRequestDetail } from '@/lib/queries';
+import { RequestDetailView } from '@/components/request-detail';
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const id = validId((await params).id);
+  return { title: id ? `FF-${id}` : 'Not found' };
+}
+
+export default async function AdminRequest({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const a = await requireAdmin();
+  const r = await getRequestDetail(Number(id));
+  if (!r) notFound();
+  const [E, catalog] = await Promise.all([getEmployees(), getCatalog()]);
+  return <RequestDetailView r={r} role="admin" me={a.name} employees={E} categories={catalog.map(c => ({ id: c.id, name: c.name }))} />;
+}

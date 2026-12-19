@@ -1,0 +1,64 @@
+/* Server-side sign-in sessions. Each portal has its own cookie, so one browser can be signed in to all three. */
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { createHash, randomBytes } from 'node:crypto';
+import { and, eq, gt } from 'drizzle-orm';
+import { db, schema as s } from '@/db';
+import { validId } from '@/lib/format';
+import type { Role } from './format';
+
+const COOKIE = (role: Role) => `ff_${role}`;
+const DAYS = 30;
+const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+
+export async function createSession(role: Role, userId: string) {
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + DAYS * 864e5);
+  await db.insert(s.sessions).values({ id: hash(token), role, userId, expiresAt });
+  (await cookies()).set(COOKIE(role), token, {
+    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', expires: expiresAt,
+  });
+}
+
+export async function getSession(role: Role) {
+  const token = (await cookies()).get(COOKIE(role))?.value;
+  if (!token) return null;
+  const [row] = await db.select().from(s.sessions)
+    .where(and(eq(s.sessions.id, hash(token)), eq(s.sessions.role, role), gt(s.sessions.expiresAt, new Date())));
+  return row ?? null;
+}
+
+export async function destroySession(role: Role) {
+  const jar = await cookies();
+  const token = jar.get(COOKIE(role))?.value;
+  if (token) await db.delete(s.sessions).where(eq(s.sessions.id, hash(token)));
+  jar.delete(COOKIE(role));
+}
+
+export async function currentAdmin() {
+  const ses = await getSession('admin');
+  const adminId = validId(ses?.userId);
+  if (adminId === null) return null;
+  const [a] = await db.select({ id: s.admins.id, name: s.admins.name, email: s.admins.email }).from(s.admins).where(eq(s.admins.id, adminId));
+  return a ?? null;
+}
+export async function currentClient() {
+  const ses = await getSession('client');
+  if (!ses) return null;
+  const [c] = await db.select().from(s.clients).where(eq(s.clients.id, ses.userId));
+  if (!c) return null;
+  const plants = await db.select().from(s.plants).where(eq(s.plants.clientId, c.id));
+  return { ...c, plants };
+}
+export async function currentEmployee() {
+  const ses = await getSession('employee');
+  if (!ses) return null;
+  const [e] = await db.select().from(s.employees).where(eq(s.employees.id, ses.userId));
+  if (!e) return null;
+  const certs = await db.select().from(s.certificates).where(eq(s.certificates.employeeId, e.id));
+  return { ...e, certs };
+}
+
+export async function requireAdmin() { const a = await currentAdmin(); if (!a) redirect('/admin/login'); return a; }
+export async function requireClient() { const c = await currentClient(); if (!c) redirect('/client/login'); return c; }
+export async function requireEmployee() { const e = await currentEmployee(); if (!e) redirect('/employee/login'); return e; }

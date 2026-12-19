@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Direction 6 · Industrial blueprint</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<style>body{font-family:Barlow,sans-serif;-webkit-font-smoothing:antialiased}.c{font-family:'Barlow Condensed',sans-serif;letter-spacing:.02em}.m{font-family:'IBM Plex Mono',monospace}
+.grid-bg{background-color:#f3f5f8;background-image:linear-gradient(#e3e8ef 1px,transparent 1px),linear-gradient(90deg,#e3e8ef 1px,transparent 1px);background-size:24px 24px}
+.hazard{background:repeating-linear-gradient(-45deg,#facc15 0 12px,#111827 12px 24px)}</style></head>
+<body class="grid-bg text-[#0f1b2d]">
+<div class="hazard h-1.5"></div>
+<div class="flex min-h-screen">
+  <aside class="w-60 shrink-0 bg-[#0f1b2d] text-slate-300 flex flex-col">
+    <div class="px-5 py-5 border-b border-white/10"><div class="c text-2xl font-bold text-white flex items-center gap-2"><span class="size-8 bg-[#facc15] grid place-items-center text-[#0f1b2d]"><i data-lucide="wrench" class="size-4"></i></span>FACTORYFIX</div><div class="m text-[10px] text-slate-500 mt-1">INDUSTRIAL SERVICES · ADMIN</div></div>
+    <nav class="py-3 text-[15px] font-medium">
+      <a class="flex items-center gap-3 px-5 py-2.5 bg-white/5 text-white border-l-4 border-[#facc15]"><i data-lucide="gauge" class="size-4"></i>Dashboard</a>
+      <a class="flex items-center gap-3 px-5 py-2.5 border-l-4 border-transparent"><i data-lucide="clipboard-list" class="size-4"></i>Work orders<span class="ml-auto m text-xs bg-red-600 text-white px-1.5">03</span></a>
+      <a class="flex items-center gap-3 px-5 py-2.5 border-l-4 border-transparent"><i data-lucide="hard-hat" class="size-4"></i>Workforce</a>
+      <a class="flex items-center gap-3 px-5 py-2.5 border-l-4 border-transparent"><i data-lucide="factory" class="size-4"></i>Plants &amp; clients</a>
+      <a class="flex items-center gap-3 px-5 py-2.5 border-l-4 border-transparent"><i data-lucide="settings-2" class="size-4"></i>Service catalog</a>
+      <a class="flex items-center gap-3 px-5 py-2.5 border-l-4 border-transparent"><i data-lucide="file-bar-chart" class="size-4"></i>Reports</a>
+    </nav>
+    <div class="mt-auto m-4 border border-[#facc15]/40 p-3"><div class="m text-[10px] text-[#facc15]">SAFETY RECORD</div><div class="c text-3xl font-bold text-white">412 DAYS</div><div class="text-xs text-slate-400">without a lost-time incident</div></div>
+  </aside>
+
+  <main class="flex-1 min-w-0">
+    <header class="h-16 bg-white border-b-2 border-[#0f1b2d] px-6 flex items-center gap-4">
+      <div class="c text-2xl font-bold">CONTROL DASHBOARD</div><span class="m text-xs text-slate-500">REV 17-12-2026 · 14:32</span>
+      <div class="ml-auto flex items-center gap-3">
+        <div class="h-10 w-72 border-2 border-[#0f1b2d] px-3 flex items-center gap-2 text-sm text-slate-500"><i data-lucide="search" class="size-4"></i>Work order no. / plant / engineer</div>
+        <button class="h-10 bg-[#facc15] px-4 c text-lg font-bold flex items-center gap-2 border-2 border-[#0f1b2d] shadow-[3px_3px_0_#0f1b2d]"><i data-lucide="plus" class="size-4"></i>NEW WORK ORDER</button>
+      </div>
+    </header>
+
+    <div class="p-6 space-y-5">
+      <div class="flex items-stretch border-2 border-red-600 bg-white shadow-[4px_4px_0_#dc2626]">
+        <div class="bg-red-600 text-white px-5 flex items-center gap-2 c text-xl font-bold"><i data-lucide="triangle-alert" class="size-5"></i>EMERGENCY</div>
+        <div class="px-5 py-3"><div class="font-semibold">WO FF-1009 · GreenField Foods · Karachi Processing Plant</div><div class="text-sm text-slate-600">Main air compressor tripped on high temperature. Packing line stopped.</div></div>
+        <div class="ml-auto px-5 flex items-center gap-4 border-l-2 border-red-600"><div class="text-right"><div class="m text-2xl text-red-600">02:14:51</div><div class="text-[11px] text-slate-500">RESPONSE DEADLINE</div></div><button class="bg-red-600 text-white px-4 py-2 c text-lg font-bold">DISPATCH</button></div>
+      </div>
+
+      <div class="grid grid-cols-4 gap-4">
+        <div class="bg-white border-2 border-[#0f1b2d] p-4 relative"><div class="m text-[10px] text-slate-500">KPI-01</div><div class="c text-lg font-bold text-slate-600">OPEN WORK ORDERS</div><div class="c text-5xl font-bold">08</div><div class="absolute top-3 right-3 text-emerald-600 text-sm font-semibold">▲ 2</div></div>
+        <div class="bg-white border-2 border-[#0f1b2d] p-4 relative"><div class="m text-[10px] text-slate-500">KPI-02</div><div class="c text-lg font-bold text-slate-600">AWAITING DISPATCH</div><div class="c text-5xl font-bold text-red-600">03</div></div>
+        <div class="bg-white border-2 border-[#0f1b2d] p-4"><div class="m text-[10px] text-slate-500">KPI-03</div><div class="c text-lg font-bold text-slate-600">CREW AVAILABLE</div><div class="c text-5xl font-bold">21<span class="text-2xl text-slate-400">/30</span></div><div class="mt-2 flex h-2"><div class="w-[70%] bg-emerald-500"></div><div class="w-[23%] bg-[#facc15]"></div><div class="w-[7%] bg-red-600"></div></div></div>
+        <div class="bg-[#0f1b2d] text-white border-2 border-[#0f1b2d] p-4"><div class="m text-[10px] text-slate-400">KPI-04</div><div class="c text-lg font-bold text-slate-300">RESPONSE SLA</div><div class="c text-5xl font-bold text-[#facc15]">94%</div><div class="text-xs text-slate-400">avg. 3.0 h to dispatch</div></div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-4">
+        <div class="col-span-2 bg-white border-2 border-[#0f1b2d]">
+          <div class="flex items-center justify-between px-4 py-3 border-b-2 border-[#0f1b2d]"><div class="c text-xl font-bold">WORK ORDER QUEUE</div><div class="m text-xs text-slate-500">SORTED BY DEADLINE</div></div>
+          <table class="w-full text-sm"><thead class="m text-[11px] text-slate-500 bg-slate-50"><tr><th class="text-left px-4 py-2">WO NO.</th><th class="text-left">TASK</th><th class="text-left">PLANT</th><th class="text-left">PRIORITY</th><th class="text-left">DEADLINE</th><th></th></tr></thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr><td class="px-4 py-3 m">FF-1009</td><td class="font-semibold">Breakdown repair</td><td>Karachi</td><td><span class="bg-red-600 text-white px-2 py-0.5 c font-bold">P1</span></td><td class="m text-red-600">02:14</td><td class="pr-4 text-right"><button class="border-2 border-[#0f1b2d] px-3 py-1 c font-bold hover:bg-[#facc15]">ASSIGN</button></td></tr>
+              <tr><td class="px-4 py-3 m">FF-1008</td><td class="font-semibold">Steam leak · heat exchanger</td><td>Faisalabad</td><td><span class="bg-[#facc15] px-2 py-0.5 c font-bold">P2</span></td><td class="m">21:02</td><td class="pr-4 text-right"><button class="border-2 border-[#0f1b2d] px-3 py-1 c font-bold">ASSIGN</button></td></tr>
+              <tr><td class="px-4 py-3 m">FF-1010</td><td class="font-semibold">Vibration analysis</td><td>Lahore</td><td><span class="bg-slate-200 px-2 py-0.5 c font-bold">P3</span></td><td class="m">51:40</td><td class="pr-4 text-right"><button class="border-2 border-[#0f1b2d] px-3 py-1 c font-bold">ASSIGN</button></td></tr>
+              <tr><td class="px-4 py-3 m">FF-1001</td><td class="font-semibold">Motor rewinding</td><td>Faisalabad</td><td><span class="bg-[#facc15] px-2 py-0.5 c font-bold">P2</span></td><td class="m text-emerald-600">ON SITE</td><td class="pr-4 text-right text-slate-500">K. Shah</td></tr>
+            </tbody></table>
+        </div>
+        <div class="bg-white border-2 border-[#0f1b2d]">
+          <div class="px-4 py-3 border-b-2 border-[#0f1b2d] c text-xl font-bold">CREW BY TRADE</div>
+          <div class="p-4 space-y-3 text-sm">
+            <div><div class="flex justify-between"><span class="font-semibold">Electrical</span><span class="m">6/8</span></div><div class="mt-1 h-2.5 bg-slate-100"><div class="h-2.5 bg-[#0f1b2d] w-3/4"></div></div></div>
+            <div><div class="flex justify-between"><span class="font-semibold">Mechanical</span><span class="m">7/9</span></div><div class="mt-1 h-2.5 bg-slate-100"><div class="h-2.5 bg-[#0f1b2d] w-[78%]"></div></div></div>
+            <div><div class="flex justify-between"><span class="font-semibold">Instrumentation</span><span class="m">2/4</span></div><div class="mt-1 h-2.5 bg-slate-100"><div class="h-2.5 bg-[#facc15] w-1/2"></div></div></div>
+            <div><div class="flex justify-between"><span class="font-semibold">Welding &amp; piping</span><span class="m">2/4</span></div><div class="mt-1 h-2.5 bg-slate-100"><div class="h-2.5 bg-[#facc15] w-1/2"></div></div></div>
+            <div><div class="flex justify-between"><span class="font-semibold">HVAC</span><span class="m">2/2</span></div><div class="mt-1 h-2.5 bg-slate-100"><div class="h-2.5 bg-[#0f1b2d] w-full"></div></div></div>
+            <div class="mt-4 border-2 border-dashed border-[#facc15] bg-yellow-50 p-3 text-sm flex gap-2"><i data-lucide="badge-alert" class="size-4 mt-0.5"></i>5 safety certificates expire within 30 days.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script>lucide.createIcons();</script>
+</body></html>

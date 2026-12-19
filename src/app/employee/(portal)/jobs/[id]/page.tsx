@@ -1,0 +1,89 @@
+import { validId } from '@/lib/format';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { acceptJob, completeSafety, holdJob, jobStep, submitReport } from '@/actions/portal';
+import { requireEmployee } from '@/lib/auth';
+import { getRequestDetail } from '@/lib/queries';
+import { ago, fmtDate, fmtDT } from '@/lib/format';
+import { Card, Chip, JobHero, StatusBadge, Stepper, Stars, Urgency } from '@/components/ui';
+import { ActionButton, ModalForm, SignaturePad } from '@/components/interactive';
+import { FileChips, Messages, ReportCard, TeamCard } from '@/components/request-detail';
+import { DeclineButton } from '@/components/employee';
+import { Select } from '@/components/select';
+
+const SAFETY = ['I am wearing full PPE (helmet, shoes, gloves, glasses)', 'Permit to work is signed by the plant', 'Machine is isolated and locked out (LOTO)', 'Work area is clear and safe'];
+
+async function safetyAction(id: number, fd: FormData) {
+  'use server';
+  return completeSafety(id, fd.getAll('check').length);
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const id = validId((await params).id);
+  return { title: id ? `FF-${id}` : 'Not found' };
+}
+
+export default async function Job({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const e = await requireEmployee();
+  const r = await getRequestDetail(Number(id));
+  const me = r?.team.find(t => t.id === e.id);
+  if (!r || !me) notFound();
+  const fresh = r.status === 'assigned' && !me.accepted;
+  let next: React.ReactNode = null;
+  if (fresh) next = <><ActionButton className="btn btn-success w-100 mb-2" action={acceptJob.bind(null, r.id)}><i className="bi bi-check-lg" /> Accept job</ActionButton><DeclineButton id={r.id} className="btn btn-outline-danger w-100" /></>;
+  else if (['assigned', 'accepted'].includes(r.status)) next = <ActionButton className="btn btn-primary w-100" action={jobStep.bind(null, r.id, 'on_way')}><i className="bi bi-truck" /> I&apos;m on the way</ActionButton>;
+  else if (r.status === 'on_way') next = <>
+    <ModalForm trigger={<><i className="bi bi-geo-alt" /> Arrived — start work</>} triggerClass="btn btn-primary w-100" title="Safety checklist" action={safetyAction.bind(null, r.id)} submitLabel="Start work" hideCancel>
+      <p className="small text-muted">Tick every item before starting work.</p>
+      {SAFETY.map((t, i) => <div className="form-check border rounded p-3 ps-5 mb-2" key={t}><input className="form-check-input" type="checkbox" name="check" value={i} required id={`sf${i}`} /><label className="form-check-label" htmlFor={`sf${i}`}>{t}</label></div>)}
+    </ModalForm><div className="small text-muted mt-2">You will complete the safety checklist first.</div></>;
+  else if (r.status === 'in_progress') next = <>
+    <ModalForm trigger={<><i className="bi bi-clipboard-check" /> Complete job & submit report</>} triggerClass="btn btn-success w-100 mb-2" title="Job report" action={submitReport} submitLabel="Submit report" submitClass="btn-success">
+      <input type="hidden" name="id" value={r.id} />
+      <div className="mb-3"><label className="form-label fw-semibold">What did you do?</label><textarea className="form-control" name="work" rows={3} required placeholder="e.g. Installed panel, terminated 24 cables, megger test OK" /></div>
+      <div className="row g-2 mb-3"><div className="col-5"><label className="form-label fw-semibold">Hours</label><input type="number" className="form-control" name="hours" min={0.5} step={0.5} defaultValue={4} required /></div>
+        <div className="col-7"><label className="form-label fw-semibold">Parts used</label><input className="form-control" name="parts" placeholder="optional" /></div></div>
+      <div className="mb-3"><label className="form-label fw-semibold">Before / after photos</label><input type="file" className="form-control" name="photos" accept="image/*" multiple /></div>
+      <div className="mb-2"><label className="form-label fw-semibold">Client representative</label><input className="form-control" name="signedBy" defaultValue={r.clientFull.contactName} required /></div>
+      <label className="form-label fw-semibold">Client signature</label><SignaturePad />
+    </ModalForm>
+    <ModalForm trigger={<><i className="bi bi-pause-circle" /> Put on hold</>} triggerClass="btn btn-outline-secondary w-100" title="Put job on hold" action={holdJob} submitLabel="Put on hold" submitClass="btn-warning">
+      <input type="hidden" name="id" value={r.id} /><label className="form-label">Reason</label>
+      <Select name="reason" options={['Waiting for spare parts', 'Waiting for client to stop the machine', 'Need extra team members', 'Waiting for permit'].map(v => ({ value: v, label: v }))} />
+    </ModalForm></>;
+  else if (r.status === 'on_hold') next = <ActionButton className="btn btn-primary w-100" action={jobStep.bind(null, r.id, 'resume')}><i className="bi bi-play-fill" /> Resume work</ActionButton>;
+  else if (r.status === 'completed') next = <div className="alert alert-success small mb-0">Report sent. Waiting for the client to confirm.</div>;
+  else if (r.status === 'closed') next = <div className="alert alert-secondary small mb-0">Job closed{r.rating ? <> · client rated <Stars value={r.rating} /> {r.rating}/5</> : ''}.</div>;
+  else next = <div className="text-muted small">No action needed.</div>;
+
+  return (
+    <>
+      <JobHero serviceId={r.serviceId} categoryId={r.category?.id} code={r.code} title={r.title} icon={r.category?.icon} color={r.category?.color}
+        meta={[['bi-buildings', r.client.name], ['bi-geo-alt', `${r.plant.name}, ${r.plant.city}`], ['bi-calendar-event', fmtDate(r.preferredDate)], ['bi-clock-history', `Assigned ${ago(r.assignedAt ?? r.createdAt)}`]]}
+        badges={<><StatusBadge status={r.status} /><Urgency u={r.urgency} /></>} back={{ href: '/employee', label: 'My jobs' }} />
+      <div className="row g-3">
+        <div className="col-xl-8">
+          <div className="card mb-3"><div className="card-body"><Stepper status={r.status} /></div></div>
+          <Card className="mb-3" title="What to do">
+            <p className="fs-6">{r.description}</p>
+            <div className="row g-3 small"><div className="col-sm-4"><span className="text-muted">Trade</span><br /><b>{r.category?.name ?? 'Not set'}</b></div><div className="col-sm-4"><span className="text-muted">Date</span><br /><b>{fmtDate(r.preferredDate)}</b></div><div className="col-sm-4"><span className="text-muted">Team size</span><br /><b>{r.people}</b></div></div>
+            <div className="mt-3"><FileChips files={r.files.filter(f => f.kind === 'request')} /></div>
+            {r.safetyAt && <div className="mt-2"><Chip cls="good" icon="bi-cone-striped">Safety checklist done {fmtDT(r.safetyAt)}</Chip></div>}
+          </Card>
+          <ReportCard r={r} />
+          <Messages r={r} me={e.name} role="employee" />
+        </div>
+        <div className="col-xl-4">
+          <Card className="mb-3" title="Next step">{next}</Card>
+          <Card className="mb-3" title="Site and contact"><div className="small">
+            <div className="mb-2"><i className="bi bi-buildings text-muted" /> <b>{r.client.name}</b></div>
+            <div className="mb-2"><i className="bi bi-geo-alt text-muted" /> {r.plant.name}<br /><span className="ms-3 text-muted">{r.plant.address}</span><br /><a className="ms-3" href={`https://maps.google.com/?q=${encodeURIComponent(r.plant.address)}`} target="_blank" rel="noopener noreferrer">Open in Google Maps</a></div>
+            <div><i className="bi bi-person text-muted" /> {r.clientFull.contactName}, {r.clientFull.contactRole}<br /><a className="ms-3" href={`tel:${r.clientFull.phone}`}>{r.clientFull.phone}</a></div>
+          </div></Card>
+          <TeamCard r={r} />
+        </div>
+      </div>
+    </>
+  );
+}

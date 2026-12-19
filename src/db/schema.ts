@@ -1,0 +1,200 @@
+import { pgTable, text, serial, integer, boolean, timestamp, real, primaryKey, index } from 'drizzle-orm/pg-core';
+
+/* ---------- people ---------- */
+export const admins = pgTable('admins', {
+  id: serial('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+});
+
+export const clients = pgTable('clients', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  industry: text('industry').notNull(),
+  contactName: text('contact_name').notNull(),
+  contactRole: text('contact_role').notNull(),
+  email: text('email').notNull().unique(),
+  phone: text('phone').notNull(),
+  passwordHash: text('password_hash'), // set when admin issues credentials
+});
+
+/** One-time secure password reveal after email OTP verification. */
+export const credentialClaims = pgTable('credential_claims', {
+  id: serial('id').primaryKey(),
+  clientId: text('client_id').notNull().references(() => clients.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  passwordEnc: text('password_enc').notNull(), // AES ciphertext until revealed, then cleared
+  email: text('email').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  revealedAt: timestamp('revealed_at', { withTimezone: true }),
+  otpHash: text('otp_hash'),
+  otpExpiresAt: timestamp('otp_expires_at', { withTimezone: true }),
+  otpAttempts: integer('otp_attempts').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Signup requests from the client sign-in page — admin reviews and creates credentials. */
+export const clientApplications = pgTable('client_applications', {
+  id: serial('id').primaryKey(),
+  companyName: text('company_name').notNull(),
+  industry: text('industry').notNull(),
+  contactName: text('contact_name').notNull(),
+  contactRole: text('contact_role').notNull(),
+  email: text('email').notNull(),
+  phone: text('phone').notNull(),
+  plantName: text('plant_name').notNull(),
+  plantCity: text('plant_city').notNull(),
+  plantAddress: text('plant_address').notNull(),
+  notes: text('notes').notNull().default(''),
+  status: text('status').notNull().default('pending'), // pending | approved | rejected
+  adminNote: text('admin_note').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+});
+
+export const plants = pgTable('plants', {
+  id: text('id').primaryKey(),
+  clientId: text('client_id').notNull().references(() => clients.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  city: text('city').notNull(),
+  address: text('address').notNull(),
+});
+
+export const employees = pgTable('employees', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull().default(''),
+  trade: text('trade').notNull(),
+  skills: text('skills').array().notNull(), // category ids
+  city: text('city').notNull(),
+  status: text('status').notNull().default('available'), // available | on_job | leave
+  rating: real('rating').notNull().default(4.5),
+  jobs: integer('jobs').notNull().default(0),
+  experience: integer('experience').notNull().default(1),
+  phone: text('phone').notNull(),
+});
+
+export const certificates = pgTable('certificates', {
+  id: serial('id').primaryKey(),
+  employeeId: text('employee_id').notNull().references(() => employees.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+/* ---------- catalog ---------- */
+export const categories = pgTable('categories', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  icon: text('icon').notNull(),
+  color: text('color').notNull(),
+  sort: integer('sort').notNull().default(0),
+});
+
+export const services = pgTable('services', {
+  id: text('id').primaryKey(),
+  categoryId: text('category_id').notNull().references(() => categories.id),
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+  active: boolean('active').notNull().default(true),
+  sort: integer('sort').notNull().default(0),
+});
+
+/* ---------- work ---------- */
+export const requests = pgTable('requests', {
+  id: serial('id').primaryKey(), // shown as FF-<id>
+  clientId: text('client_id').notNull().references(() => clients.id),
+  plantId: text('plant_id').notNull().references(() => plants.id),
+  serviceId: text('service_id').references(() => services.id),
+  custom: boolean('custom').notNull().default(false),
+  categoryId: text('category_id').references(() => categories.id),
+  title: text('title'),
+  description: text('description').notNull(),
+  urgency: text('urgency').notNull(), // Normal | Urgent | Emergency
+  preferredDate: timestamp('preferred_date', { withTimezone: true }).notNull(),
+  people: integer('people').notNull().default(1),
+  status: text('status').notNull().default('new'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  rating: integer('rating'),
+  ratingComment: text('rating_comment'),
+  safetyAt: timestamp('safety_at', { withTimezone: true }),
+  safetyBy: text('safety_by'),
+}, t => [index('requests_client_idx').on(t.clientId), index('requests_status_idx').on(t.status)]);
+
+export const assignments = pgTable('assignments', {
+  requestId: integer('request_id').notNull().references(() => requests.id, { onDelete: 'cascade' }),
+  employeeId: text('employee_id').notNull().references(() => employees.id),
+  accepted: boolean('accepted').notNull().default(false),
+  assignedAt: timestamp('assigned_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.requestId, t.employeeId] })]);
+
+export const events = pgTable('events', {
+  id: serial('id').primaryKey(),
+  requestId: integer('request_id').notNull().references(() => requests.id, { onDelete: 'cascade' }),
+  status: text('status').notNull(),
+  by: text('by').notNull(),
+  note: text('note').notNull().default(''),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const messages = pgTable('messages', {
+  id: serial('id').primaryKey(),
+  requestId: integer('request_id').notNull().references(() => requests.id, { onDelete: 'cascade' }),
+  fromName: text('from_name').notNull(),
+  role: text('role').notNull(),
+  text: text('text').notNull(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const reports = pgTable('reports', {
+  requestId: integer('request_id').primaryKey().references(() => requests.id, { onDelete: 'cascade' }),
+  employeeId: text('employee_id').notNull().references(() => employees.id),
+  work: text('work').notNull(),
+  hours: real('hours').notNull(),
+  parts: text('parts').notNull().default(''),
+  signedBy: text('signed_by').notNull(),
+  signature: text('signature'), // PNG data URL
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const attachments = pgTable('attachments', {
+  id: serial('id').primaryKey(),
+  requestId: integer('request_id').notNull().references(() => requests.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(), // request | report
+  filename: text('filename').notNull(),
+  mime: text('mime').notNull(),
+  size: integer('size').notNull(),
+  storedName: text('stored_name'), // null for sample data without a real file
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const contracts = pgTable('contracts', {
+  id: text('id').primaryKey(),
+  clientId: text('client_id').notNull().references(() => clients.id),
+  plantId: text('plant_id').notNull().references(() => plants.id),
+  title: text('title').notNull(),
+  startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+  endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+  visitsDone: integer('visits_done').notNull(),
+  visitsTotal: integer('visits_total').notNull(),
+  nextVisit: timestamp('next_visit', { withTimezone: true }).notNull(),
+});
+
+export const notifications = pgTable('notifications', {
+  id: serial('id').primaryKey(),
+  to: text('to').notNull(), // admin | client:<id> | emp:<id>
+  text: text('text').notNull(),
+  link: text('link').notNull(),
+  read: boolean('read').notNull().default(false),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [index('notifications_to_idx').on(t.to)]);
+
+/* ---------- sign-in ---------- */
+export const sessions = pgTable('sessions', {
+  id: text('id').primaryKey(), // sha256 of the cookie token
+  role: text('role').notNull(), // admin | client | employee
+  userId: text('user_id').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

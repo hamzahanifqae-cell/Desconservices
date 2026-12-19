@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Direction 7 · Warm editorial</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<style>body{font-family:Inter,sans-serif;-webkit-font-smoothing:antialiased}.s{font-family:Fraunces,serif}</style></head>
+<body class="bg-[#f7f3ec] text-[#2b2622]">
+<div class="flex min-h-screen">
+  <aside class="w-64 shrink-0 px-6 py-7 flex flex-col border-r border-[#e8e0d3]">
+    <div class="s text-2xl font-semibold flex items-center gap-2"><span class="size-8 rounded-full bg-[#c2532d] grid place-items-center"><i data-lucide="wrench" class="size-4 text-[#f7f3ec]"></i></span>FactoryFix</div>
+    <nav class="mt-10 space-y-1 text-[15px]">
+      <a class="flex items-center gap-3 rounded-full bg-[#2b2622] text-[#f7f3ec] px-4 py-2.5"><i data-lucide="home" class="size-4"></i>Overview</a>
+      <a class="flex items-center gap-3 rounded-full px-4 py-2.5 text-[#6f655c]"><i data-lucide="inbox" class="size-4"></i>Requests<span class="ml-auto text-xs text-[#c2532d] font-semibold">3 new</span></a>
+      <a class="flex items-center gap-3 rounded-full px-4 py-2.5 text-[#6f655c]"><i data-lucide="users" class="size-4"></i>Workforce</a>
+      <a class="flex items-center gap-3 rounded-full px-4 py-2.5 text-[#6f655c]"><i data-lucide="building" class="size-4"></i>Clients</a>
+      <a class="flex items-center gap-3 rounded-full px-4 py-2.5 text-[#6f655c]"><i data-lucide="book-open" class="size-4"></i>Services</a>
+      <a class="flex items-center gap-3 rounded-full px-4 py-2.5 text-[#6f655c]"><i data-lucide="line-chart" class="size-4"></i>Reports</a>
+    </nav>
+    <div class="mt-auto flex items-center gap-3"><div class="size-10 rounded-full bg-[#e9dcc8] grid place-items-center font-semibold text-[#7a4a2a]">OA</div><div class="text-sm leading-tight"><div class="font-semibold">Operations Admin</div><div class="text-[#8b8178]">Owner</div></div></div>
+  </aside>
+
+  <main class="flex-1 min-w-0 px-10 py-8">
+    <div class="flex items-start justify-between">
+      <div><div class="text-sm text-[#8b8178]">Wednesday, 17 December</div><h1 class="s text-5xl font-medium tracking-tight mt-2 leading-tight">Good afternoon.<br><span class="text-[#c2532d] italic">Three jobs</span> need an engineer.</h1></div>
+      <div class="flex gap-2 mt-2"><button class="h-11 rounded-full border border-[#d9cfc0] px-5 text-sm font-medium flex items-center gap-2"><i data-lucide="search" class="size-4"></i>Search</button><button class="h-11 rounded-full bg-[#2b2622] text-[#f7f3ec] px-5 text-sm font-medium">New request</button></div>
+    </div>
+
+    <div class="mt-8 grid grid-cols-4 border-y border-[#e8e0d3] divide-x divide-[#e8e0d3]">
+      <div class="py-6 pr-6"><div class="text-sm text-[#8b8178]">Open requests</div><div class="s text-5xl mt-2">8</div><div class="text-sm text-[#5d8a5a] mt-1">+2 since yesterday</div></div>
+      <div class="py-6 px-6"><div class="text-sm text-[#8b8178]">Waiting to assign</div><div class="s text-5xl mt-2 text-[#c2532d]">3</div><div class="text-sm text-[#8b8178] mt-1">one is an emergency</div></div>
+      <div class="py-6 px-6"><div class="text-sm text-[#8b8178]">Engineers free</div><div class="s text-5xl mt-2">21<span class="text-2xl text-[#b3a89c]"> of 30</span></div><div class="text-sm text-[#8b8178] mt-1">7 out on jobs</div></div>
+      <div class="py-6 pl-6"><div class="text-sm text-[#8b8178]">Answered on time</div><div class="s text-5xl mt-2">94%</div><div class="text-sm text-[#8b8178] mt-1">3.0 hours on average</div></div>
+    </div>
+
+    <div class="mt-8 grid grid-cols-3 gap-8">
+      <div class="col-span-2">
+        <div class="flex items-baseline justify-between"><h2 class="s text-2xl">Waiting for an engineer</h2><a class="text-sm text-[#c2532d] font-medium">See all requests →</a></div>
+        <div class="mt-4 space-y-3">
+          <div class="rounded-2xl bg-white p-5 flex items-center gap-5 ring-1 ring-[#efe7da]"><div class="text-center w-16"><div class="s text-3xl text-[#c2532d]">2h</div><div class="text-[11px] text-[#8b8178]">left</div></div><div class="flex-1 border-l border-[#efe7da] pl-5"><div class="flex items-center gap-2"><span class="rounded-full bg-[#fbe3da] px-2.5 py-0.5 text-xs font-semibold text-[#c2532d]">Emergency</span><span class="text-xs text-[#8b8178]">FF-1009</span></div><div class="mt-1 font-semibold text-lg">Breakdown repair — air compressor</div><div class="text-sm text-[#8b8178]">GreenField Foods, Karachi Processing Plant</div></div><button class="h-10 rounded-full bg-[#c2532d] text-white px-5 text-sm font-medium">Assign</button></div>
+          <div class="rounded-2xl bg-white p-5 flex items-center gap-5 ring-1 ring-[#efe7da]"><div class="text-center w-16"><div class="s text-3xl">21h</div><div class="text-[11px] text-[#8b8178]">left</div></div><div class="flex-1 border-l border-[#efe7da] pl-5"><div class="flex items-center gap-2"><span class="rounded-full bg-[#f6ecd7] px-2.5 py-0.5 text-xs font-semibold text-[#9a6b14]">Urgent · custom</span><span class="text-xs text-[#8b8178]">FF-1008</span></div><div class="mt-1 font-semibold text-lg">Steam leak in heat exchanger</div><div class="text-sm text-[#8b8178]">Northstar Textiles, Faisalabad Weaving Unit</div></div><button class="h-10 rounded-full border border-[#d9cfc0] px-5 text-sm font-medium">Assign</button></div>
+          <div class="rounded-2xl bg-white p-5 flex items-center gap-5 ring-1 ring-[#efe7da]"><div class="text-center w-16"><div class="s text-3xl">51h</div><div class="text-[11px] text-[#8b8178]">left</div></div><div class="flex-1 border-l border-[#efe7da] pl-5"><div class="flex items-center gap-2"><span class="rounded-full bg-[#ece6dd] px-2.5 py-0.5 text-xs font-semibold text-[#6f655c]">Normal</span><span class="text-xs text-[#8b8178]">FF-1010</span></div><div class="mt-1 font-semibold text-lg">Vibration analysis</div><div class="text-sm text-[#8b8178]">Ravi Steel Works, Lahore Rolling Mill</div></div><button class="h-10 rounded-full border border-[#d9cfc0] px-5 text-sm font-medium">Assign</button></div>
+        </div>
+      </div>
+      <div>
+        <h2 class="s text-2xl">Today on site</h2>
+        <ol class="mt-4 relative border-l border-[#e0d6c7] ml-2 space-y-6">
+          <li class="pl-6 relative"><span class="absolute -left-[7px] top-1 size-3 rounded-full bg-[#c2532d]"></span><div class="text-xs text-[#8b8178]">14:10</div><div class="font-medium">Kamran Shah started motor rewinding</div><div class="text-sm text-[#8b8178]">Faisalabad · safety checklist done</div></li>
+          <li class="pl-6 relative"><span class="absolute -left-[7px] top-1 size-3 rounded-full bg-[#5d8a5a]"></span><div class="text-xs text-[#8b8178]">12:45</div><div class="font-medium">Zainab Hussain finished the PLC repair</div><div class="text-sm text-[#8b8178]">Lahore · waiting for client sign-off</div></li>
+          <li class="pl-6 relative"><span class="absolute -left-[7px] top-1 size-3 rounded-full bg-[#b3a89c]"></span><div class="text-xs text-[#8b8178]">10:20</div><div class="font-medium">Yasir & Tariq on the monthly PM visit</div><div class="text-sm text-[#8b8178]">Islamabad · Margalla Cement</div></li>
+        </ol>
+        <div class="mt-8 rounded-2xl bg-[#2b2622] text-[#f7f3ec] p-5"><div class="s text-xl">5 certificates</div><div class="text-sm text-[#cfc4b6] mt-1">expire within the next 30 days. Renew them to keep those engineers on jobs.</div></div>
+      </div>
+    </div>
+  </main>
+</div>
+<script>lucide.createIcons();</script>
+</body></html>
