@@ -1,0 +1,24 @@
+Add each of these in cPanel → Setup Node.js App → (your app) → Environment variables.
+Values marked COPY come from the .env.local file on your Mac — copy them exactly. Never put them in a public place.
+
+NODE_ENV              production
+APP_URL               https://desconservices.online
+DATABASE_URL          postgres://CPANELUSER_dbuser:DB_PASSWORD@localhost:5432/CPANELUSER_desconservices
+                      (the user, password and database you create in cPanel → PostgreSQL Databases)
+UPLOAD_DIR            /home/CPANELUSER/desconservices-uploads
+                      (a folder OUTSIDE the app folder, so updates never delete photos and documents)
+CREDENTIAL_SECRET     COPY — if .env.local has no CREDENTIAL_SECRET, use the SEED_ADMIN_PASSWORD value here.
+                      It must match the Mac's value, or pending "secure password links" stop working.
+SEED_ADMIN_EMAIL      admin@desconservices.demo
+ADMIN_NOTIFY_EMAIL    COPY (where new-request and signup alerts are emailed)
+
+SMTP_HOST             COPY
+SMTP_PORT             COPY
+SMTP_SECURE           COPY
+SMTP_USER             COPY
+SMTP_PASS             COPY
+SMTP_FROM             COPY (if present)
+SMTP_FROM_NAME        Desconservices
+
+Tip: cPanel also gives you email accounts (e.g. noreply@desconservices.online). You can switch SMTP to that
+mailbox later: SMTP_HOST mail.desconservices.online, SMTP_PORT 465, SMTP_SECURE true.
