@@ -1,4 +1,4 @@
-/* FactoryFix logos: 3D category marks + unique per-service 3D images. */
+/* Desconservices logos: 3D category marks + unique per-service 3D images. */
 
 const CATEGORY_3D: Record<string, string> = {
   elec: '/logos/logo-elec.jpg',

@@ -422,7 +422,7 @@ export function Sidebar({ nav, portalLabel, name, sub, logoutAction }: { nav: Na
     <>
       <div className="sidebar-backdrop" onClick={() => document.body.classList.remove('sidebar-open')} />
       <aside className="ff-sidebar">
-        <div className="ff-brand"><Link href={nav[0].href} className="brand"><span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span className="brand-text">Factory<b>Fix</b></span></Link></div>
+        <div className="ff-brand"><Link href={nav[0].href} className="brand"><span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span className="brand-text">Descon<b>services</b></span></Link></div>
         <div className="portal-tag">{portalLabel}</div>
         <nav>{nav.map((n, i) => (
           <Link key={n.href} href={n.href} className={isActive(n.href, i) ? 'active' : ''} title={n.label}><i className={`bi ${n.icon}`} /><span className="nav-label">{n.label}</span>

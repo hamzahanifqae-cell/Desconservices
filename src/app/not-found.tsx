@@ -9,7 +9,7 @@ export default function NotFound() {
   return (
     <div className="vx-misc">
       <AuthBackground />
-      <Link href="/" className="brand vx-auth-logo"><span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span>Factory<b>Fix</b></span></Link>
+      <Link href="/" className="brand vx-auth-logo"><span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span>Descon<b>services</b></span></Link>
       <div className="vx-misc-inner">
         <h2 className="vx-misc-title">Page Not Found <span aria-hidden="true">⚠️</span></h2>
         <p className="vx-misc-text">We couldn&rsquo;t find the page you are looking for. The link may be wrong, or the request was cancelled, reassigned or belongs to another account.</p>

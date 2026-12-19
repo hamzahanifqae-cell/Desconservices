@@ -58,7 +58,7 @@ export async function requestClientAccess(fd: FormData): Promise<Result> {
     subject: `New client access request — ${companyName}`,
     text: mail.text,
     html: mail.html,
-    // Client did not send this mail — FactoryFix did. Reply-To lets you answer the client directly.
+    // Client did not send this mail — Desconservices did. Reply-To lets you answer the client directly.
     replyTo: { name: `${contactName} via ${companyName}`, address: email },
   });
 
@@ -134,7 +134,7 @@ export async function approveClientApplication(applicationId: number, fd: FormDa
   });
   const mailed = await sendMail({
     to: app.email,
-    subject: 'Your FactoryFix client account is ready',
+    subject: 'Your Desconservices client account is ready',
     text: mail.text,
     html: mail.html,
   });
@@ -169,7 +169,7 @@ export async function rejectClientApplication(applicationId: number, fd: FormDat
   const mail = rejectionEmail({ contactName: app.contactName, companyName: app.companyName, reason });
   await sendMail({
     to: app.email,
-    subject: 'FactoryFix access request update',
+    subject: 'Desconservices access request update',
     text: mail.text,
     html: mail.html,
   });
@@ -223,7 +223,7 @@ export async function reissueSecurePasswordLink(applicationId: number, fd: FormD
   });
   const mailed = await sendMail({
     to: client.email,
-    subject: 'Your FactoryFix password link (new)',
+    subject: 'Your Desconservices password link (new)',
     text: mail.text,
     html: mail.html,
   });

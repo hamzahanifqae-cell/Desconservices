@@ -162,6 +162,6 @@ export function JobHero({ title, code, serviceId, categoryId, color, meta, badge
 
 export const Brand = ({ dark = false }: { dark?: boolean }) => (
   <span className="brand" style={dark ? { color: 'var(--ff-ink)' } : undefined}>
-    <span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span>Factory<b>Fix</b></span>
+    <span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span>Descon<b>services</b></span>
   </span>
 );

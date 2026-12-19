@@ -1,4 +1,4 @@
-# FactoryFix
+# Desconservices
 
 Three connected portals for an industrial services company: factories request work, the office assigns the right engineers, and engineers complete jobs on site.
 
@@ -55,9 +55,9 @@ For production: `npm run build`, then `npm start`.
 
 ## Demo sign-in
 
-- **Admin:** `admin@factoryfix.demo`, password = `SEED_ADMIN_PASSWORD` in `.env.local`. Running `npm run db:seed` again resets it to that value.
+- **Admin:** `admin@desconservices.demo`, password = `SEED_ADMIN_PASSWORD` in `.env.local`. Running `npm run db:seed` again resets it to that value.
 - **Client:** e.g. `usman.tariq@northstar.demo` (the sign-in page lists all demo clients).
-- **Employee:** `firstname.lastname@factoryfix.demo`, e.g. `bilal.ahmed@factoryfix.demo` (the sign-in page lists demo employees).
+- **Employee:** `firstname.lastname@desconservices.demo`, e.g. `bilal.ahmed@desconservices.demo` (the sign-in page lists demo employees).
 
 `npm run db:seed` wipes the database and reloads the sample data. All companies and people in it are fictional.
 

@@ -14,12 +14,12 @@ const FLOAT: Record<Role, [string, string, string][]> = {
 
 const COPY: Record<Role, { title: string; icon: string; lead: string; slides: string[]; images: string[] }> = {
   client: {
-    title: 'Client portal', icon: 'bi-buildings', lead: 'Sign in to continue to your FactoryFix client portal.',
+    title: 'Client portal', icon: 'bi-buildings', lead: 'Sign in to continue to your Desconservices client portal.',
     slides: ['Request certified engineers for your plant in under a minute.', 'Track every job live — from assignment to sign-off.', 'Digital job reports with photos, parts and your signature.'],
     images: [IMG('1795909661854-a58cc1ee8d6a'), IMG('1759692071969-c32285cffc40'), IMG('1620203853151-496c7228306c')],
   },
   admin: {
-    title: 'Admin portal', icon: 'bi-speedometer2', lead: 'Sign in to continue to the FactoryFix control room.',
+    title: 'Admin portal', icon: 'bi-speedometer2', lead: 'Sign in to continue to the Desconservices control room.',
     slides: ['Every request in one inbox, with a response clock on each.', 'Smart assignment by skill, city, availability and certificates.', 'Response times, ratings and workload at a glance.'],
     images: [IMG('1716191300020-b52dec5b70a8'), IMG('1768128834406-f5b1b962af9d'), IMG('1675860094441-5127d5b05820')],
   },
@@ -48,7 +48,7 @@ export function LoginView({ role, demo, demoPassword }: { role: Role; demo: [str
     <main className="vx-auth-panel">
       <div className="vx-auth-inner">
         <span className="auth-badge"><i className={`bi ${p.icon}`} /> {p.title}</span>
-        <h4 className="vx-auth-title">Welcome to FactoryFix! <span className="vx-wave-hand">👋</span></h4>
+        <h4 className="vx-auth-title">Welcome to Desconservices! <span className="vx-wave-hand">👋</span></h4>
         <p className="auth-lead">{p.lead}</p>
         <LoginForm
           role={role}
@@ -58,11 +58,11 @@ export function LoginView({ role, demo, demoPassword }: { role: Role; demo: [str
         />
         {role === 'client' && (
           <div className="auth-signup">
-            <div className="auth-or"><span>New to FactoryFix?</span></div>
+            <div className="auth-or"><span>New to Desconservices?</span></div>
             <FlipTrigger className="btn btn-outline-primary w-100"><i className="bi bi-building-add" /> Request client access</FlipTrigger>
           </div>
         )}
-        <div className="vx-auth-foot">© {new Date().getFullYear()} FactoryFix · Industrial workforce services</div>
+        <div className="vx-auth-foot">© {new Date().getFullYear()} Desconservices · Industrial workforce services</div>
       </div>
     </main>
     </div>
@@ -70,7 +70,7 @@ export function LoginView({ role, demo, demoPassword }: { role: Role; demo: [str
   return (
     <div className="vx-auth">
       <AuthBackground />
-      <a href="/" className="brand vx-auth-logo"><span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span>Factory<b>Fix</b></span></a>
+      <a href="/" className="brand vx-auth-logo"><span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span>Descon<b>services</b></span></a>
       {role === 'client' ? <FlipCard action={requestClientAccess} front={card} /> : card}
     </div>
   );

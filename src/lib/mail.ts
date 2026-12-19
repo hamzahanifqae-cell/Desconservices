@@ -14,12 +14,12 @@ export function mailConfigured() {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 }
 
-/** Always send as "FactoryFix <address>" so inboxes show the brand name (not "me" for other recipients). */
+/** Always send as "Desconservices <address>" so inboxes show the brand name (not "me" for other recipients). */
 function fromAddress() {
-  const name = (process.env.SMTP_FROM_NAME || 'FactoryFix').replace(/^["']|["']$/g, '').trim() || 'FactoryFix';
+  const name = (process.env.SMTP_FROM_NAME || 'Desconservices').replace(/^["']|["']$/g, '').trim() || 'Desconservices';
   const raw = (process.env.SMTP_FROM || process.env.SMTP_USER || '').replace(/^["']|["']$/g, '').trim();
   const match = raw.match(/^(.*?<)?\s*([^<>\s]+@[^<>\s]+)\s*>?$/);
-  const address = match?.[2] || process.env.SMTP_USER || 'noreply@factoryfix.local';
+  const address = match?.[2] || process.env.SMTP_USER || 'noreply@desconservices.local';
   return { name, address };
 }
 
@@ -55,5 +55,5 @@ export async function sendMail(payload: MailPayload): Promise<{ ok: boolean; ski
 }
 
 export function adminInbox() {
-  return process.env.ADMIN_NOTIFY_EMAIL || process.env.SMTP_USER || process.env.SEED_ADMIN_EMAIL || 'admin@factoryfix.demo';
+  return process.env.ADMIN_NOTIFY_EMAIL || process.env.SMTP_USER || process.env.SEED_ADMIN_EMAIL || 'admin@desconservices.demo';
 }

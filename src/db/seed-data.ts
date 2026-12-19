@@ -1,4 +1,4 @@
-/* Sample data for the FactoryFix demo. All companies and people are fictional. */
+/* Sample data for the Desconservices demo. All companies and people are fictional. */
 /* eslint-disable */
 export type CatalogCategory = { id: string; name: string; icon: string; color: string; services: { id: string; name: string; desc: string }[] };
 export type SampleClient = { id: string; name: string; industry: string; contact: string; email: string; role: string; phone: string; plants: { id: string; name: string; city: string; address: string }[] };

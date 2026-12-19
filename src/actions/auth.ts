@@ -25,7 +25,7 @@ export async function login(_prev: LoginState, fd: FormData): Promise<LoginState
     const password = String(fd.get('password') ?? '');
     const [c] = await db.select().from(s.clients).where(eq(sql`lower(${s.clients.email})`, email));
     if (!c) return { error: 'No client account found with this email.', email };
-    if (!c.passwordHash) return { error: 'This account has no password yet. Contact FactoryFix.', email };
+    if (!c.passwordHash) return { error: 'This account has no password yet. Contact Desconservices.', email };
     const ok = await bcrypt.compare(password, c.passwordHash);
     if (!ok) return { error: 'Email or password is incorrect.', email };
     await createSession('client', c.id);

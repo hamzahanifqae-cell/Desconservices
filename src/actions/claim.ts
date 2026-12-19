@@ -39,7 +39,7 @@ export async function getClaimStatus(token: string) {
   const claim = await loadClaim(token);
   if (!claim) return { error: 'This link is invalid.' } as const;
   if (claim.expiresAt.getTime() < Date.now() && !claim.revealedAt) {
-    return { error: 'This link has expired. Ask FactoryFix to send a new one.' } as const;
+    return { error: 'This link has expired. Ask Desconservices to send a new one.' } as const;
   }
   const [client] = await db.select().from(s.clients).where(eq(s.clients.id, claim.clientId));
 
@@ -87,7 +87,7 @@ export async function sendClaimOtp(token: string): Promise<ClaimResult> {
 
   const [client] = await db.select().from(s.clients).where(eq(s.clients.id, claim.clientId));
   const mail = claimOtpEmail({ contactName: client?.contactName ?? 'there', otp });
-  const sent = await sendMail({ to: claim.email, subject: 'Your FactoryFix verification code', text: mail.text, html: mail.html });
+  const sent = await sendMail({ to: claim.email, subject: 'Your Desconservices verification code', text: mail.text, html: mail.html });
 
   return done({
     message: sent.skipped
@@ -105,7 +105,7 @@ export async function verifyClaimOtp(token: string, otp: string): Promise<ClaimR
       const password = tryDecrypt(claim.passwordEnc);
       if (password) return done({ password, message: 'Password unlocked. Copy it now — it will not be shown again.' });
     }
-    return fail('This password was already viewed on this link. Ask FactoryFix to send a new secure link.');
+    return fail('This password was already viewed on this link. Ask Desconservices to send a new secure link.');
   }
   if (claim.expiresAt.getTime() < Date.now()) return fail('This link has expired.');
   if (!claim.otpHash || !claim.otpExpiresAt) return fail('Request a verification code first.');
@@ -118,10 +118,10 @@ export async function verifyClaimOtp(token: string, otp: string): Promise<ClaimR
     return fail('Incorrect code. Try again.');
   }
 
-  if (!claim.passwordEnc) return fail('Password is no longer available on this link. Ask FactoryFix to send a new one.');
+  if (!claim.passwordEnc) return fail('Password is no longer available on this link. Ask Desconservices to send a new one.');
 
   const password = tryDecrypt(claim.passwordEnc);
-  if (!password) return fail('Could not unlock the password. Contact FactoryFix.');
+  if (!password) return fail('Could not unlock the password. Contact Desconservices.');
 
   // Mark revealed but KEEP ciphertext for a short grace window (survives remounts).
   await db.update(s.credentialClaims).set({

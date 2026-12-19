@@ -103,9 +103,9 @@ export async function cancelRequest(role: Role, id: number, fd?: FormData): Prom
   } else {
     const a = await currentAdmin();
     if (!a) return fail('Please sign in again.');
-    await setStatus(id, 'cancelled', a.name, 'Cancelled by FactoryFix');
+    await setStatus(id, 'cancelled', a.name, 'Cancelled by Desconservices');
     await freeEmployees(id);
-    await notify(`client:${r.clientId}`, `${code(id)} was cancelled by FactoryFix`, `/client/requests/${id}`);
+    await notify(`client:${r.clientId}`, `${code(id)} was cancelled by Desconservices`, `/client/requests/${id}`);
   }
   return done({ message: `${code(id)} cancelled` });
 }
@@ -198,7 +198,7 @@ export async function toggleService(serviceId: string, active: boolean): Promise
 export async function addEmployee(fd: FormData): Promise<Result> {
   const a = await admin(); if (!a) return fail('Please sign in again.');
   const name = str(fd, 'name');
-  const email = str(fd, 'email').toLowerCase() || name.toLowerCase().replace(/\s+/g, '.') + '@factoryfix.demo';
+  const email = str(fd, 'email').toLowerCase() || name.toLowerCase().replace(/\s+/g, '.') + '@desconservices.demo';
   if (!name) return fail('Name is required.');
   const [exists] = await db.select({ id: s.employees.id }).from(s.employees).where(eq(s.employees.email, email));
   if (exists) return fail('An employee with this email already exists.');

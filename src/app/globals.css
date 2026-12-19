@@ -1,7 +1,7 @@
-/* FactoryFix design system v4 — modelled on Velzon (Themesbrand, ThemeForest):
+/* Desconservices design system v4 — modelled on Velzon (Themesbrand, ThemeForest):
    Poppins type, #f3f3f9 canvas, dark sidebar with MENU label, white top bar with a user block,
    uppercase page titles with breadcrumbs, soft-shadow cards, soft-tinted icon boxes and uppercase badges.
-   Colours are FactoryFix's own: deep navy + industrial blue, teal for success, amber accent. */
+   Colours are Desconservices's own: deep navy + industrial blue, teal for success, amber accent. */
 
 /* ======================================================================
    BRAND COLOURS — change only this block to re-theme the whole app.
@@ -766,7 +766,7 @@ a.card:hover, .card.hoverable:hover { box-shadow: 0 6px 16px -6px rgba(30, 32, 3
    VUEXY THEME (Pixinvent, ThemeForest) — applied on top of everything above.
    Light floating sidebar with a gradient active pill, detached blurred top bar,
    #f8f7fa canvas, 6px-radius cards with soft shadows, Public Sans.
-   Brand colours stay FactoryFix's; change --primary to #7367f0 for Vuexy's purple.
+   Brand colours stay Desconservices's; change --primary to #7367f0 for Vuexy's purple.
    ====================================================================== */
 :root {
   --vx-canvas: #f8f7fa;
@@ -995,7 +995,7 @@ tr:hover .req-ic, .job-row:hover .req-ic, .trade-tile:hover .trade-ic, .plant-ro
 [data-bs-theme=dark] .auth { background-color: #1a1d21; }
 
 /* ======================================================================
-   VUEXY COLOUR PALETTE (same as the Vuexy template) — overrides FactoryFix brand colours.
+   VUEXY COLOUR PALETTE (same as the Vuexy template) — overrides Desconservices brand colours.
    ====================================================================== */
 :root {
   --primary: #7367f0; --primary-dark: #675dd8; --primary-light: #9e95f5; --primary-soft: #e9e7fd; --vx-primary-rgb: 115, 103, 240;

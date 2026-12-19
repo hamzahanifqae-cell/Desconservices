@@ -60,7 +60,7 @@ const REQUESTS: ReqSeed[] = [
 ];
 
 async function main() {
-  const email = process.env.SEED_ADMIN_EMAIL || 'admin@factoryfix.demo';
+  const email = process.env.SEED_ADMIN_EMAIL || 'admin@desconservices.demo';
   const password = process.env.SEED_ADMIN_PASSWORD;
   if (!password) throw new Error('Set SEED_ADMIN_PASSWORD in .env.local first.');
   const employeePassword = process.env.SEED_EMPLOYEE_PASSWORD || 'Employee123';
@@ -81,7 +81,7 @@ async function main() {
 
   await db.insert(s.employees).values(EMPLOYEE_ROWS.map(([id, name, trade, skills, city, status, rating, jobs], i) => ({
     id, name, trade, skills, city, status, rating, jobs,
-    email: name.toLowerCase().replace(/\s+/g, '.') + '@factoryfix.demo',
+    email: name.toLowerCase().replace(/\s+/g, '.') + '@desconservices.demo',
     passwordHash: employeeHash,
     phone: '+92 3' + String(10 + i).padStart(2, '0') + ' ' + String(1000000 + i * 7919).slice(0, 7),
     experience: 3 + (i * 7) % 15,

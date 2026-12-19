@@ -1,4 +1,4 @@
-/* HTML email layouts for FactoryFix transactional mail (table-based for Gmail/Outlook).
+/* HTML email layouts for Desconservices transactional mail (table-based for Gmail/Outlook).
    Styled after the Vuexy theme used by the portals: #7367f0 purple, #f8f7fa canvas, Public Sans,
    6px-radius cards with soft shadows, tinted "label" badges. Every gradient has a solid bgcolor fallback for Outlook. */
 
@@ -46,8 +46,8 @@ function layout(opts: { preheader: string; title: string; body: string; footerNo
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
           <tr>
             <td style="padding:0 4px 18px;font-family:${FONT};">
-              <span style="display:inline-block;width:34px;height:34px;border-radius:8px;background:${BRAND};background-image:linear-gradient(135deg,${BRAND},${BRAND_LIGHT});text-align:center;line-height:34px;font-size:18px;font-weight:700;color:${WHITE};vertical-align:middle;font-family:${FONT};">F</span>
-              <span style="font-size:20px;font-weight:700;color:${INK};letter-spacing:.01em;text-transform:uppercase;margin-left:8px;vertical-align:middle;">Factory<span style="color:${BRAND};">Fix</span></span>
+              <span style="display:inline-block;width:34px;height:34px;border-radius:8px;background:${BRAND};background-image:linear-gradient(135deg,${BRAND},${BRAND_LIGHT});text-align:center;line-height:34px;font-size:18px;font-weight:700;color:${WHITE};vertical-align:middle;font-family:${FONT};">D</span>
+              <span style="font-size:20px;font-weight:700;color:${INK};letter-spacing:.01em;text-transform:uppercase;margin-left:8px;vertical-align:middle;">Descon<span style="color:${BRAND};">services</span></span>
             </td>
           </tr>
         </table>
@@ -70,14 +70,14 @@ function layout(opts: { preheader: string; title: string; body: string; footerNo
           </tr>
           <tr>
             <td style="padding:6px 32px 26px;font-family:${FONT};">
-              <p style="margin:0;font-size:12px;line-height:1.55;color:${FAINT};">${esc(opts.footerNote || 'You are receiving this because of activity on FactoryFix.')}</p>
+              <p style="margin:0;font-size:12px;line-height:1.55;color:${FAINT};">${esc(opts.footerNote || 'You are receiving this because of activity on Desconservices.')}</p>
             </td>
           </tr>
         </table>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
           <tr>
             <td style="padding:18px 8px 0;font-family:${FONT};font-size:12px;line-height:1.6;color:${FAINT};text-align:center;">
-              © ${year} FactoryFix · Industrial workforce services
+              © ${year} Desconservices · Industrial workforce services
             </td>
           </tr>
         </table>
@@ -139,7 +139,7 @@ export function signupRequestEmail(data: {
   notes?: string; reviewUrl: string;
 }) {
   const text = [
-    'A new company requested FactoryFix client access.',
+    'A new company requested Desconservices client access.',
     '',
     `Company: ${data.companyName}`,
     `Industry: ${data.industry}`,
@@ -171,7 +171,7 @@ export function signupRequestEmail(data: {
     body: [
       badge('New signup', BRAND_SOFT, BRAND),
       heading('New client access request'),
-      para('A company asked for FactoryFix client portal access. Review the details below, then create credentials or reject the request.'),
+      para('A company asked for Desconservices client portal access. Review the details below, then create credentials or reject the request.'),
       detailRows(rows),
       button(data.reviewUrl, 'Review in admin portal'),
     ].join(''),
@@ -186,7 +186,7 @@ export function credentialsEmail(data: {
   const text = [
     `Hi ${data.contactName},`,
     '',
-    `Your FactoryFix account for ${data.companyName} is ready.`,
+    `Your Desconservices account for ${data.companyName} is ready.`,
     '',
     'For security, your password is not in this email.',
     `Open this secure link, verify your email with a one-time code, then view your password once:`,
@@ -197,17 +197,17 @@ export function credentialsEmail(data: {
     '',
     'This link expires in 7 days and works only once.',
     '',
-    '— FactoryFix',
+    '— Desconservices',
   ].join('\n');
 
   const html = layout({
-    preheader: `Verify your email to view your FactoryFix password`,
-    title: 'Your FactoryFix client account is ready',
+    preheader: `Verify your email to view your Desconservices password`,
+    title: 'Your Desconservices client account is ready',
     footerNote: 'If you did not request this account, reply to this email and we will help.',
     body: [
       badge('Account ready', TEAL_SOFT, TEAL),
       heading(`Welcome, ${data.contactName}`),
-      para(`Your FactoryFix client account for ${data.companyName} is ready. For security, we do not put the password in this email.`),
+      para(`Your Desconservices client account for ${data.companyName} is ready. For security, we do not put the password in this email.`),
       detailRows([
         ['Email', esc(data.email)],
         ['Next step', 'Open the secure link, enter the code we email you, then view your password once.'],
@@ -224,11 +224,11 @@ export function claimOtpEmail(data: { contactName: string; otp: string }) {
   const text = [
     `Hi ${data.contactName},`,
     '',
-    `Your FactoryFix verification code is: ${data.otp}`,
+    `Your Desconservices verification code is: ${data.otp}`,
     '',
     'It expires in 10 minutes. If you did not request this, ignore this email.',
     '',
-    '— FactoryFix',
+    '— Desconservices',
   ].join('\n');
 
   const html = layout({
@@ -238,7 +238,7 @@ export function claimOtpEmail(data: { contactName: string; otp: string }) {
     body: [
       badge('Verification', BRAND_SOFT, BRAND),
       heading('Your verification code'),
-      para(`Hi ${data.contactName}, enter this code on the FactoryFix page to view your password.`),
+      para(`Hi ${data.contactName}, enter this code on the Desconservices page to view your password.`),
       otpBoxes(data.otp),
       `<p style="margin:0;font-family:${FONT};font-size:13px;line-height:1.5;color:${MUTED};">If you did not request this code, you can ignore this email.</p>`,
     ].join(''),
@@ -257,17 +257,17 @@ export function rejectionEmail(data: { contactName: string; companyName: string;
     '',
     'You can reply to this email if you have questions.',
     '',
-    '— FactoryFix',
+    '— Desconservices',
   ].join('\n');
 
   const html = layout({
-    preheader: `Update on your FactoryFix access request for ${data.companyName}`,
-    title: 'FactoryFix access request update',
+    preheader: `Update on your Desconservices access request for ${data.companyName}`,
+    title: 'Desconservices access request update',
     footerNote: 'Reply to this email if you need help with your request.',
     body: [
       badge('Not approved', DANGER_SOFT, DANGER),
       heading('Access request update'),
-      para(`Hi ${data.contactName}, we reviewed the FactoryFix access request for ${data.companyName}.`),
+      para(`Hi ${data.contactName}, we reviewed the Desconservices access request for ${data.companyName}.`),
       detailRows([
         ['Status', '<strong style="color:' + DANGER + ';">Not approved</strong>'],
         ['Note', esc(data.reason)],

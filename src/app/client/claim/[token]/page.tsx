@@ -14,7 +14,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ token: s
         <AuthBackground />
         <div className="vx-basic-wrap">
           <main className="vx-basic-card">
-            <a href="/" className="brand vx-basic-logo"><span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span>Factory<b>Fix</b></span></a>
+            <a href="/" className="brand vx-basic-logo"><span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span>Descon<b>services</b></span></a>
             <span className="auth-badge"><i className="bi bi-shield-lock" /> Secure password</span>
             <h4 className="auth-title">Link unavailable</h4>
             <p className="auth-lead">{status.error}</p>
@@ -30,7 +30,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ token: s
       <AuthBackground />
       <div className="vx-basic-wrap">
         <main className="vx-basic-card">
-          <a href="/" className="brand vx-basic-logo"><span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span>Factory<b>Fix</b></span></a>
+          <a href="/" className="brand vx-basic-logo"><span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span>Descon<b>services</b></span></a>
           <span className="auth-badge"><i className="bi bi-shield-lock" /> Secure password</span>
           <h4 className="auth-title">
             {status.password ? 'Your password' : status.revealed ? 'Password already viewed' : 'Verify your email'}

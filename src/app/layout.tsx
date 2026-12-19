@@ -9,8 +9,8 @@ import { Ripple, ToastProvider } from '@/components/interactive';
 const publicSans = Public_Sans({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700'], variable: '--font-main' });
 
 export const metadata: Metadata = {
-  title: { default: 'FactoryFix', template: '%s · FactoryFix' },
-  description: 'FactoryFix client, admin and employee portals.',
+  title: { default: 'Desconservices', template: '%s · Desconservices' },
+  description: 'Desconservices client, admin and employee portals.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

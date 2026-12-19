@@ -53,7 +53,7 @@ export function ClaimPasswordView({
       const r = await verifyClaimOtp(token, otp);
       if (r.error) setErr(r.error);
       else if (r.password) showPassword(r.password, r.message);
-      else setErr('Verification worked but no password was returned. Ask FactoryFix to send a new link.');
+      else setErr('Verification worked but no password was returned. Ask Desconservices to send a new link.');
     });
   };
 
@@ -97,7 +97,7 @@ export function ClaimPasswordView({
     return (
       <div>
         <div className="alert alert-warning py-2 small">
-          This password was already viewed on this link. If you did not copy it, ask FactoryFix to send a new secure link from Admin → Clients.
+          This password was already viewed on this link. If you did not copy it, ask Desconservices to send a new secure link from Admin → Clients.
         </div>
         <Link href="/client/login" className="btn btn-primary w-100">Go to sign in</Link>
       </div>
