@@ -28,9 +28,13 @@ mkdir -p "$APP/tmp"                                            # Passenger: touc
 
 echo "3/5  Exporting the database…"
 # Plain INSERT statements and no owners/permissions, so it imports into any PostgreSQL (phpPgAdmin or psql).
-pg_dump --no-owner --no-privileges --column-inserts --quote-all-identifiers factoryfix \
+pg_dump --no-owner --no-privileges --no-comments --column-inserts --quote-all-identifiers factoryfix \
   | grep -v '^\\restrict' | grep -v '^\\unrestrict' | grep -v '^SET transaction_timeout' \
+  | sed 's/"public"\./"desconservices"./g' \
+  | awk '!done && /^SET default_tablespace/ { print "CREATE SCHEMA IF NOT EXISTS \"desconservices\";"; print ""; done=1 } { print }' \
   > "$OUT/desconservices-db.sql"
+# The cPanel database user may not create tables in "public", so everything goes into its own schema
+# "desconservices" (the app sets DATABASE_SCHEMA=desconservices to find it).
 
 echo "4/5  Packing uploaded job photos and documents…"
 if [ -d uploads ] && [ -n "$(ls -A uploads 2>/dev/null)" ]; then (cd uploads && zip -qr ../$OUT/desconservices-uploads.zip .); else echo "     (no uploads yet)"; fi

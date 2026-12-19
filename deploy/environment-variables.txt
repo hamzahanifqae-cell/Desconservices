@@ -3,9 +3,11 @@ Values marked COPY come from the .env.local file on your Mac — copy them exact
 
 NODE_ENV              production
 APP_URL               https://desconservices.online
-DATABASE_URL          postgres://CPANELUSER_dbuser:DB_PASSWORD@localhost:5432/CPANELUSER_desconservices
-                      (the user, password and database you create in cPanel → PostgreSQL Databases)
-UPLOAD_DIR            /home/CPANELUSER/desconservices-uploads
+DATABASE_URL          postgres://techshakerco99_descon:DB_PASSWORD@localhost:5432/techshakerco99_desconservices
+                      (replace DB_PASSWORD with the descon password — letters and numbers only)
+DATABASE_SCHEMA       desconservices
+                      (the app's data lives in its own "desconservices" area inside that database)
+UPLOAD_DIR            /home/techshakerco99/desconservices-uploads
                       (a folder OUTSIDE the app folder, so updates never delete photos and documents)
 CREDENTIAL_SECRET     COPY — if .env.local has no CREDENTIAL_SECRET, use the SEED_ADMIN_PASSWORD value here.
                       It must match the Mac's value, or pending "secure password links" stop working.

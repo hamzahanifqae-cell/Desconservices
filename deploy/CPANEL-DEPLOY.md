@@ -69,6 +69,7 @@ Then, on the same screen, **Add Variable** for every line in `environment-variab
 
 - `DATABASE_URL` = `postgres://CPANELUSER_dbuser:YOUR_DB_PASSWORD@localhost:5432/CPANELUSER_desconservices`
   (if the password has symbols like `@ : / #`, change it in step 2 to letters and numbers only)
+- `DATABASE_SCHEMA` = `desconservices`
 - `UPLOAD_DIR` = `/home/CPANELUSER/desconservices-uploads`
 - `APP_URL` = `https://desconservices.online`
 - The values marked **COPY** come from `.env.local` on your Mac. Paste them **without quotes**, exactly as they are (spaces included).
