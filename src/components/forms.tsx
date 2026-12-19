@@ -2,7 +2,7 @@
 /* Client components that need local state: chat box, smart-assign dialog, service browser, workforce table. */
 import { useCallback, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { assignRequest, cancelRequest, sendMessage, type Result } from '@/actions/portal';
+import { assignRequest, cancelRequest, resetEmployeePassword, sendMessage, type Result } from '@/actions/portal';
 import { certState, EMP_STATUS, fmtDate, matchScore, daysUntil, type Role } from '@/lib/format';
 import { Avatar, Chip, Stars, RatingText } from './ui';
 import { Modal, ModalForm, useToast } from './interactive';
@@ -114,7 +114,7 @@ export function MessageForm({ role, requestId }: { role: Role; requestId: number
   );
 }
 
-type Emp = { id: string; name: string; trade: string; city: string; status: string; rating: number; jobs: number; skills: string[]; certs: { name: string; expiresAt: Date }[] };
+type Emp = { id: string; name: string; email?: string; trade: string; city: string; status: string; rating: number; jobs: number; skills: string[]; certs: { name: string; expiresAt: Date }[] };
 
 const NO_DECLINES: string[] = [];
 
@@ -289,7 +289,7 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
             <td><Chip cls={c.cls} icon={c.cls === 'good' ? 'bi-patch-check' : 'bi-exclamation-triangle'}>{c.text}</Chip>{next && <div className="client-sub mt-1">{next.name} · {fmtDate(next.expiresAt)}</div>}</td>
             <td className="text-end"><span className="btn btn-sm btn-outline-primary text-nowrap">View <i className="bi bi-arrow-right" /></span></td>
           </tr>); })}
-          {!rows.length && <tr><td colSpan={8}><div className="empty-state"><i className="bi bi-search" />No employees match these filters.</div></td></tr>}</tbody>
+          {!rows.length && <tr><td colSpan={8}><div className="empty-state">{employees.length ? <><i className="bi bi-search" />No employees match these filters.</> : <><i className="bi bi-people" />No engineers yet. Click <b className="mx-1">Add employee</b> to create the first one.</>}</div></td></tr>}</tbody>
       </table></div>
       {view && (
         <Modal title={view.name} onClose={() => setView(null)}>
@@ -298,7 +298,14 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
             <div className="mb-3"><div className="small text-muted mb-1">Skills</div>{view.skills.map(s => <Chip key={s}>{catName(s)}</Chip>)}</div>
             <div><div className="small text-muted mb-1">Certificates</div>{view.certs.map(c => { const d = daysUntil(c.expiresAt); return (
               <div key={c.name} className="d-flex justify-content-between border rounded p-2 mb-1 small"><span><i className="bi bi-patch-check" /> {c.name}</span><Chip cls={d < 0 ? 'bad' : d <= 30 ? 'warn' : 'good'}>{d < 0 ? `Expired ${fmtDate(c.expiresAt)}` : `Valid to ${fmtDate(c.expiresAt)}`}</Chip></div>); })}</div>
-            <button className="btn btn-sm btn-outline-primary mt-3" onClick={() => { setView(null); router.push(`/admin/requests?q=${encodeURIComponent(view.name)}`); }}>View this person&apos;s jobs</button>
+            <div className="d-flex flex-wrap gap-2 mt-3">
+              <button className="btn btn-sm btn-outline-primary" onClick={() => { setView(null); router.push(`/admin/requests?q=${encodeURIComponent(view.name)}`); }}>View this person&apos;s jobs</button>
+              <ModalForm trigger={<><i className="bi bi-key" /> Reset password</>} triggerClass="btn btn-sm btn-outline-secondary" title={`New password for ${view.name}`} action={resetEmployeePassword.bind(null, view.id)} submitLabel="Set password">
+                <p className="small text-muted mb-3">They sign in with <b>{view.email}</b>. Setting a new password signs them out on all devices.</p>
+                <div className="mb-3"><label className="form-label">New password</label><input className="form-control" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></div>
+                <div><label className="form-label">Confirm password</label><input className="form-control" name="passwordConfirm" type="password" required minLength={8} autoComplete="new-password" placeholder="Type it again" /></div>
+              </ModalForm>
+            </div>
           </div>
         </Modal>
       )}

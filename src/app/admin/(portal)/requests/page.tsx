@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getCatalog, getEmployees, getRequests } from '@/lib/queries';
-import { ACTIVE_WORK, OPEN, ago } from '@/lib/format';
+import { ACTIVE_WORK, OPEN, ago, codeSearchText } from '@/lib/format';
 import { Avatar, ClientCell, EmptyRow, ReceivedCell, RequestCell, SlaClock, StatusBadge, Urgency } from '@/components/ui';
 import { AssignButton } from '@/components/forms';
 
@@ -16,7 +16,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   const [R, E, catalog] = await Promise.all([getRequests(), getEmployees(), getCatalog()]);
   const f = TABS.find(t => t[0] === tab) ?? TABS[0];
   const needle = q.toLowerCase();
-  const rows = R.filter(f[2]).filter(r => !needle || `${r.code} ${r.title} ${r.client.name} ${r.plant.name} ${r.plant.city} ${r.team.map(t => t.name).join(' ')}`.toLowerCase().includes(needle));
+  const rows = R.filter(f[2]).filter(r => !needle || `${codeSearchText(r.id)} ${r.title} ${r.client.name} ${r.plant.name} ${r.plant.city} ${r.team.map(t => t.name).join(' ')}`.toLowerCase().includes(needle));
   const cats = catalog.map(c => ({ id: c.id, name: c.name }));
   return (
     <div className="card">

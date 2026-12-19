@@ -460,11 +460,11 @@ export function QuickSearch({ role }: { role: Role }) {
       e.preventDefault();
       const input = (e.currentTarget.elements.namedItem('q') as HTMLInputElement);
       const n = parseCode(input.value);
-      if (!n) return toast('Type a request number, e.g. FF-1004', true);
+      if (!n) return toast('Type a request number, e.g. DS-1004', true);
       input.value = '';
       router.push(`/${role}/${role === 'employee' ? 'jobs' : 'requests'}/${n}`);
     }}>
-      <i className="bi bi-search" /><input ref={ref} name="q" placeholder="Search a request by ID, e.g. FF-1004" autoComplete="off" /><kbd>⌘K</kbd>
+      <i className="bi bi-search" /><input ref={ref} name="q" placeholder="Search a request by ID, e.g. DS-1004" autoComplete="off" /><kbd>⌘K</kbd>
     </form>
   );
 }

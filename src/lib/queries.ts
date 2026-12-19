@@ -70,7 +70,8 @@ export type RequestDetail = NonNullable<Awaited<ReturnType<typeof getRequestDeta
 export async function getEmployees() {
   const emps = await db.select().from(s.employees).orderBy(asc(s.employees.name));
   const certs = await db.select().from(s.certificates);
-  return emps.map(e => ({ ...e, certs: certs.filter(c => c.employeeId === e.id) }));
+  // never send password hashes to the browser (this list feeds client components)
+  return emps.map(({ passwordHash: _ph, ...e }) => ({ ...e, certs: certs.filter(c => c.employeeId === e.id) }));
 }
 export type EmployeeRow = Awaited<ReturnType<typeof getEmployees>>[number];
 
