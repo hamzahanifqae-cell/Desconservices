@@ -1,19 +1,22 @@
 /* HTML email layouts for Desconservices transactional mail (table-based for Gmail/Outlook).
-   Styled after the Vuexy theme used by the portals: #7367f0 purple, #f8f7fa canvas, Public Sans,
+   Styled after the Vuexy theme used by the portals: brand blue from the logo, #f8f7fa canvas, Public Sans,
    6px-radius cards with soft shadows, tinted "label" badges. Every gradient has a solid bgcolor fallback for Outlook. */
 
-const BRAND = '#7367f0';
-const BRAND_LIGHT = '#9e95f5';
-const BRAND_SOFT = '#e9e7fd';
-const INK = '#444050';
-const MUTED = '#6d6b77';
-const FAINT = '#acaab1';
+import { EMAIL_LOGO_CID } from './email-logo';
+
+const LOGO_RED = '#e6161b';
+const BRAND = '#01549b';
+const BRAND_LIGHT = '#2b7cc0';
+const BRAND_SOFT = '#e1edf7';
+const INK = '#2b3646';
+const MUTED = '#465364';
+const FAINT = '#5d6b7c';
 const BORDER = '#e6e6e8';
 const CANVAS = '#f8f7fa';
 const WHITE = '#ffffff';
-const TEAL = '#28c76f';
+const TEAL = '#12743d';
 const TEAL_SOFT = '#ddf6e8';
-const DANGER = '#ff4c51';
+const DANGER = '#c9252d';
 const DANGER_SOFT = '#ffe2e3';
 const FONT = "'Public Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif";
 
@@ -46,19 +49,18 @@ function layout(opts: { preheader: string; title: string; body: string; footerNo
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
           <tr>
             <td style="padding:0 4px 18px;font-family:${FONT};">
-              <span style="display:inline-block;width:34px;height:34px;border-radius:8px;background:${BRAND};background-image:linear-gradient(135deg,${BRAND},${BRAND_LIGHT});text-align:center;line-height:34px;font-size:18px;font-weight:700;color:${WHITE};vertical-align:middle;font-family:${FONT};">D</span>
-              <span style="font-size:20px;font-weight:700;color:${INK};letter-spacing:.01em;text-transform:uppercase;margin-left:8px;vertical-align:middle;">Descon<span style="color:${BRAND};">services</span></span>
+              <img src="cid:${EMAIL_LOGO_CID}" width="56" height="56" alt="" style="display:inline-block;width:56px;height:56px;border:0;vertical-align:middle;" />
+              <span style="font-size:20px;font-weight:700;color:${INK};letter-spacing:.01em;text-transform:uppercase;margin-left:8px;vertical-align:middle;">Descon<span style="color:${LOGO_RED};">services</span></span>
             </td>
           </tr>
         </table>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${WHITE}" style="max-width:560px;background:${WHITE};border-radius:6px;overflow:hidden;box-shadow:0 3px 12px rgba(47,43,61,.14);">
-          <!-- purple Vuexy banner -->
+          <!-- brand banner -->
           <tr>
             <td bgcolor="${BRAND}" style="background:${BRAND};background-image:linear-gradient(72.47deg,${BRAND} 22.16%,${BRAND_LIGHT} 76.47%);padding:22px 32px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   <td style="font-family:${FONT};font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.85);">Industrial services, on demand</td>
-                  <td align="right" style="font-family:${FONT};font-size:12px;font-weight:600;color:${WHITE};"><span style="display:inline-block;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.18);">factoryfix</span></td>
                 </tr>
               </table>
             </td>
@@ -99,7 +101,7 @@ function para(text: string) {
 function button(href: string, label: string, color = BRAND) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 24px;">
     <tr>
-      <td bgcolor="${color}" style="border-radius:6px;background:${color};box-shadow:0 2px 6px rgba(115,103,240,.38);">
+      <td bgcolor="${color}" style="border-radius:6px;background:${color};box-shadow:0 2px 6px rgba(1,84,155,.38);">
         <a href="${esc(href)}" style="display:inline-block;padding:12px 24px;font-family:${FONT};font-size:14px;font-weight:600;color:${WHITE};text-decoration:none;border-radius:6px;">${esc(label)} &rarr;</a>
       </td>
     </tr>

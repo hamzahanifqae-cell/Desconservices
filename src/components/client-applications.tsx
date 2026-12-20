@@ -27,7 +27,7 @@ export function ClientApplications({ items }: { items: App[] }) {
   }
   return (
     <div className="table-responsive">
-      <table className="table table-clean mb-0 align-middle">
+      <table className="table table-clean table-stack mb-0 align-middle">
         <thead>
           <tr><th>Company</th><th>Contact</th><th>Plant</th><th>Status</th><th>Received</th><th /></tr>
         </thead>
@@ -54,7 +54,7 @@ export function ClientApplications({ items }: { items: App[] }) {
               <td suppressHydrationWarning><ReceivedCell at={a.createdAt} /></td>
               <td className="text-end text-nowrap">
                 {a.status === 'pending' && (
-                  <div className="d-flex gap-2 justify-content-end flex-wrap">
+                  <div className="stack-acts d-flex gap-2 justify-content-end flex-wrap">
                     <ModalForm
                       trigger={<><i className="bi bi-check-lg" /> Create &amp; email credentials</>}
                       triggerClass="btn btn-sm btn-success"

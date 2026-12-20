@@ -1,9 +1,10 @@
 import { addEmployee } from '@/actions/portal';
 import { getCatalog, getEmployees } from '@/lib/queries';
-import { CITIES, TRADES, certState, daysUntil } from '@/lib/format';
+import { CITIES, TRADES, certState, daysUntil, photoUrl } from '@/lib/format';
 import { Avatar } from '@/components/ui';
 import { ServiceLogo } from '@/components/service-logos';
 import { ModalForm } from '@/components/interactive';
+import { PhotoField } from '@/components/photo';
 import { WorkforceTable } from '@/components/forms';
 import { Select } from '@/components/select';
 
@@ -27,19 +28,19 @@ export default async function Workforce() {
         <div className="col-xl-8"><div className="card h-100">
           <div className="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <span>Who&rsquo;s free now, by trade</span>
-            <span className="wf-key"><span><i style={{ background: 'var(--teal)' }} />Available</span><span><i style={{ background: 'var(--warning)' }} />On a job</span><span><i style={{ background: 'var(--danger)' }} />On leave</span></span>
+            <span className="wf-key"><span><i style={{ background: 'var(--teal-fill)' }} />Available</span><span><i style={{ background: 'var(--warning-fill)' }} />On a job</span><span><i style={{ background: 'var(--danger-fill)' }} />On leave</span></span>
           </div>
           <div className="card-body"><div className="trade-avail">
             {!byTrade.length && <div className="text-muted small py-4 text-center" style={{ gridColumn: '1 / -1' }}><i className="bi bi-people me-1" />No engineers yet — use <b>Add employee</b> below.</div>}
             {byTrade.map(t => (
               <div key={t.trade} className="ta-row">
-                {t.cat && <ServiceLogo categoryId={t.cat} size={36} color="#7367f0" variant="image" className="req-logo" />}
+                {t.cat && <ServiceLogo categoryId={t.cat} size={36} color="var(--primary)" variant="image" className="req-logo" />}
                 <div className="ta-main">
                 <div className="ta-top"><span className="ta-name">{t.trade}</span><span className="ta-count"><b className={t.free ? 'text-success' : 'text-danger'}>{t.free}</b> of {t.total} free</span></div>
                 <div className="ta-bar">
-                  <div style={{ width: `${(t.free / t.total) * 100}%`, background: 'var(--teal)' }} title={`${t.free} available`} />
-                  <div style={{ width: `${(t.busy / t.total) * 100}%`, background: 'var(--warning)' }} title={`${t.busy} on a job`} />
-                  <div style={{ width: `${(t.leave / t.total) * 100}%`, background: 'var(--danger)' }} title={`${t.leave} on leave`} />
+                  <div style={{ width: `${(t.free / t.total) * 100}%`, background: 'var(--teal-fill)' }} title={`${t.free} available`} />
+                  <div style={{ width: `${(t.busy / t.total) * 100}%`, background: 'var(--warning-fill)' }} title={`${t.busy} on a job`} />
+                  <div style={{ width: `${(t.leave / t.total) * 100}%`, background: 'var(--danger-fill)' }} title={`${t.leave} on leave`} />
                 </div>
                 </div>
               </div>
@@ -51,7 +52,7 @@ export default async function Workforce() {
           <div className="card-body p-0"><ul className="cert-alerts">
             {alerts.map(({ e, cert, days }) => (
               <li key={e.id} className={days === null || days > 0 ? 'ca-warn' : 'ca-bad'}>
-                <Avatar name={e.name} size="sm" />
+                <Avatar name={e.name} photo={photoUrl(e)} size="sm" />
                 <div className="min-w-0 flex-grow-1"><div className="fw-medium text-dark text-truncate">{e.name}</div><div className="small text-muted text-truncate">{cert ?? 'No certificate on file'} · {e.trade}</div></div>
                 <span className={`chip ${days === null || days > 0 ? 'warn' : 'bad'}`}>{days === null ? 'Missing' : days < 0 ? `Expired ${-days}d ago` : days === 0 ? 'Expires today' : `In ${days}d`}</span>
               </li>
@@ -63,6 +64,7 @@ export default async function Workforce() {
       <div className="card"><WorkforceTable employees={E} categories={catalog.map(c => ({ id: c.id, name: c.name }))} actions={<>
         <ModalForm trigger={<><i className="bi bi-plus-lg" /> Add employee</>} triggerClass="btn btn-primary btn-sm" title="Add employee" action={addEmployee} submitLabel="Add employee">
           <div className="row g-3">
+            <div className="col-12"><PhotoField /></div>
             <div className="col-sm-6"><label className="form-label">Full name</label><input className="form-control" name="name" required /></div>
             <div className="col-sm-6"><label className="form-label">Email (used to sign in)</label><input className="form-control" name="email" type="email" required placeholder="name@company.com" /></div>
             <div className="col-sm-6"><label className="form-label">Password</label><input className="form-control" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></div>

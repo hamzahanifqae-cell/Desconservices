@@ -1,9 +1,10 @@
-import { toggleAvailability } from '@/actions/portal';
+import { removeMyPhoto, setMyPhoto, toggleAvailability } from '@/actions/portal';
 import { requireEmployee } from '@/lib/auth';
 import { getCatalog } from '@/lib/queries';
-import { EMP_STATUS, daysUntil } from '@/lib/format';
-import { Avatar, Card, CertChip, Chip } from '@/components/ui';
+import { EMP_STATUS, daysUntil, photoUrl } from '@/lib/format';
+import { Card, CertChip, Chip } from '@/components/ui';
 import { ActionButton } from '@/components/interactive';
+import { PhotoEditor } from '@/components/photo';
 
 export const metadata = { title: 'My profile' };
 
@@ -14,7 +15,7 @@ export default async function Profile() {
   return (
     <div className="row g-3">
       <div className="col-lg-4"><div className="card h-100 overflow-hidden"><div className="card-body text-center">
-        <div className="profile-cover" /><div className="profile-avatar"><Avatar name={e.name} size="lg" /></div><h5 className="fw-bold mt-3 mb-0">{e.name}</h5><div className="text-muted">{e.trade} · {e.city}</div><div className="mt-2"><Chip cls={sc}>{sl}</Chip></div>
+        <div className="profile-cover" /><div className="profile-avatar"><PhotoEditor name={e.name} photo={photoUrl(e)} save={setMyPhoto} remove={removeMyPhoto} /></div><h5 className="fw-bold mt-3 mb-0">{e.name}</h5><div className="text-muted">{e.trade} · {e.city}</div><div className="mt-2"><Chip cls={sc}>{sl}</Chip></div>
         <div className="row mt-4"><div className="col"><div className="fw-bold fs-4 text-dark">{e.jobs ? e.rating.toFixed(1) : 'New'}</div><div className="small text-muted">Rating</div></div><div className="col"><div className="fw-bold fs-4 text-dark">{e.jobs}</div><div className="small text-muted">Jobs</div></div><div className="col"><div className="fw-bold fs-4 text-dark">{e.experience}</div><div className="small text-muted">Years</div></div></div>
         <hr /><div className="small"><i className="bi bi-envelope" /> {e.email}<br /><i className="bi bi-telephone" /> {e.phone}</div>
         <ActionButton className="btn btn-outline-secondary btn-sm mt-3" action={toggleAvailability}>{e.status === 'leave' ? 'Mark myself available' : 'Mark myself on leave'}</ActionButton>

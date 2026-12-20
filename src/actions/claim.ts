@@ -6,6 +6,7 @@ import { db, schema as s } from '@/db';
 import { decryptSecret, hashToken, newOtp } from '@/lib/crypto-secret';
 import { claimOtpEmail } from '@/lib/email-templates';
 import { sendMail } from '@/lib/mail';
+import { countAttempt, tooMany } from '@/lib/throttle';
 
 export type ClaimResult = { ok?: boolean; error?: string; message?: string; password?: string };
 
@@ -77,6 +78,10 @@ export async function sendClaimOtp(token: string): Promise<ClaimResult> {
   if (claim.revealedAt) return fail('This password was already viewed.');
   if (claim.expiresAt.getTime() < Date.now()) return fail('This link has expired.');
 
+  const key = `otp:${claim.id}`; // each new code allows 5 more guesses, so new codes are limited too
+  if (await tooMany(key, 5, 60)) return fail('Too many codes were sent. Please try again in an hour.');
+  await countAttempt(key);
+
   const otp = newOtp();
   const otpHash = await bcrypt.hash(otp, 8);
   await db.update(s.credentialClaims).set({
@@ -89,6 +94,8 @@ export async function sendClaimOtp(token: string): Promise<ClaimResult> {
   const mail = claimOtpEmail({ contactName: client?.contactName ?? 'there', otp });
   const sent = await sendMail({ to: claim.email, subject: 'Your Desconservices verification code', text: mail.text, html: mail.html });
 
+  // without a working mail server the code must never appear on a live page: whoever holds the link could read it
+  if (sent.skipped && process.env.NODE_ENV === 'production') return fail('The code could not be sent. Please contact Desconservices.');
   return done({
     message: sent.skipped
       ? `Code sent (dev mode). Check the server console — code: ${otp}`

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { asc } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { getEmployees, getRequests } from '@/lib/queries';
-import { SLA_HOURS, STATUS, STATUS_COLOR, avg, responseHours } from '@/lib/format';
+import { SLA_HOURS, STATUS, STATUS_COLOR, avg, photoUrl, responseHours } from '@/lib/format';
 import { Avatar, Card, RadialGauge, Stars } from '@/components/ui';
 import { BarChart, DoughnutChart } from '@/components/charts';
 import { PrintButton } from '@/components/interactive';
@@ -61,7 +61,7 @@ export default async function Reports() {
           ))}</ul>
         </Card></div>
         <div className="col-xl-8"><Card className="h-100" title="Requests by client" right={<Link href="/admin/clients" className="small fw-medium">Clients <i className="bi bi-arrow-right" /></Link>}>
-          <BarChart horizontal labels={byClient.map(c => c.name)} data={byClient.map(c => c.n)} colors="#7367f0" height={300} />
+          <BarChart horizontal labels={byClient.map(c => c.name)} data={byClient.map(c => c.n)} colors="var(--primary)" height={300} />
         </Card></div>
 
         <div className="col-xl-7"><Card className="h-100" title="Requests by trade" right={<span className="small text-muted">{trades.length} trades</span>}>
@@ -80,12 +80,16 @@ export default async function Reports() {
         </Card></div>
 
         <div className="col-12"><Card body={false} title="Top-rated employees" right={<Link href="/admin/workforce" className="small fw-medium">Workforce <i className="bi bi-arrow-right" /></Link>}>
-          <div className="table-responsive"><table className="table table-clean mb-0 align-middle"><thead><tr><th style={{ width: 70 }}>Rank</th><th>Employee</th><th>Trade</th><th>City</th><th>Rating</th><th>Jobs done</th></tr></thead>
+          <ul className="app-items d-lg-none">{top.map((e, i) => (
+            <li key={e.id} className="app-item"><span className={`rp-rank rp-rank-${i + 1}`}>{i + 1}</span><Avatar name={e.name} photo={photoUrl(e)} />
+              <div className="app-item-main"><b className="app-item-title">{e.name}</b><div className="app-item-sub">{e.trade} · {e.city}</div><div className="app-item-tags"><span className="app-item-note"><i className="bi bi-star-fill" /> {e.rating.toFixed(1)} · {e.jobs} jobs</span></div></div></li>
+          ))}</ul>
+          <div className="table-responsive d-none d-lg-block"><table className="table table-clean mb-0 align-middle"><thead><tr><th style={{ width: 70 }}>Rank</th><th>Employee</th><th>Trade</th><th>City</th><th>Rating</th><th>Jobs done</th></tr></thead>
             <tbody>{top.map((e, i) => (
               <tr key={e.id} className="req-row">
                 <td><span className={`rp-rank rp-rank-${i + 1}`}>{i < 3 ? <i className="bi bi-trophy-fill" /> : null}{i + 1}</span></td>
-                <td><div className="d-flex align-items-center gap-2"><Avatar name={e.name} size="sm" /><div><div className="client-name">{e.name}</div><div className="client-sub">{e.id.toUpperCase()}</div></div></div></td>
-                <td><div className="d-flex align-items-center gap-2">{e.skills[0] && <ServiceLogo categoryId={e.skills[0]} color="#7367f0" size={32} variant="image" className="req-logo" />}<span className="client-name">{e.trade}</span></div></td>
+                <td><div className="d-flex align-items-center gap-2"><Avatar name={e.name} photo={photoUrl(e)} size="sm" /><div><div className="client-name">{e.name}</div><div className="client-sub">{e.id.toUpperCase()}</div></div></div></td>
+                <td><div className="d-flex align-items-center gap-2">{e.skills[0] && <ServiceLogo categoryId={e.skills[0]} color="var(--primary)" size={32} variant="image" className="req-logo" />}<span className="client-name">{e.trade}</span></div></td>
                 <td><span className="client-sub"><i className="bi bi-geo-alt" />{e.city}</span></td>
                 <td><div className="cl-rating"><Stars value={e.rating} /><span>{e.rating.toFixed(1)}</span></div></td>
                 <td><span className="cl-count"><b>{e.jobs}</b></span></td>

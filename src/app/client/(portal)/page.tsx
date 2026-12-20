@@ -3,8 +3,8 @@ import { eq } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { createRequest } from '@/actions/portal';
 import { requireClient } from '@/lib/auth';
-import { getCatalog, getRequests } from '@/lib/queries';
-import { OPEN, avg, daysUntil, responseHours } from '@/lib/format';
+import { getClientCatalog, getLiveService, getRequests } from '@/lib/queries';
+import { OPEN, avg, daysUntil, photoUrl, responseHours } from '@/lib/format';
 import { Avatar, MiniProgress, StatusBadge, Urgency } from '@/components/ui';
 import { ServiceLogo } from '@/components/service-logos';
 import { ModalForm } from '@/components/interactive';
@@ -14,13 +14,13 @@ export const metadata = { title: 'Dashboard' };
 
 export default async function ClientDashboard() {
   const c = await requireClient();
-  const [mine, contracts, catalog] = await Promise.all([getRequests(eq(s.requests.clientId, c.id)), db.select().from(s.contracts).where(eq(s.contracts.clientId, c.id)), getCatalog({ activeOnly: true })]);
+  const [mine, contracts, catalog, breakdown] = await Promise.all([getRequests(eq(s.requests.clientId, c.id)), db.select().from(s.contracts).where(eq(s.contracts.clientId, c.id)), getClientCatalog(), getLiveService('maint-breakdown')]);
   const active = mine.filter(r => OPEN.includes(r.status));
   const awaiting = mine.filter(r => r.status === 'completed');
   const resp = mine.map(responseHours).filter((x): x is number => x !== null);
   const emergencyForm = (label: React.ReactNode, cls: string) => (
     <ModalForm trigger={label} triggerClass={cls} title={<span className="text-danger"><i className="bi bi-exclamation-octagon" /> Report a breakdown</span>} action={createRequest} submitLabel="Send emergency request" submitClass="btn-danger" redirectTo="/client/requests/:id">
-      <RequestFields plants={c.plants} service={{ id: 'maint-breakdown', name: 'Breakdown (emergency) repair', catName: 'Plant Maintenance', catId: 'maint', icon: 'bi-tools', color: '#10b981' }} urgency="Emergency" />
+      <RequestFields plants={c.plants} service={breakdown} custom={!breakdown} defaultTitle="Emergency breakdown" urgency="Emergency" />
     </ModalForm>
   );
   const closed = mine.filter(r => r.status === 'closed');
@@ -37,7 +37,7 @@ export default async function ClientDashboard() {
           <p>{c.name} · {c.plants.length} {c.plants.length === 1 ? 'plant' : 'plants'} · {active.length ? `${active.length} ${active.length === 1 ? 'job' : 'jobs'} in progress` : 'no jobs in progress'}</p>
         </div>
         <div className="client-hero-actions">
-          <ModalForm trigger={<><i className="bi bi-chat-square-text" /> Describe a custom need</>} triggerClass="btn btn-hero-ghost" title="Describe a custom need" action={createRequest} submitLabel="Submit request" redirectTo="/client/requests/:id">
+          <ModalForm trigger={<><i className="bi bi-chat-square-text" /> Describe a custom need</>} triggerClass="btn btn-hero-ghost d-none d-lg-inline-flex" title="Describe a custom need" action={createRequest} submitLabel="Submit request" redirectTo="/client/requests/:id">
             <RequestFields plants={c.plants} custom categories={catalog.map(k => ({ id: k.id, name: k.name }))} />
           </ModalForm>
           <Link href="/client/services" className="btn btn-hero"><i className="bi bi-plus-lg" /> Request a service</Link>
@@ -61,11 +61,11 @@ export default async function ClientDashboard() {
             ))}
             {active.length ? active.map(r => (
               <Link key={r.id} href={`/client/requests/${r.id}`} className="job-row">
-                <ServiceLogo serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color ?? '#7367f0'} size={40} className="req-logo" />
+                <ServiceLogo serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color ?? 'var(--primary)'} size={40} className="req-logo" />
                 <div className="job-main">
                   <div className="job-top"><b>{r.title}</b><span className="job-code">{r.code}</span><Urgency u={r.urgency} /></div>
                   <div className="job-meta"><span className="text-nowrap"><i className="bi bi-building" />{r.plant.name}</span><span className="sep">•</span>
-                    {r.team.length ? <span className="job-team">{r.team.map(t => <span key={t.id} title={t.name}><Avatar name={t.name} size="sm" /></span>)}<span className="ms-1">{r.team.map(t => t.name).join(', ')}</span></span> : <span className="text-warning-emphasis"><i className="bi bi-search" />Finding the right expert</span>}</div>
+                    {r.team.length ? <span className="job-team">{r.team.map(t => <span key={t.id} title={t.name}><Avatar name={t.name} photo={photoUrl(t)} size="sm" /></span>)}<span className="ms-1">{r.team.map(t => t.name).join(', ')}</span></span> : <span className="text-warning-emphasis"><i className="bi bi-search" />Finding the right expert</span>}</div>
                   <div className="mt-2"><MiniProgress status={r.status} /></div>
                 </div>
                 <div className="job-side"><StatusBadge status={r.status} /><i className="bi bi-chevron-right job-go" /></div>
@@ -106,7 +106,7 @@ export default async function ClientDashboard() {
           {catalog.map(k => (
             <Link key={k.id} href={`/client/services?cat=${k.id}`} className="trade-tile" style={{ ['--tc' as string]: k.color }}>
               <ServiceLogo categoryId={k.id} color={k.color} size={48} variant="image" className="trade-logo" />
-              <b>{k.name}</b><small>{k.services.length} services</small>
+              <b>{k.name}</b><small>{k.services.length} {k.services.length === 1 ? 'service' : 'services'}</small>
             </Link>
           ))}
         </div></div>

@@ -4,9 +4,9 @@ Three connected portals for an industrial services company: factories request wo
 
 | Portal | Address (local) | Sign-in |
 | --- | --- | --- |
-| Client | http://localhost:3000/client | email only (for now) |
+| Client | http://localhost:3000/client | email and password |
 | Admin | http://localhost:3000/admin | email and password |
-| Employee | http://localhost:3000/employee | email only (for now) |
+| Employee | http://localhost:3000/employee | email and password |
 
 The root address `/` opens the client portal. There is no public website.
 
@@ -14,8 +14,13 @@ The root address `/` opens the client portal. There is no public website.
 
 - **Next.js 16** (App Router, React 19, TypeScript, Server Actions)
 - **PostgreSQL** with **Drizzle ORM** (`src/db/schema.ts`)
-- Server-side sign-in sessions: random token in an httpOnly cookie, SHA-256 hash stored in the `sessions` table, one cookie per portal. Admin passwords hashed with bcrypt.
+- Server-side sign-in sessions: random token in an httpOnly cookie, SHA-256 hash stored in the `sessions` table, one cookie per portal. Passwords hashed with bcrypt.
 - File uploads (job photos, documents) saved to `uploads/` and served only to people allowed to see the job (`/api/files/[id]`)
+- Service catalog: the office adds, edits, orders, switches off and deletes categories and services (scope, usual duration, team size, picture, skilled engineers). Switching a category off hides all its services from clients and keeps their own switches; items already used in requests can only be switched off
+- Messages: one chat per job between the client, the office and the assigned engineers, opened from its own top-bar menu (not the notification bell), with unread counts, times and read ticks (`message_reads`)
+- Employee photos: added by the office (Workforce) or by the employee (My profile), cropped to a 512 px square in the browser, saved in `uploads/`, and served only to the office, the employee, teammates on a shared job and clients they are assigned to (`/api/employees/[id]/photo`)
+- Phone app: below 992 px each portal gets a title bar, bottom tabs, pop-ups that slide up from the bottom, and rows instead of tables ("APP VIEW" at the end of `src/app/globals.css`, `src/components/app-shell.tsx`). Each portal installs as its own app (`src/lib/app-info.ts`, `/app-manifest/[portal]`). `public/sw.js` stores only the offline page and the icon on the phone, never private pages. A form that cannot be sent keeps its text, and large photos are made smaller before sending
+- Protection: 6 wrong passwords from one place lock that account there for 15 minutes (`src/lib/throttle.ts`, table `attempts`), security headers in `next.config.ts`, a script policy with a new code on every page load (`src/proxy.ts`), and only photos, PDF, Word and Excel files can be uploaded
 - Bootstrap 5 + Bootstrap Icons, Chart.js, Poppins font; look modelled on the Velzon admin template, colours in one block at the top of `src/app/globals.css`
 - Sign-in photos: 9 free photos from Unsplash (Unsplash License), saved in `public/auth/` so the sign-in pages work offline. File names are the Unsplash photo IDs (see https://unsplash.com/photos/<id>).
 
@@ -56,8 +61,8 @@ For production: `npm run build`, then `npm start`.
 ## Demo sign-in
 
 - **Admin:** `admin@desconservices.demo`, password = `SEED_ADMIN_PASSWORD` in `.env.local`. Running `npm run db:seed` again resets it to that value.
-- **Client:** e.g. `usman.tariq@northstar.demo` (the sign-in page lists all demo clients).
-- **Employee:** `firstname.lastname@desconservices.demo`, e.g. `bilal.ahmed@desconservices.demo` (the sign-in page lists demo employees).
+- **Client:** e.g. `usman.tariq@northstar.demo`, password = `SEED_CLIENT_PASSWORD`.
+- **Employee:** `firstname.lastname@desconservices.demo`, e.g. `bilal.ahmed@desconservices.demo`, password = `SEED_EMPLOYEE_PASSWORD`.
 
 `npm run db:seed` wipes the database and reloads the sample data. All companies and people in it are fictional.
 
@@ -88,8 +93,7 @@ legacy-demo/    the earlier click-through HTML demo (kept for reference)
 
 ## Not yet done
 
-- Client and employee passwords (sign-in is email-only, as requested for this phase)
-- Password reset, email/SMS delivery of notifications
+- Password reset, email/SMS/phone delivery of notifications
 - Quotes, invoices, payments; automatic creation of contract visits
 - Pagination for very large lists (fine for hundreds of records, needs it for many thousands)
 - Uploads are stored on local disk; use cloud storage (e.g. S3) when hosting on more than one server

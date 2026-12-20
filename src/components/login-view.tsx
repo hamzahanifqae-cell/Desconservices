@@ -2,7 +2,7 @@
 import type { Role } from '@/lib/format';
 import { requestClientAccess } from '@/actions/signup';
 import { AuthSlides, FlipCard, FlipTrigger, LoginForm } from './interactive';
-import { AuthBackground } from './ui';
+import { AuthBackground, Brand } from './ui';
 
 const IMG = (id: string) => `/auth/${id}.jpg`; // saved locally in public/auth (Unsplash License)
 
@@ -70,7 +70,7 @@ export function LoginView({ role, demo, demoPassword }: { role: Role; demo: [str
   return (
     <div className="vx-auth">
       <AuthBackground />
-      <a href="/" className="brand vx-auth-logo"><span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span>Descon<b>services</b></span></a>
+      <a href="/" className="brand vx-auth-logo"><Brand /></a>
       {role === 'client' ? <FlipCard action={requestClientAccess} front={card} /> : card}
     </div>
   );

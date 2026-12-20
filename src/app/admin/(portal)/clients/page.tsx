@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { asc, desc } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { getRequests } from '@/lib/queries';
-import { OPEN, ago, avg, fmtDate } from '@/lib/format';
+import { OPEN, ago, avatarColor, avg, fmtDate, initials } from '@/lib/format';
 import { Chip, ClientCell, EmptyRow, Stars } from '@/components/ui';
 import { ClientApplications } from '@/components/client-applications';
 
@@ -40,8 +40,24 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       </div>
       {showApps ? (
         <ClientApplications items={applications} />
-      ) : (
-        <div className="table-responsive"><table className="table table-clean mb-0 align-middle">
+      ) : (<>
+        <ul className="app-items d-lg-none">
+          {rows.map(({ c, rs, open, ps, emergency, ct }) => (
+            <li key={c.id} className={`app-item ${emergency ? 'urg-row-Emergency' : ''}`}>
+              <span className="client-tile" style={{ ['--c' as string]: avatarColor(c.name) }}>{initials(c.name)}</span>
+              <div className="app-item-main">
+                <Link href={`/admin/requests?q=${encodeURIComponent(c.name)}`} className="app-item-title">{c.name}</Link>
+                <div className="app-item-sub">{c.contactName}, {c.contactRole}</div>
+                <div className="app-item-tags">{emergency && <Chip cls="bad" icon="bi-exclamation-octagon-fill">Emergency</Chip>}<Chip cls={open.length ? 'info' : ''}>{open.length} open · {rs.length} total</Chip>{ct.length > 0 && <Chip cls="good" icon="bi-shield-check">{ct.length} AMC</Chip>}</div>
+                <div className="app-item-line"><i className="bi bi-buildings" />{ps.map(p => p.name).join(', ') || 'No plants yet'}</div>
+                <div className="app-item-acts"><a className="btn btn-outline-primary" href={`tel:${c.phone}`}><i className="bi bi-telephone" /> Call</a><a className="btn btn-outline-primary" href={`mailto:${c.email}`}><i className="bi bi-envelope" /> Email</a></div>
+              </div>
+              <i className="bi bi-chevron-right app-item-go" />
+            </li>
+          ))}
+          {!rows.length && <li className="empty-state"><i className="bi bi-search" />No clients match.</li>}
+        </ul>
+        <div className="table-responsive d-none d-lg-block"><table className="table table-clean mb-0 align-middle">
           <thead><tr><th>Company</th><th>Contact</th><th>Plants</th><th>Requests</th><th>Last request</th><th>Avg rating</th><th>Contract</th><th /></tr></thead>
           <tbody>{rows.map(({ c, rs, open, ps, last, emergency, rated, ct }) => (
             <tr key={c.id} className={`req-row ${emergency ? 'urg-row-Emergency' : open.length ? 'cl-row-open' : 'cl-row-idle'}`}>
@@ -65,7 +81,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
           {!rows.length && <EmptyRow cols={8} text="No clients match." />}
           </tbody>
         </table></div>
-      )}
+      </>)}
     </div>
   );
 }

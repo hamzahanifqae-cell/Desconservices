@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { desc } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { getCatalog, getEmployees, getRequests } from '@/lib/queries';
-import { OPEN, SLA_HOURS, code, STATUS, ago, avg, certState, responseHours } from '@/lib/format';
-import { Card, ClientCell, RadialGauge, SlaClock, Urgency, EmptyRow, ReceivedCell, RequestCell } from '@/components/ui';
+import { OPEN, SLA_HOURS, STATUS, code, ago, avg, certState, responseHours } from '@/lib/format';
+import { Card, ClientCell, RadialGauge, SlaClock, Urgency, EmptyRow, ReceivedCell, RequestCell, RequestItem, SlaChip } from '@/components/ui';
 import { VxCarousel } from '@/components/interactive';
 import { DoughnutChart } from '@/components/charts';
 import { AssignButton } from '@/components/forms';
@@ -21,9 +21,9 @@ export default async function Dashboard() {
   const certIssues = E.filter(e => certState(e.certs).cls !== 'good').length;
   const recent = await db.select().from(s.events).orderBy(desc(s.events.at)).limit(7);
   const WF = [
-    { label: 'Available', n: E.filter(e => e.status === 'available').length, color: 'var(--teal)' },
-    { label: 'On a job', n: E.filter(e => e.status === 'on_job').length, color: 'var(--warning)' },
-    { label: 'On leave', n: E.filter(e => e.status === 'leave').length, color: 'var(--danger)' },
+    { label: 'Available', n: E.filter(e => e.status === 'available').length, color: 'var(--teal-fill)' },
+    { label: 'On a job', n: E.filter(e => e.status === 'on_job').length, color: 'var(--warning-fill)' },
+    { label: 'On leave', n: E.filter(e => e.status === 'leave').length, color: 'var(--danger-fill)' },
   ];
   const withSla = R.filter(r => r.assignedAt);
   const met = withSla.filter(r => (responseHours(r) ?? 0) <= SLA_HOURS[r.urgency]).length;
@@ -34,9 +34,9 @@ export default async function Dashboard() {
     <AssignButton declined={r.declinedBy} className={cls} label={label} requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} current={r.team.map(t => t.id)} employees={E} categories={cats} />
   );
   return (
-    <>
+    <div className="dash">
       <div className="row g-3 mb-3">
-        <div className="col-xl-7"><VxCarousel slides={[
+        <div className="col-xl-7 dash-now"><VxCarousel slides={[
           { title: 'Requests overview', sub: `${open.length} open requests across ${new Set(open.map(r => r.client.id)).size} clients`, icon: 'bi-inbox-fill', tag: 'Live · requests', link: { href: '/admin/requests?tab=new', label: 'Open inbox' },
             stats: [{ value: open.length, label: 'Open', icon: 'bi-inbox' }, { value: unassigned.length, label: 'To assign', icon: 'bi-hourglass-split' }, { value: emergencies.length, label: 'Emergency', icon: 'bi-exclamation-octagon' }, { value: unassigned.filter(r => r.custom).length, label: 'Custom', icon: 'bi-chat-square-text' }] },
           { title: 'Workforce today', sub: `${E.length} engineers and technicians on the books`, icon: 'bi-people-fill', tag: 'Live · workforce', link: { href: '/admin/workforce', label: 'View workforce' },
@@ -60,9 +60,17 @@ export default async function Dashboard() {
         </div></div>
       </div>
       <div className="row g-3">
-        <div className="col-12"><div className="card h-100 d-flex flex-column">
+        <div className="col-12 dash-do"><div className="card h-100 d-flex flex-column">
           <div className="card-header d-flex justify-content-between align-items-center"><span>Needs your action <span className="badge bg-danger-subtle text-danger ms-1">{urgentQueue.length}</span></span><Link href="/admin/requests?tab=new" className="small fw-medium">Open inbox <i className="bi bi-arrow-right" /></Link></div>
-          <div className="table-responsive flex-grow-1"><table className="table table-clean mb-0 align-middle"><thead><tr><th>Request</th><th>Client</th><th>Received</th><th>Urgency</th><th>Response clock</th><th /></tr></thead><tbody>
+          <ul className="app-items d-lg-none">
+            {urgentQueue.map(r => (
+              <RequestItem key={r.id} href={`/admin/requests/${r.id}`} title={r.title} sub={`${r.code} · ${r.client.name} · ${r.plant.city}`} serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color} status={r.status} urgency={r.urgency} tags={<SlaChip {...r} />}>
+                <div className="app-item-acts">{assign(r, <><i className="bi bi-person-plus" /> Assign</>, 'btn btn-primary')}</div>
+              </RequestItem>
+            ))}
+            {!urgentQueue.length && <li className="empty-state"><i className="bi bi-check2-circle" />{normalWaiting ? 'No emergency or urgent requests waiting.' : 'All caught up — every request has an engineer.'}</li>}
+          </ul>
+          <div className="table-responsive flex-grow-1 d-none d-lg-block"><table className="table table-clean mb-0 align-middle"><thead><tr><th>Request</th><th>Client</th><th>Received</th><th>Urgency</th><th>Response clock</th><th /></tr></thead><tbody>
             {urgentQueue.map(r => (
               <tr key={r.id} className={`req-row urg-row-${r.urgency}`}>
                 <td><RequestCell serviceId={r.serviceId} categoryId={r.category?.id} href={`/admin/requests/${r.id}`} title={r.title} code={r.code} icon={r.category?.icon} color={r.category?.color} custom={r.custom} /></td>
@@ -99,6 +107,6 @@ export default async function Dashboard() {
           <ul className="tl tl-cols">{recent.map(h => <li key={h.id}><Link href={`/admin/requests/${h.requestId}`} className="text-dark"><b>{code(h.requestId)}</b></Link> {(STATUS[h.status] ?? h.status).toLowerCase()} · {h.by}<div className="text-muted small">{ago(h.at)}</div></li>)}</ul>
         </Card></div>
       </div>
-    </>
+    </div>
   );
 }

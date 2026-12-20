@@ -74,6 +74,7 @@ export const employees = pgTable('employees', {
   jobs: integer('jobs').notNull().default(0),
   experience: integer('experience').notNull().default(1),
   phone: text('phone').notNull(),
+  photo: text('photo'), // stored file name in UPLOAD_DIR; null shows initials
 });
 
 export const certificates = pgTable('certificates', {
@@ -90,6 +91,11 @@ export const categories = pgTable('categories', {
   icon: text('icon').notNull(),
   color: text('color').notNull(),
   sort: integer('sort').notNull().default(0),
+  description: text('description').notNull().default(''),
+  active: boolean('active').notNull().default(true), // off hides every service in it; each service keeps its own switch
+  image: text('image'), // stored file name; null = built-in picture, '' = none (icon and colour)
+  updatedAt: timestamp('updated_at', { withTimezone: true }),
+  updatedBy: text('updated_by'),
 });
 
 export const services = pgTable('services', {
@@ -99,7 +105,14 @@ export const services = pgTable('services', {
   description: text('description').notNull(),
   active: boolean('active').notNull().default(true),
   sort: integer('sort').notNull().default(0),
-});
+  includes: text('includes').array().notNull().default([]), // what the work covers, one line each
+  prepare: text('prepare').notNull().default(''), // what the client should have ready
+  duration: text('duration').notNull().default(''),
+  team: integer('team').notNull().default(1), // usual number of people
+  image: text('image'), // as in categories
+  updatedAt: timestamp('updated_at', { withTimezone: true }),
+  updatedBy: text('updated_by'),
+}, t => [index('services_category_idx').on(t.categoryId)]);
 
 /* ---------- work ---------- */
 export const requests = pgTable('requests', {
@@ -145,7 +158,14 @@ export const messages = pgTable('messages', {
   role: text('role').notNull(),
   text: text('text').notNull(),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-});
+}, t => [index('messages_request_idx').on(t.requestId)]);
+
+/** Who has read which message, and when. Senders have no row for their own messages. */
+export const messageReads = pgTable('message_reads', {
+  messageId: integer('message_id').notNull().references(() => messages.id, { onDelete: 'cascade' }),
+  reader: text('reader').notNull(), // admin | client:<id> | emp:<id>
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.messageId, t.reader] })]);
 
 export const reports = pgTable('reports', {
   requestId: integer('request_id').primaryKey().references(() => requests.id, { onDelete: 'cascade' }),
@@ -191,6 +211,13 @@ export const notifications = pgTable('notifications', {
 }, t => [index('notifications_to_idx').on(t.to)]);
 
 /* ---------- sign-in ---------- */
+/** Failed sign-ins and access requests of the last day, used to slow down guessing and spam. */
+export const attempts = pgTable('attempts', {
+  id: serial('id').primaryKey(),
+  key: text('key').notNull(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [index('attempts_key_idx').on(t.key, t.at)]);
+
 export const sessions = pgTable('sessions', {
   id: text('id').primaryKey(), // sha256 of the cookie token
   role: text('role').notNull(), // admin | client | employee

@@ -81,6 +81,8 @@ Click **Save**, then **Start App** (or **Restart**). Do **not** click "Run NPM I
 cPanel → **SSL/TLS Status** → tick `desconservices.online` and `www.desconservices.online` → **Run AutoSSL**.
 Then cPanel → **Domains** → turn on **Force HTTPS Redirect** for the domain.
 
+HTTPS is needed for installing the app on phones. After the first visit, browsers remember for 180 days to use only HTTPS for this address, so keep the certificate renewed (AutoSSL does this by itself).
+
 ## 7. Check it
 
 Open **https://desconservices.online** — it opens the client sign-in.
@@ -90,6 +92,13 @@ Open **https://desconservices.online** — it opens the client sign-in.
 - Clients: `https://desconservices.online/client/login`.
 
 Then send yourself a test: request client access from the sign-in page and confirm the email arrives.
+
+**Install it on a phone:** open the portal address on the phone and sign in.
+
+- Android (Chrome): tap **Install** on the card at the top, or menu ⋮ → **Install app**.
+- iPhone (Safari): tap **Share** → **Add to Home Screen**.
+
+Clients, engineers and the office each get their own app icon name. An installed app updates by itself when the site is updated.
 
 ## Problems?
 
@@ -102,6 +111,45 @@ Then send yourself a test: request client access from the sign-in page and confi
 | Photos missing | `UPLOAD_DIR` wrong, or uploads zip not extracted there. |
 
 ## Updating the site later
+
+**Once, before the first update that has employee photos, the Messages menu, the new service catalog and the phone app (nobody can sign in without these lines):** cPanel → **phpPgAdmin** → `CPANELUSER_desconservices` → **SQL** → run the lines below. They add columns and two tables, and change no existing data. Without them, the new version cannot load its pages.
+
+```sql
+ALTER TABLE desconservices.employees ADD COLUMN IF NOT EXISTS photo text;
+
+CREATE TABLE IF NOT EXISTS desconservices.message_reads (
+  message_id integer NOT NULL REFERENCES desconservices.messages(id) ON DELETE CASCADE,
+  reader text NOT NULL,
+  at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (message_id, reader)
+);
+CREATE INDEX IF NOT EXISTS messages_request_idx ON desconservices.messages (request_id);
+
+ALTER TABLE desconservices.categories
+  ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS image text,
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz,
+  ADD COLUMN IF NOT EXISTS updated_by text;
+ALTER TABLE desconservices.services
+  ADD COLUMN IF NOT EXISTS includes text[] NOT NULL DEFAULT '{}',
+  ADD COLUMN IF NOT EXISTS prepare text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS duration text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS team integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS image text,
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz,
+  ADD COLUMN IF NOT EXISTS updated_by text;
+CREATE INDEX IF NOT EXISTS services_category_idx ON desconservices.services (category_id);
+
+CREATE TABLE IF NOT EXISTS desconservices.attempts (
+  id serial PRIMARY KEY,
+  key text NOT NULL,
+  at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS attempts_key_idx ON desconservices.attempts (key, at);
+```
+
+Then cPanel → **PostgreSQL Databases** → **Synchronize Grants** (if shown), so the app's database user can use the new table. Messages sent before this update show as unread until someone opens them.
 
 1. On the Mac: `bash deploy/build-cpanel.sh`
 2. File Manager → open `desconservices` → select all and delete (safe: photos and documents live in `desconservices-uploads`) → upload and extract the new `desconservices-app.zip`.

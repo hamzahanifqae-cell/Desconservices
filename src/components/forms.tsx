@@ -2,11 +2,13 @@
 /* Client components that need local state: chat box, smart-assign dialog, service browser, workforce table. */
 import { useCallback, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { assignRequest, cancelRequest, resetEmployeePassword, sendMessage, type Result } from '@/actions/portal';
-import { certState, EMP_STATUS, fmtDate, matchScore, daysUntil, type Role } from '@/lib/format';
+import { assignRequest, cancelRequest, removeEmployeePhoto, resetEmployeePassword, setEmployeePhoto, type Result } from '@/actions/portal';
+import { certState, EMP_STATUS, fmtDate, matchScore, daysUntil, photoUrl, type Role } from '@/lib/format';
 import { Avatar, Chip, Stars, RatingText } from './ui';
 import { Modal, ModalForm, useToast } from './interactive';
-import { RequestFields } from './request-fields';
+import { PhotoEditor } from './photo';
+import { RequestFields, ScopeFacts } from './request-fields';
+import type { FormService } from '@/lib/queries';
 import { CategoryLogo, ServiceLogo } from './service-logos';
 import { Select } from './select';
 
@@ -94,27 +96,7 @@ export function CancelRequestButton({ requestId, code, className = 'btn btn-outl
   );
 }
 
-export function MessageForm({ role, requestId }: { role: Role; requestId: number }) {
-  const ref = useRef<HTMLFormElement>(null);
-  const [pending, start] = useTransition();
-  const toast = useToast();
-  return (
-    <form ref={ref} className="d-flex gap-2" onSubmit={e => {
-      e.preventDefault();
-      const fd = new FormData(e.currentTarget);
-      start(async () => {
-        const r = await sendMessage(role, fd);
-        if (r.error) toast(r.error, true); else ref.current?.reset(); // keep the text if sending failed
-      });
-    }}>
-      <input type="hidden" name="id" value={requestId} />
-      <input className="form-control" name="text" placeholder="Write a message…" required autoComplete="off" />
-      <button className="btn btn-primary" disabled={pending} aria-label="Send"><i className="bi bi-send" /></button>
-    </form>
-  );
-}
-
-type Emp = { id: string; name: string; email?: string; trade: string; city: string; status: string; rating: number; jobs: number; skills: string[]; certs: { name: string; expiresAt: Date }[] };
+type Emp = { id: string; name: string; email?: string; photo: string | null; trade: string; city: string; status: string; rating: number; jobs: number; skills: string[]; certs: { name: string; expiresAt: Date }[] };
 
 const NO_DECLINES: string[] = [];
 
@@ -152,7 +134,7 @@ export function AssignButton({ requestId, title, catId, city, people, current, e
                 <label key={e.id} className={`match ${blocked ? 'off' : ''} ${on ? 'on' : ''}`} title={blocked ? 'Not available: on leave or certificate expired' : undefined}>
                   <input type="checkbox" className="match-input" checked={on} disabled={blocked} onChange={() => toggle(e.id)} />
                   <span className="match-tick" aria-hidden="true"><i className="bi bi-check-lg" /></span>
-                  <span className="match-avatar"><Avatar name={e.name} /></span>
+                  <span className="match-avatar"><Avatar name={e.name} photo={photoUrl(e)} /></span>
                   <div className="match-info">
                     <div className="match-name">{e.name}{on && <span className="match-selected"><i className="bi bi-check2" />Selected</span>}{blocked && <span className="match-blocked">Unavailable</span>}</div>
                     <div className="match-sub">{e.trade} <span className="sep">•</span> <i className="bi bi-geo-alt" />{e.city} <span className="sep">•</span> <RatingText rating={e.rating} jobs={e.jobs} /> <span className="sep">•</span> {e.jobs} jobs</div>
@@ -168,7 +150,7 @@ export function AssignButton({ requestId, title, catId, city, people, current, e
             })}
           </div>
           <div className="modal-footer"><div className="me-auto d-flex align-items-center gap-2">
-              {sel.length ? <span className="match-stack">{sel.map(id => { const em = employees.find(x => x.id === id); return em ? <span key={id} title={em.name}><Avatar name={em.name} size="sm" /></span> : null; })}</span> : null}
+              {sel.length ? <span className="match-stack">{sel.map(id => { const em = employees.find(x => x.id === id); return em ? <span key={id} title={em.name}><Avatar name={em.name} photo={photoUrl(em)} size="sm" /></span> : null; })}</span> : null}
               <span className="small text-muted"><b className="text-dark">{sel.length}</b> of {people} selected</span></div>
             <button type="button" className="btn btn-light" onClick={() => setOpen(false)}>Cancel</button>
             <button type="button" className="btn btn-primary" disabled={pending} onClick={() => start(async () => {
@@ -182,7 +164,7 @@ export function AssignButton({ requestId, title, catId, city, people, current, e
   );
 }
 
-type Cat = { id: string; name: string; icon: string; color: string; services: { id: string; name: string; description: string }[] };
+type Cat = { id: string; name: string; description: string; color: string; services: FormService[] };
 export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'all' }: { catalog: Cat[]; plants: { id: string; name: string }[]; createAction: (fd: FormData) => Promise<Result>; initialCat?: string }) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState(catalog.some(c => c.id === initialCat) ? initialCat : 'all');
@@ -191,20 +173,20 @@ export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'al
     .filter(c => cat === 'all' || c.id === cat)
     .map(c => ({
       c,
-      services: c.services.filter(s => !needle || `${s.name} ${s.description} ${c.name}`.toLowerCase().includes(needle)),
+      services: c.services.filter(s => !needle || `${s.name} ${s.description} ${s.includes.join(' ')} ${c.name}`.toLowerCase().includes(needle)),
     }))
     .filter(g => g.services.length > 0);
   const total = catalog.reduce((a, c) => a + c.services.length, 0);
   return (
     <>
-      <div className="d-flex justify-content-between flex-wrap gap-3 mb-3">
-        <div><h4 className="fw-bold mb-0">What does your plant need?</h4><div className="text-muted">{total} services across {catalog.length} trades</div></div>
+      <div className="svc-intro d-flex justify-content-between flex-wrap gap-3 mb-3">
+        <div><h4 className="fw-bold mb-0">What does your plant need?</h4><div className="text-muted">{total} services in {catalog.length} categories</div></div>
         <div className="input-group" style={{ maxWidth: 340 }}><span className="input-group-text bg-white"><i className="bi bi-search" /></span><input className="form-control" placeholder="Search e.g. motor, welding, PLC" value={q} onChange={e => setQ(e.target.value)} /></div>
       </div>
       <div className="cat-pills mb-3">
         <button className={`btn btn-sm ${cat === 'all' ? 'btn-dark' : 'btn-outline-secondary'}`} onClick={() => setCat('all')}>All</button>
         {catalog.map(c => (
-          <button key={c.id} className={`btn btn-sm ${cat === c.id ? 'btn-dark' : 'btn-outline-secondary'}`} onClick={() => setCat(c.id)}>
+          <button key={c.id} aria-pressed={cat === c.id} className={`btn btn-sm ${cat === c.id ? 'btn-dark' : 'btn-outline-secondary'}`} onClick={() => setCat(c.id)}>
             <CategoryLogo categoryId={c.id} color={c.color} size={22} /> {c.name}
           </button>
         ))}
@@ -215,7 +197,7 @@ export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'al
             <ServiceLogo categoryId={c.id} color={c.color} size={52} variant="image" />
             <div>
               <h5 className="fw-bold mb-0">{c.name}</h5>
-              <div className="small text-muted">{services.length} service{services.length === 1 ? '' : 's'}</div>
+              <div className="small text-muted">{c.description ? `${c.description} · ` : ''}{services.length} service{services.length === 1 ? '' : 's'}</div>
             </div>
           </div>
           <div className="row g-3">
@@ -224,9 +206,10 @@ export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'al
                 <div className="svc-card">
                   <div className="mb-2"><ServiceLogo serviceId={s.id} categoryId={c.id} color={c.color} size={56} /></div>
                   <h6 className="fw-bold">{s.name}</h6>
-                  <p className="small text-muted flex-grow-1">{s.description}</p>
-                  <ModalForm trigger="Request this service" triggerClass="btn btn-sm btn-outline-primary" title="Request a service" action={createAction} submitLabel="Submit request" redirectTo="/client/requests/:id">
-                    <RequestFields plants={plants} service={{ id: s.id, name: s.name, catName: c.name, catId: c.id, icon: c.icon, color: c.color }} />
+                  <p className="small text-muted flex-grow-1 mb-2">{s.description}</p>
+                  <ScopeFacts s={s} />
+                  <ModalForm trigger={<>Request<span className="svc-long">&nbsp;this service</span></>} triggerClass="btn btn-sm btn-outline-primary" title="Request a service" action={createAction} submitLabel="Submit request" redirectTo="/client/requests/:id">
+                    <RequestFields plants={plants} service={s} />
                   </ModalForm>
                 </div>
               </div>
@@ -252,7 +235,8 @@ export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'al
 
 export function WorkforceTable({ employees, categories, actions }: { employees: Emp[]; categories: { id: string; name: string }[]; actions?: React.ReactNode }) {
   const [q, setQ] = useState(''); const [trade, setTrade] = useState(''); const [city, setCity] = useState(''); const [status, setStatus] = useState('');
-  const [view, setView] = useState<Emp | null>(null);
+  const [viewId, setViewId] = useState('');
+  const view = employees.find(e => e.id === viewId); // read from the live list, so a new photo shows at once
   const router = useRouter();
   const trades = [...new Set(employees.map(e => e.trade))].sort(), cities = [...new Set(employees.map(e => e.city))].sort();
   const rows = employees.filter(e => (!q || `${e.name} ${e.trade} ${e.city}`.toLowerCase().includes(q.toLowerCase())) && (!trade || e.trade === trade) && (!city || e.city === city) && (!status || e.status === status));
@@ -274,14 +258,27 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
           {actions}
         </div>
       </div>
-      <div className="table-responsive"><table className="table table-clean mb-0 align-middle">
+      <ul className="app-items d-lg-none">
+        {rows.map(e => { const c = certState(e.certs), [sl, sc] = EMP_STATUS[e.status] ?? ['—', '']; return (
+          <li key={e.id} className="app-item">
+            <span className="wf-av"><Avatar name={e.name} photo={photoUrl(e)} /><i className={`wf-dot wf-dot-${e.status}`} /></span>
+            <div className="app-item-main">
+              <button type="button" className="app-item-title" onClick={() => setViewId(e.id)}>{e.name}</button>
+              <div className="app-item-sub">{e.trade} · {e.city}</div>
+              <div className="app-item-tags"><Chip cls={sc}>{sl}</Chip>{c.cls !== 'good' && <Chip cls={c.cls} icon="bi-exclamation-triangle">{c.text}</Chip>}{e.jobs > 0 && <span className="app-item-note"><i className="bi bi-star-fill" /> {e.rating.toFixed(1)} · {e.jobs} jobs</span>}</div>
+            </div>
+            <i className="bi bi-chevron-right app-item-go" />
+          </li>); })}
+        {!rows.length && <li className="empty-state"><i className="bi bi-search" />{employees.length ? 'No employees match these filters.' : 'No engineers yet. Tap Add employee to create the first one.'}</li>}
+      </ul>
+      <div className="table-responsive d-none d-lg-block"><table className="table table-clean mb-0 align-middle">
         <thead><tr><th>Employee</th><th>Trade &amp; skills</th><th>City</th><th>Status</th><th>Rating</th><th>Jobs done</th><th>Certificates</th><th /></tr></thead>
         <tbody>{rows.map(e => { const c = certState(e.certs), [sl, sc] = EMP_STATUS[e.status] ?? ['—', ''];
           const next = [...e.certs].sort((a, b) => +new Date(a.expiresAt) - +new Date(b.expiresAt))[0];
           return (
-          <tr key={e.id} className={`row-link req-row wf-row-${e.status}`} onClick={() => setView(e)}>
-            <td><div className="d-flex align-items-center gap-2"><span className="wf-av"><Avatar name={e.name} size="sm" /><i className={`wf-dot wf-dot-${e.status}`} /></span><div><div className="client-name">{e.name}</div><div className="client-sub">{e.id.toUpperCase()}</div></div></div></td>
-            <td><div className="d-flex align-items-center gap-2">{e.skills[0] && <ServiceLogo categoryId={e.skills[0]} size={34} color="#7367f0" variant="image" className="req-logo" />}<div className="min-w-0"><div className="client-name">{e.trade}</div><div className="client-sub">{e.skills.map(catName).join(' · ')}</div></div></div></td>
+          <tr key={e.id} className={`row-link req-row wf-row-${e.status}`} onClick={() => setViewId(e.id)}>
+            <td><div className="d-flex align-items-center gap-2"><span className="wf-av"><Avatar name={e.name} photo={photoUrl(e)} size="sm" /><i className={`wf-dot wf-dot-${e.status}`} /></span><div><div className="client-name">{e.name}</div><div className="client-sub">{e.id.toUpperCase()}</div></div></div></td>
+            <td><div className="d-flex align-items-center gap-2">{e.skills[0] && <ServiceLogo categoryId={e.skills[0]} size={34} color="var(--primary)" variant="image" className="req-logo" />}<div className="min-w-0"><div className="client-name">{e.trade}</div><div className="client-sub">{e.skills.map(catName).join(' · ')}</div></div></div></td>
             <td><span className="client-sub"><i className="bi bi-geo-alt" />{e.city}</span></td>
             <td><Chip cls={sc} icon={e.status === 'available' ? 'bi-check-circle' : e.status === 'on_job' ? 'bi-tools' : 'bi-moon'}>{sl}</Chip></td>
             <td><RatingText rating={e.rating} jobs={e.jobs} /></td>
@@ -292,14 +289,14 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
           {!rows.length && <tr><td colSpan={8}><div className="empty-state">{employees.length ? <><i className="bi bi-search" />No employees match these filters.</> : <><i className="bi bi-people" />No engineers yet. Click <b className="mx-1">Add employee</b> to create the first one.</>}</div></td></tr>}</tbody>
       </table></div>
       {view && (
-        <Modal title={view.name} onClose={() => setView(null)}>
+        <Modal title={view.name} onClose={() => setViewId('')}>
           <div className="modal-body">
-            <div className="d-flex gap-3 align-items-center mb-3"><Avatar name={view.name} size="lg" /><div><h5 className="fw-bold mb-0">{view.name}</h5><div className="text-muted">{view.trade} · {view.city}</div><Chip cls={EMP_STATUS[view.status]?.[1]}>{EMP_STATUS[view.status]?.[0]}</Chip> <RatingText rating={view.rating} jobs={view.jobs} /></div></div>
+            <div className="d-flex gap-3 align-items-center mb-3"><PhotoEditor name={view.name} photo={photoUrl(view)} save={setEmployeePhoto.bind(null, view.id)} remove={removeEmployeePhoto.bind(null, view.id)} /><div><h5 className="fw-bold mb-0">{view.name}</h5><div className="text-muted">{view.trade} · {view.city}</div><Chip cls={EMP_STATUS[view.status]?.[1]}>{EMP_STATUS[view.status]?.[0]}</Chip> <RatingText rating={view.rating} jobs={view.jobs} /></div></div>
             <div className="mb-3"><div className="small text-muted mb-1">Skills</div>{view.skills.map(s => <Chip key={s}>{catName(s)}</Chip>)}</div>
             <div><div className="small text-muted mb-1">Certificates</div>{view.certs.map(c => { const d = daysUntil(c.expiresAt); return (
               <div key={c.name} className="d-flex justify-content-between border rounded p-2 mb-1 small"><span><i className="bi bi-patch-check" /> {c.name}</span><Chip cls={d < 0 ? 'bad' : d <= 30 ? 'warn' : 'good'}>{d < 0 ? `Expired ${fmtDate(c.expiresAt)}` : `Valid to ${fmtDate(c.expiresAt)}`}</Chip></div>); })}</div>
             <div className="d-flex flex-wrap gap-2 mt-3">
-              <button className="btn btn-sm btn-outline-primary" onClick={() => { setView(null); router.push(`/admin/requests?q=${encodeURIComponent(view.name)}`); }}>View this person&apos;s jobs</button>
+              <button className="btn btn-sm btn-outline-primary" onClick={() => { setViewId(''); router.push(`/admin/requests?q=${encodeURIComponent(view.name)}`); }}>View this person&apos;s jobs</button>
               <ModalForm trigger={<><i className="bi bi-key" /> Reset password</>} triggerClass="btn btn-sm btn-outline-secondary" title={`New password for ${view.name}`} action={resetEmployeePassword.bind(null, view.id)} submitLabel="Set password">
                 <p className="small text-muted mb-3">They sign in with <b>{view.email}</b>. Setting a new password signs them out on all devices.</p>
                 <div className="mb-3"><label className="form-label">New password</label><input className="form-control" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></div>

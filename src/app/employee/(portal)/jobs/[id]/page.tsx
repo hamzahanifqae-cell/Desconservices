@@ -1,4 +1,4 @@
-import { code, validId } from '@/lib/format';
+import { code, validId, viewerOf } from '@/lib/format';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { acceptJob, completeSafety, holdJob, jobStep, submitReport } from '@/actions/portal';
@@ -7,6 +7,7 @@ import { getRequestDetail } from '@/lib/queries';
 import { ago, fmtDate, fmtDT } from '@/lib/format';
 import { Card, Chip, JobHero, StatusBadge, Stepper, Stars, Urgency } from '@/components/ui';
 import { ActionButton, ModalForm, SignaturePad } from '@/components/interactive';
+import { ServiceScope } from '@/components/request-fields';
 import { FileChips, Messages, ReportCard, TeamCard } from '@/components/request-detail';
 import { DeclineButton } from '@/components/employee';
 import { Select } from '@/components/select';
@@ -39,7 +40,7 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
       {SAFETY.map((t, i) => <div className="form-check border rounded p-3 ps-5 mb-2" key={t}><input className="form-check-input" type="checkbox" name="check" value={i} required id={`sf${i}`} /><label className="form-check-label" htmlFor={`sf${i}`}>{t}</label></div>)}
     </ModalForm><div className="small text-muted mt-2">You will complete the safety checklist first.</div></>;
   else if (r.status === 'in_progress') next = <>
-    <ModalForm trigger={<><i className="bi bi-clipboard-check" /> Complete job & submit report</>} triggerClass="btn btn-success w-100 mb-2" title="Job report" action={submitReport} submitLabel="Submit report" submitClass="btn-success">
+    <ModalForm trigger={<><i className="bi bi-clipboard-check" /> Complete job</>} triggerClass="btn btn-success w-100 mb-2" title="Job report" action={submitReport} submitLabel="Submit report" submitClass="btn-success">
       <input type="hidden" name="id" value={r.id} />
       <div className="mb-3"><label className="form-label fw-semibold">What did you do?</label><textarea className="form-control" name="work" rows={3} required placeholder="e.g. Installed panel, terminated 24 cables, megger test OK" /></div>
       <div className="row g-2 mb-3"><div className="col-5"><label className="form-label fw-semibold">Hours</label><input type="number" className="form-control" name="hours" min={0.5} step={0.5} defaultValue={4} required /></div>
@@ -62,25 +63,30 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
       <JobHero serviceId={r.serviceId} categoryId={r.category?.id} code={r.code} title={r.title} icon={r.category?.icon} color={r.category?.color}
         meta={[['bi-buildings', r.client.name], ['bi-geo-alt', `${r.plant.name}, ${r.plant.city}`], ['bi-calendar-event', fmtDate(r.preferredDate)], ['bi-clock-history', `Assigned ${ago(r.assignedAt ?? r.createdAt)}`]]}
         badges={<><StatusBadge status={r.status} /><Urgency u={r.urgency} /></>} back={{ href: '/employee', label: 'My jobs' }} />
-      <div className="row g-3">
+      <div className="row g-3 job-cols">
         <div className="col-xl-8">
-          <div className="card mb-3"><div className="card-body"><Stepper status={r.status} /></div></div>
-          <Card className="mb-3" title="What to do">
+          <div className="card mb-3 o-steps"><div className="card-body"><Stepper status={r.status} /></div></div>
+          <Card className="mb-3 o-details" title="What to do">
             <p className="fs-6">{r.description}</p>
-            <div className="row g-3 small"><div className="col-sm-4"><span className="text-muted">Trade</span><br /><b>{r.category?.name ?? 'Not set'}</b></div><div className="col-sm-4"><span className="text-muted">Date</span><br /><b>{fmtDate(r.preferredDate)}</b></div><div className="col-sm-4"><span className="text-muted">Team size</span><br /><b>{r.people}</b></div></div>
+            <ServiceScope s={r.scope} staff />
+            <div className="row g-3 small"><div className="col-sm-4"><span className="text-muted">Trade</span><br /><b>{r.category?.name ?? 'Not set'}</b></div><div className="col-sm-4"><span className="text-muted">Date</span><br /><b>{fmtDate(r.preferredDate)}</b></div><div className="col-sm-4"><span className="text-muted">Team size</span><br /><b>{r.people}</b></div>{r.scope?.duration && <div className="col-sm-4"><span className="text-muted">Usual duration</span><br /><b>{r.scope.duration}</b></div>}</div>
             <div className="mt-3"><FileChips files={r.files.filter(f => f.kind === 'request')} /></div>
             {r.safetyAt && <div className="mt-2"><Chip cls="good" icon="bi-cone-striped">Safety checklist done {fmtDT(r.safetyAt)}</Chip></div>}
           </Card>
           <ReportCard r={r} />
-          <Messages r={r} me={e.name} role="employee" />
+          <Messages r={r} viewer={viewerOf('employee', e)} />
         </div>
         <div className="col-xl-4">
-          <Card className="mb-3" title="Next step">{next}</Card>
-          <Card className="mb-3" title="Site and contact"><div className="small">
+          <Card className={`mb-3 ${['completed', 'closed', 'cancelled'].includes(r.status) ? 'o-actions' : 'app-actions'}`} title="Next step">{next}</Card>
+          <Card className="mb-3 o-site" title="Site and contact"><div className="small">
             <div className="mb-2"><i className="bi bi-buildings text-muted" /> <b>{r.client.name}</b></div>
-            <div className="mb-2"><i className="bi bi-geo-alt text-muted" /> {r.plant.name}<br /><span className="ms-3 text-muted">{r.plant.address}</span><br /><a className="ms-3" href={`https://maps.google.com/?q=${encodeURIComponent(r.plant.address)}`} target="_blank" rel="noopener noreferrer">Open in Google Maps</a></div>
-            <div><i className="bi bi-person text-muted" /> {r.clientFull.contactName}, {r.clientFull.contactRole}<br /><a className="ms-3" href={`tel:${r.clientFull.phone}`}>{r.clientFull.phone}</a></div>
-          </div></Card>
+            <div className="mb-2"><i className="bi bi-geo-alt text-muted" /> {r.plant.name}<br /><span className="ms-3 text-muted">{r.plant.address}</span></div>
+            <div><i className="bi bi-person text-muted" /> {r.clientFull.contactName}, {r.clientFull.contactRole} · <span className="text-nowrap">{r.clientFull.phone}</span></div>
+          </div>
+            <div className="d-flex gap-2 mt-3">
+              <a className="btn btn-outline-primary flex-fill" href={`tel:${r.clientFull.phone}`}><i className="bi bi-telephone" /> Call</a>
+              <a className="btn btn-outline-primary flex-fill" href={`https://maps.google.com/?q=${encodeURIComponent(`${r.plant.address}, ${r.plant.city}`)}`} target="_blank" rel="noopener noreferrer"><i className="bi bi-geo-alt" /> Directions</a>
+            </div></Card>
           <TeamCard r={r} />
         </div>
       </div>

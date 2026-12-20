@@ -2,7 +2,7 @@
 -- Run with the right schema selected (local: public; cPanel: desconservices). Wrapped in one transaction.
 BEGIN;
 TRUNCATE TABLE
-  sessions, notifications, reports, attachments, messages, events, assignments, requests,
+  sessions, notifications, reports, attachments, message_reads, messages, events, assignments, requests,
   credential_claims, client_applications, contracts, plants, clients,
   certificates, employees
   RESTART IDENTITY;

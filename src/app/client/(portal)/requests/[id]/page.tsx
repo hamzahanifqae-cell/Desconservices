@@ -1,4 +1,4 @@
-import { code, validId } from '@/lib/format';
+import { code, validId, viewerOf } from '@/lib/format';
 import { notFound } from 'next/navigation';
 import { requireClient } from '@/lib/auth';
 import { getCatalog, getRequestDetail } from '@/lib/queries';
@@ -15,5 +15,5 @@ export default async function ClientRequest({ params }: { params: Promise<{ id: 
   const r = await getRequestDetail(Number(id));
   if (!r || r.clientId !== c.id) notFound();
   const catalog = await getCatalog();
-  return <RequestDetailView r={r} role="client" me={c.contactName} categories={catalog.map(k => ({ id: k.id, name: k.name }))} />;
+  return <RequestDetailView r={r} viewer={viewerOf('client', { id: c.id, name: c.contactName })} categories={catalog.map(k => ({ id: k.id, name: k.name }))} />;
 }

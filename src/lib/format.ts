@@ -1,14 +1,19 @@
 /* Shared, framework-free helpers (safe in server and client components). */
 
 export type Role = 'admin' | 'client' | 'employee';
+export const ROLE_LABEL: Record<string, string> = { admin: 'Office', client: 'Client', employee: 'Engineer' };
+/** The signed-in person in a chat. `key` is also the address used for notifications; the office shares one inbox. */
+export type Viewer = { role: Role; key: string; name: string };
+export const viewerOf = (role: Role, u: { id: string | number; name: string }): Viewer =>
+  ({ role, name: u.name, key: role === 'admin' ? 'admin' : `${role === 'client' ? 'client' : 'emp'}:${u.id}` });
 export type Urgency = 'Normal' | 'Urgent' | 'Emergency';
 
 export const STATUS: Record<string, string> = {
   new: 'New', review: 'Under review', assigned: 'Assigned', accepted: 'Accepted', on_way: 'On the way',
   in_progress: 'In progress', on_hold: 'On hold', completed: 'Completed', closed: 'Closed', cancelled: 'Cancelled',
 };
-// Vuexy palette
-export const STATUS_COLOR: Record<string, string> = { new: '#00bad1', review: '#7367f0', assigned: '#8f85f3', accepted: '#5cafff', on_way: '#00d4ec', in_progress: '#ff9f43', on_hold: '#ea5455', completed: '#28c76f', closed: '#808390', cancelled: '#ff4c51' };
+// Chart colours per status
+export const STATUS_COLOR: Record<string, string> = { new: '#00bad1', review: '#8f85f3', assigned: '#2b7cc0', accepted: '#5cafff', on_way: '#00d4ec', in_progress: '#ff9f43', on_hold: '#ea5455', completed: '#28c76f', closed: '#808390', cancelled: '#ff4c51' };
 export const STEPS = ['new', 'assigned', 'accepted', 'on_way', 'in_progress', 'completed', 'closed'];
 export const STEP_LABELS = ['Requested', 'Assigned', 'Accepted', 'On the way', 'Working', 'Done', 'Closed'];
 export const OPEN = ['new', 'review', 'assigned', 'accepted', 'on_way', 'in_progress', 'on_hold'];
@@ -52,9 +57,18 @@ export function progressPct(s: string) {
 }
 
 const d = (v: Date | string) => (v instanceof Date ? v : new Date(v));
-export const fmtDate = (v: Date | string) => d(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-export const fmtTime = (v: Date | string) => d(v).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-export const fmtDT = (v: Date | string) => d(v).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+// Plants and staff are in Pakistan; without a fixed zone, pages would show the web server's local time.
+const timeZone = 'Asia/Karachi';
+export const fmtDate = (v: Date | string) => d(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone });
+export const fmtTime = (v: Date | string) => d(v).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone });
+export const fmtDT = (v: Date | string) => d(v).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone });
+/** YYYY-MM-DD for a date field. */
+export const dateInput = (v: Date) => v.toLocaleDateString('en-CA', { timeZone });
+/** "Today", "Yesterday" or the date, for grouping messages. */
+export function fmtDay(v: Date | string) {
+  const day = fmtDate(v);
+  return day === fmtDate(new Date()) ? 'Today' : day === fmtDate(new Date(Date.now() - 864e5)) ? 'Yesterday' : day;
+}
 export function ago(v: Date | string) {
   const m = Math.round((Date.now() - d(v).getTime()) / 60000);
   if (m < 1) return 'just now';
@@ -66,9 +80,12 @@ export function ago(v: Date | string) {
 export const daysUntil = (v: Date | string) => Math.ceil((d(v).getTime() - Date.now()) / 864e5);
 export const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
-export const COLORS = ['#7367f0', '#28c76f', '#ff9f43', '#00bad1', '#8f85f3', '#ea5455', '#ff4c51', '#4b4b9f'];
+export const COLORS = ['#01549b', '#11703a', '#9a4b00', '#0b6b7d', '#1f69aa', '#b3372f', '#a8324a', '#0f2f52'];
 export const initials = (n: string) => n.split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
 export const avatarColor = (n: string) => COLORS[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+
+/** Address of an employee's picture. The random file name is in the address, so a new picture is never hidden by a cached old one. */
+export const photoUrl = (e: { id: string; photo: string | null }) => (e.photo ? `/api/employees/${e.id}/photo?v=${e.photo.replace(/^.*-|\.\w+$/g, '')}` : null);
 
 export type Cert = { name: string; expiresAt: Date | string };
 export function certState(certs: Cert[]): { cls: 'good' | 'warn' | 'bad'; text: string } {

@@ -3,6 +3,7 @@ import { db, schema as s } from '@/db';
 import { createRequest } from '@/actions/portal';
 import { requireClient } from '@/lib/auth';
 import { daysUntil, fmtDate } from '@/lib/format';
+import { getLiveService } from '@/lib/queries';
 import { Chip } from '@/components/ui';
 import { ModalForm } from '@/components/interactive';
 import { RequestFields } from '@/components/request-fields';
@@ -10,15 +11,14 @@ import { ServiceLogo } from '@/components/service-logos';
 
 export const metadata = { title: 'Maintenance contracts' };
 
-const AMC = { id: 'maint-amc', name: 'Annual maintenance contract (AMC)', catName: 'Plant Maintenance', catId: 'maint', icon: 'bi-tools', color: '#10b981' };
-
 export default async function Contracts() {
   const c = await requireClient();
+  const amc = await getLiveService('maint-amc');
   const list = (await db.select().from(s.contracts).where(eq(s.contracts.clientId, c.id))).sort((a, b) => +a.nextVisit - +b.nextVisit);
   const next = list.find(k => +k.endsAt > Date.now());
   const quote = (cls: string) => (
     <ModalForm trigger={<><i className="bi bi-file-earmark-text" /> Ask for an AMC quote</>} triggerClass={cls} title="Ask for an AMC quote" action={createRequest} submitLabel="Send request" redirectTo="/client/requests/:id">
-      <RequestFields plants={c.plants} service={AMC} />
+      <RequestFields plants={c.plants} service={amc} custom={!amc} defaultTitle="Annual maintenance contract (AMC) quote" />
     </ModalForm>
   );
 

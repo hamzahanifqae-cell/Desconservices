@@ -65,7 +65,7 @@ export function Select({ name, options, value, defaultValue, onChange, size, cla
     }
   };
 
-  const logo = (o?: SelectOption) => o?.cat ? <ServiceLogo categoryId={o.cat} color="#7367f0" size={22} variant="image" className="ffs-logo" /> : o?.icon ? <i className={`bi ${o.icon} ffs-ic`} /> : null;
+  const logo = (o?: SelectOption) => o?.cat ? <ServiceLogo categoryId={o.cat} color="var(--primary)" size={22} variant="image" className="ffs-logo" /> : o?.icon ? <i className={`bi ${o.icon} ffs-ic`} /> : null;
 
   return (
     <div className={`ffs ${size === 'sm' ? 'ffs-sm' : ''} ${open ? 'is-open' : ''} ${className}`} style={style}>

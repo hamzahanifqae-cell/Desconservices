@@ -1,4 +1,4 @@
-import { code, validId } from '@/lib/format';
+import { code, validId, viewerOf } from '@/lib/format';
 import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/auth';
 import { getCatalog, getEmployees, getRequestDetail } from '@/lib/queries';
@@ -15,5 +15,5 @@ export default async function AdminRequest({ params }: { params: Promise<{ id: s
   const r = await getRequestDetail(Number(id));
   if (!r) notFound();
   const [E, catalog] = await Promise.all([getEmployees(), getCatalog()]);
-  return <RequestDetailView r={r} role="admin" me={a.name} employees={E} categories={catalog.map(c => ({ id: c.id, name: c.name }))} />;
+  return <RequestDetailView r={r} viewer={viewerOf('admin', a)} employees={E} categories={catalog.map(c => ({ id: c.id, name: c.name }))} />;
 }

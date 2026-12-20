@@ -23,11 +23,13 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!allowed) return new Response('Not allowed', { status: 403 });
   if (!f.storedName) return new Response('This is a sample file name from the demo data; no file was uploaded.', { status: 404 });
 
-  const data = await readFile(path.join(UPLOAD_DIR, path.basename(f.storedName)));
-  const inline = f.mime.startsWith('image/') || f.mime === 'application/pdf';
+  const data = await readFile(path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, path.basename(f.storedName))).catch(() => null);
+  if (!data) return new Response('Not found', { status: 404 });
+  // the type was named by the uploader: an SVG or web page could run code here, so only plain pictures and PDFs open in the browser
+  const inline = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'].includes(f.mime);
   return new Response(new Uint8Array(data), {
     headers: {
-      'Content-Type': f.mime,
+      'Content-Type': inline ? f.mime : 'application/octet-stream',
       'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${encodeURIComponent(f.filename)}"`,
       'Cache-Control': 'private, max-age=3600',
       'X-Content-Type-Options': 'nosniff',
