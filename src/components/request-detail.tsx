@@ -1,12 +1,15 @@
 /* Full job page shared by the admin and client portals. */
 import { Fragment } from 'react';
 import Link from 'next/link';
-import { adminSetStatus, addService, cancelRequest, rateRequest } from '@/actions/portal';
-import { STATUS, OPEN, ago, fmtDate, fmtDT, certState, type Role } from '@/lib/format';
+import { saveService } from '@/actions/catalog';
+import { adminSetStatus, cancelRequest, rateRequest } from '@/actions/portal';
+import { STATUS, OPEN, ago, fmtDate, fmtDT, certState, photoUrl, type Viewer } from '@/lib/format';
 import type { RequestDetail } from '@/lib/queries';
 import { Avatar, Card, Chip, JobHero, SlaChip, Stars, StatusBadge, Stepper, Urgency, RatingText } from './ui';
 import { ActionButton, ModalForm } from './interactive';
-import { AssignButton, CancelRequestButton, MessageForm } from './forms';
+import { ServiceScope } from './request-fields';
+import { Chat } from './chat';
+import { AssignButton, CancelRequestButton } from './forms';
 import { Select } from './select';
 
 type Emp = Parameters<typeof AssignButton>[0]['employees'][number];
@@ -22,7 +25,7 @@ export function ReportCard({ r }: { r: RequestDetail }) {
   if (!r.report) return null;
   const photos = r.files.filter(f => f.kind === 'report');
   return (
-    <Card className="mb-3" title={<span><i className="bi bi-file-earmark-check text-success" /> Job report</span>}>
+    <Card className="mb-3 o-report" title={<span><i className="bi bi-file-earmark-check text-success" /> Job report</span>}>
       <p className="fs-6">{r.report.work}</p>
       <div className="row small g-2 mb-2">
         <div className="col-sm-4"><span className="text-muted">Hours worked</span><br /><b>{r.report.hours}</b></div>
@@ -35,28 +38,31 @@ export function ReportCard({ r }: { r: RequestDetail }) {
       {r.safetyAt && <div className="mb-2"><Chip cls="good" icon="bi-cone-striped">Safety checklist completed {fmtDT(r.safetyAt)}</Chip></div>}
       <div className="d-flex align-items-end gap-3 mt-2"><div><div className="small text-muted">Client representative</div><b>{r.report.signedBy}</b></div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {r.report.signature ? <img src={r.report.signature} alt="signature" style={{ height: 60, borderBottom: '1px solid #ccc' }} /> : <span className="small text-muted fst-italic">signed on device</span>}</div>
+        {r.report.signature ? <img src={r.report.signature} alt="signature" className="sig-img" style={{ height: 60, borderBottom: '1px solid #ccc' }} /> : <span className="small text-muted fst-italic">signed on device</span>}</div>
       {r.rating && <><hr /><div><Stars value={r.rating} /> <b>{r.rating}/5</b> {r.ratingComment && <span className="text-muted">“{r.ratingComment}”</span>}</div></>}
     </Card>
   );
 }
 
-export function Messages({ r, me, role }: { r: RequestDetail; me: string; role: Role }) {
+export function Messages({ r, viewer }: { r: RequestDetail; viewer: Viewer }) {
+  const messages = r.messages.map(m => {
+    const mine = m.role === viewer.role && (m.role !== 'employee' || m.fromName === viewer.name);
+    const engineer = m.role === 'employee' ? r.teamFull.find(e => e.name === m.fromName) : undefined;
+    return { id: m.id, name: m.fromName, role: m.role, photo: engineer ? photoUrl(engineer) : null, text: m.text, at: m.at, mine,
+      unread: !mine && !m.reads.some(x => x.reader === viewer.key), reads: mine ? m.reads.map(({ name, at }) => ({ name, at })) : [] };
+  });
   return (
-    <Card title="Messages">
-      <div className="chat mb-3">{r.messages.length ? r.messages.map(m => (
-        <div key={m.id} className={`msg ${m.fromName === me ? 'me' : ''}`}><div className="who">{m.fromName} · {ago(m.at)}</div>{m.text}</div>
-      )) : <div className="text-muted small">No messages yet.</div>}</div>
-      {!['closed', 'cancelled'].includes(r.status) && <MessageForm role={role} requestId={r.id} />}
-    </Card>
+    <div id="messages" className="o-chat">
+      <Card title="Messages"><Chat role={viewer.role} requestId={r.id} messages={messages} closed={['closed', 'cancelled'].includes(r.status)} /></Card>
+    </div>
   );
 }
 
 export function TeamCard({ r }: { r: RequestDetail }) {
   return (
-    <Card className="mb-3" title="Assigned team">
+    <Card className="mb-3 o-team" title="Assigned team">
       {r.teamFull.length ? r.teamFull.map(e => { const c = certState(e.certs); return (
-        <div key={e.id} className="d-flex gap-2 align-items-center mb-3"><Avatar name={e.name} />
+        <div key={e.id} className="d-flex gap-2 align-items-center mb-3"><Avatar name={e.name} photo={photoUrl(e)} />
           <div className="flex-grow-1 lh-sm"><div className="fw-semibold text-dark">{e.name}</div><div className="small text-muted">{e.trade} · {e.experience} yrs</div><div className="small"><RatingText rating={e.rating} jobs={e.jobs} /> <span className="text-muted">· {e.jobs} jobs</span></div></div>
           <div className="text-end"><Chip cls={c.cls} icon="bi-patch-check">{c.cls === 'good' ? 'Certified' : c.text}</Chip>
             <div className="small text-muted mt-1">{e.accepted ? (r.status === 'on_way' ? <span className="text-info"><i className="bi bi-truck" /> On the way</span> : 'Confirmed') : 'Awaiting reply'}</div></div>
@@ -67,15 +73,16 @@ export function TeamCard({ r }: { r: RequestDetail }) {
 
 export function ActivityLog({ r }: { r: RequestDetail }) {
   return (
-    <Card title="Activity log">
+    <Card className="o-log" title="Activity log">
       <ul className="tl">{r.history.map(h => <li key={h.id}><b>{STATUS[h.status] ?? h.status}</b> · {h.by}{h.note && <div className="text-muted">{h.note}</div>}<div className="text-muted small">{fmtDT(h.at)}</div></li>)}</ul>
     </Card>
   );
 }
 
-export function RequestDetailView({ r, role, me, employees, categories }: {
-  r: RequestDetail; role: 'admin' | 'client'; me: string; employees?: Emp[]; categories: { id: string; name: string }[];
+export function RequestDetailView({ r, viewer, employees, categories }: {
+  r: RequestDetail; viewer: Viewer; employees?: Emp[]; categories: { id: string; name: string }[];
 }) {
+  const { role } = viewer;
   const actions: React.ReactNode[] = [];
   if (role === 'client') {
     if (r.status === 'completed') actions.push(
@@ -92,11 +99,11 @@ export function RequestDetailView({ r, role, me, employees, categories }: {
       <AssignButton declined={r.declinedBy} key="assign" className="btn btn-primary w-100 mb-2" label={r.team.length ? 'Reassign' : 'Assign employee'} requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people}
         current={r.team.map(t => t.id)} employees={employees} categories={categories} />);
     if (r.custom && ['new', 'review'].includes(r.status)) actions.push(
-      <ModalForm key="conv" trigger={<><i className="bi bi-plus-square" /> Add as a catalog service</>} triggerClass="btn btn-outline-primary w-100 mb-2" title="Add as a catalog service" action={addService} submitLabel="Add service">
+      <ModalForm key="conv" trigger={<><i className="bi bi-plus-square" /> Add as a catalog service</>} triggerClass="btn btn-outline-primary w-100 mb-2" title="Add as a catalog service" action={saveService.bind(null, null)} submitLabel="Add service">
         <p className="small text-muted">Turn this custom request into a standard service, so other clients can request it directly.</p>
         <div className="mb-3"><label className="form-label">Category</label><Select name="cat" defaultValue={r.category?.id ?? categories[0]?.id} options={categories.map(c => ({ value: c.id, label: c.name, cat: c.id }))} /></div>
         <div className="mb-3"><label className="form-label">Service name</label><input className="form-control" name="name" defaultValue={r.title} required /></div>
-        <div><label className="form-label">Short description</label><textarea className="form-control" name="desc" rows={2} defaultValue={r.description} required /></div>
+        <div><label className="form-label">Short description</label><textarea className="form-control" name="desc" rows={2} defaultValue={r.description.slice(0, 300)} maxLength={300} required /></div>
       </ModalForm>);
     if (r.status === 'on_hold') actions.push(<ActionButton key="res" className="btn btn-outline-primary w-100 mb-2" action={adminSetStatus.bind(null, r.id, 'resume')}>Resume job</ActionButton>);
     if (r.status === 'completed') actions.push(<ActionButton key="close" className="btn btn-outline-success w-100 mb-2" action={adminSetStatus.bind(null, r.id, 'close')}>Close on client&apos;s behalf</ActionButton>);
@@ -109,10 +116,10 @@ export function RequestDetailView({ r, role, me, employees, categories }: {
         meta={[['bi-buildings', r.client.name], ['bi-geo-alt', `${r.plant.name}, ${r.plant.city}`], ['bi-calendar-event', `Preferred ${fmtDate(r.preferredDate)}`], ['bi-clock-history', `Created ${ago(r.createdAt)}`]]}
         badges={<><StatusBadge status={r.status} /><Urgency u={r.urgency} />{role === 'admin' && <SlaChip {...r} />}</>}
         back={{ href: base, label: 'All requests' }} />
-      <div className="row g-3">
+      <div className="row g-3 job-cols">
         <div className="col-xl-8">
-          <div className="card mb-3"><div className="card-body"><Stepper status={r.status} /></div></div>
-          <Card className="mb-3" title="Request details">
+          <div className="card mb-3 o-steps"><div className="card-body"><Stepper status={r.status} /></div></div>
+          <Card className="mb-3 o-details" title="Request details">
             <div className="row g-3 small">
               <div className="col-sm-6"><span className="text-muted">Client</span><br /><b>{r.client.name}</b> · {r.clientFull.contactName} <a href={`tel:${r.clientFull.phone}`}>{r.clientFull.phone}</a></div>
               <div className="col-sm-6"><span className="text-muted">Plant</span><br /><b>{r.plant.name}</b><br />{r.plant.address}</div>
@@ -120,14 +127,15 @@ export function RequestDetailView({ r, role, me, employees, categories }: {
               <div className="col-sm-4"><span className="text-muted">Preferred date</span><br /><b>{fmtDate(r.preferredDate)}</b></div>
               <div className="col-sm-4"><span className="text-muted">People needed</span><br /><b>{r.people}</b></div>
               <div className="col-12"><span className="text-muted">Description</span><p className="mb-0 fs-6">{r.description}</p></div>
+              {r.scope && <div className="col-12 svc-scope-cell"><ServiceScope s={r.scope} staff={role === 'admin'} /></div>}
               <div className="col-12"><FileChips files={r.files.filter(f => f.kind === 'request')} /></div>
             </div>
           </Card>
           <ReportCard r={r} />
-          <Messages r={r} me={me} role={role} />
+          <Messages r={r} viewer={viewer} />
         </div>
         <div className="col-xl-4">
-          {actions.length > 0 && <Card className="mb-3" title="Actions">{actions}</Card>}
+          {actions.length > 0 && <Card className={`mb-3 ${role === 'client' ? (r.status === 'completed' ? 'app-actions' : 'o-last') : 'o-actions'}`} title="Actions">{actions}</Card>}
           <TeamCard r={r} />
           <ActivityLog r={r} />
         </div>

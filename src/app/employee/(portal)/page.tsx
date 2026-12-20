@@ -3,7 +3,7 @@ import { acceptJob } from '@/actions/portal';
 import { requireEmployee } from '@/lib/auth';
 import { getRequests, type RequestRow } from '@/lib/queries';
 import { ACTIVE_WORK, fmtDate } from '@/lib/format';
-import { Card, EmptyRow, StatusBadge, Urgency } from '@/components/ui';
+import { Card, EmptyRow, RequestItem, StatusBadge, Urgency } from '@/components/ui';
 import { ServiceLogo } from '@/components/service-logos';
 import { ActionButton } from '@/components/interactive';
 import { DeclineButton, myJobs } from '@/components/employee';
@@ -11,16 +11,22 @@ import { DeclineButton, myJobs } from '@/components/employee';
 export const metadata = { title: 'My jobs' };
 
 function JobTable({ rows, empty }: { rows: RequestRow[]; empty: string }) {
-  return (
-    <div className="table-responsive"><table className="table mb-0 align-middle">
+  return (<>
+    <ul className="app-items d-lg-none">
+      {rows.map(r => <RequestItem key={r.id} href={`/employee/jobs/${r.id}`} title={r.title} sub={<>{r.code} · {r.client.name}</>} serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color} status={r.status} urgency={r.urgency}>
+        <div className="app-item-line"><i className="bi bi-geo-alt" />{r.plant.name}, {r.plant.city}</div><div className="app-item-line"><i className="bi bi-calendar-event" />{fmtDate(r.preferredDate)}</div>
+      </RequestItem>)}
+      {!rows.length && <li className="empty-state"><i className="bi bi-inbox" />{empty}</li>}
+    </ul>
+    <div className="table-responsive d-none d-lg-block"><table className="table mb-0 align-middle">
       <thead><tr><th>ID</th><th>Job</th><th>Client / plant</th><th>Date</th><th>Urgency</th><th>Status</th><th /></tr></thead>
       <tbody>{rows.map(r => (
-        <tr key={r.id}><td className="fw-semibold">{r.code}</td><td><div className="req-cell"><ServiceLogo serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color ?? '#7367f0'} size={36} className="req-logo" /><div><span className="req-title">{r.title}</span><div className="req-code">{r.category?.name}</div></div></div></td>
+        <tr key={r.id}><td className="fw-semibold">{r.code}</td><td><div className="req-cell"><ServiceLogo serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color ?? 'var(--primary)'} size={36} className="req-logo" /><div><span className="req-title">{r.title}</span><div className="req-code">{r.category?.name}</div></div></div></td>
           <td>{r.client.name}<div className="small text-muted">{r.plant.name}, {r.plant.city}</div></td><td>{fmtDate(r.preferredDate)}</td><td><Urgency u={r.urgency} /></td>
           <td><StatusBadge status={r.status} /></td><td className="text-end"><Link href={`/employee/jobs/${r.id}`} className="btn btn-sm btn-outline-primary">Open</Link></td></tr>
       ))}{!rows.length && <EmptyRow cols={7} text={empty} />}</tbody>
     </table></div>
-  );
+  </>);
 }
 
 export default async function EmployeeJobs() {
@@ -43,9 +49,9 @@ export default async function EmployeeJobs() {
       </div>
       {fresh.length > 0 && <div className="card mb-3 vx-new-jobs"><div className="card-header text-orange"><i className="bi bi-bell-fill" /> New jobs assigned to you</div><div className="card-body">
         {fresh.map(r => (
-          <div key={r.id} className="d-flex flex-wrap justify-content-between align-items-center gap-3 border rounded-3 p-3 mb-2">
-            <div className="d-flex align-items-center gap-3"><ServiceLogo serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color ?? '#7367f0'} size={44} className="req-logo" /><div><div className="fw-bold text-dark">{r.title} <span className="text-muted small">{r.code}</span></div><div className="small text-muted">{r.client.name} · {r.plant.name}, {r.plant.city} · {fmtDate(r.preferredDate)} · <Urgency u={r.urgency} /></div></div></div>
-            <div className="d-flex gap-2"><Link href={`/employee/jobs/${r.id}`} className="btn btn-sm btn-light">Details</Link><DeclineButton id={r.id} /><ActionButton className="btn btn-sm btn-success" action={acceptJob.bind(null, r.id)}><i className="bi bi-check-lg" /> Accept</ActionButton></div>
+          <div key={r.id} className="new-job d-flex flex-wrap justify-content-between align-items-center gap-3 border rounded-3 p-3 mb-2">
+            <div className="d-flex align-items-center gap-3"><ServiceLogo serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color ?? 'var(--primary)'} size={44} className="req-logo" /><div><div className="fw-bold text-dark">{r.title} <span className="text-muted small">{r.code}</span></div><div className="small text-muted">{r.client.name} · {r.plant.name}, {r.plant.city} · {fmtDate(r.preferredDate)} · <Urgency u={r.urgency} /></div></div></div>
+            <div className="new-job-acts d-flex gap-2"><Link href={`/employee/jobs/${r.id}`} className="btn btn-sm btn-light">Details</Link><DeclineButton id={r.id} /><ActionButton className="btn btn-sm btn-success" action={acceptJob.bind(null, r.id)}><i className="bi bi-check-lg" /> Accept</ActionButton></div>
           </div>))}
       </div></div>}
       <Card className="mb-3" body={false} title="My active jobs"><JobTable rows={active} empty="No active jobs right now." /></Card>

@@ -9,6 +9,7 @@ import { encryptSecret, hashToken, newClaimToken } from '@/lib/crypto-secret';
 import { credentialsEmail, rejectionEmail, signupRequestEmail } from '@/lib/email-templates';
 import { adminInbox, sendMail } from '@/lib/mail';
 import { notify, str } from '@/lib/mutate';
+import { countAttempt, tooMany, visitorIp } from '@/lib/throttle';
 
 export type Result = { ok?: boolean; error?: string; message?: string };
 const done = (r: Result = { ok: true }): Result => { revalidatePath('/', 'layout'); return { ok: true, ...r }; };
@@ -34,6 +35,10 @@ export async function requestClientAccess(fd: FormData): Promise<Result> {
     return fail('Please fill in all required fields.');
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Enter a valid email address.');
+
+  const key = `signup:${await visitorIp()}`;
+  if (await tooMany(key, 10, 60)) return fail('Too many requests from this connection. Please try again in an hour.');
+  await countAttempt(key);
 
   const [existingClient] = await db.select({ id: s.clients.id }).from(s.clients).where(eq(sql`lower(${s.clients.email})`, email));
   if (existingClient) return fail('An account with this email already exists. Please sign in.');

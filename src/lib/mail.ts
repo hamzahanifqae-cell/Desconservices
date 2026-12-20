@@ -1,5 +1,6 @@
 /* Email helper. Configure SMTP_* in .env.local to send real mail; otherwise logs to the server console. */
 import nodemailer from 'nodemailer';
+import { EMAIL_LOGO_CID, EMAIL_LOGO_PNG } from './email-logo';
 
 export type MailPayload = {
   to: string;
@@ -45,6 +46,9 @@ export async function sendMail(payload: MailPayload): Promise<{ ok: boolean; ski
       subject: payload.subject,
       text: payload.text,
       html: payload.html ?? `<pre style="font-family:sans-serif">${payload.text}</pre>`,
+      attachments: payload.html?.includes(`cid:${EMAIL_LOGO_CID}`)
+        ? [{ filename: 'desconservices.png', content: EMAIL_LOGO_PNG, encoding: 'base64', contentType: 'image/png', cid: EMAIL_LOGO_CID, contentDisposition: 'inline' }]
+        : undefined,
     });
     return { ok: true };
   } catch (e) {

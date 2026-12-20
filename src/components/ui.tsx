@@ -1,10 +1,12 @@
 /* Presentational building blocks (no hooks — usable in server and client components). */
+import Link from 'next/link';
 import { ServiceLogo } from './service-logos';
 import type { ReactNode } from 'react';
-import { STATUS, STEP_LABELS, stepIndex, progressPct, avatarColor, initials, sla, fmtDate, daysUntil, fmtTime, ago, SLA_HOURS } from '@/lib/format';
+import { OPEN, STATUS, STEP_LABELS, stepIndex, progressPct, avatarColor, initials, sla, fmtDate, daysUntil, fmtTime, ago, SLA_HOURS } from '@/lib/format';
 
-export const Avatar = ({ name, size = '' }: { name: string; size?: '' | 'sm' | 'lg' }) => (
-  <span className={`avatar ${size}`} style={{ background: avatarColor(name) }}>{initials(name)}</span>
+/** A person's picture, or their initials when there is none (they also show if the picture fails to load). */
+export const Avatar = ({ name, photo, size = '' }: { name: string; photo?: string | null; size?: '' | 'sm' | 'lg' }) => (
+  <span className={`avatar ${size}`} style={{ ['--c' as string]: avatarColor(name) }}>{initials(name)}{photo && <img src={photo} alt="" />}</span>
 );
 export const Stars = ({ value }: { value: number }) => {
   const n = Math.round(value);
@@ -64,7 +66,7 @@ export function RadialGauge({ value, label }: { value: number; label: string }) 
   return (
     <div className="vx-gauge">
       <svg viewBox="0 0 200 170" role="img" aria-label={`${label}: ${value}%`}>
-        <defs><linearGradient id="vxg" x1="0" x2="1"><stop offset="0" stopColor="#9e95f5" /><stop offset="1" stopColor="#7367f0" /></linearGradient></defs>
+        <defs><linearGradient id="vxg" x1="0" x2="1"><stop offset="0" style={{ stopColor: 'var(--primary-light)' }} /><stop offset="1" style={{ stopColor: 'var(--primary)' }} /></linearGradient></defs>
         {Array.from({ length: N }, (_, k) => {
           const a = ((start + (sweep * k) / (N - 1)) * Math.PI) / 180;
           const x1 = 100 + Math.cos(a) * 62, y1 = 100 + Math.sin(a) * 62, x2 = 100 + Math.cos(a) * 82, y2 = 100 + Math.sin(a) * 82;
@@ -76,7 +78,7 @@ export function RadialGauge({ value, label }: { value: number; label: string }) 
   );
 }
 
-/** Decorative page background shared by sign-in, 404 and claim pages: purple band, turning rings, drifting industrial icons, dot patches. */
+/** Decorative page background shared by sign-in, 404 and claim pages: blue band, turning rings, drifting industrial icons, dot patches. */
 const BG_ICONS: [string, string][] = [['bi-gear-wide-connected', 'i1'], ['bi-wrench-adjustable', 'i2'], ['bi-lightning-charge-fill', 'i3'], ['bi-tools', 'i4'], ['bi-cpu', 'i5'], ['bi-shield-check', 'i6'], ['bi-gear-fill', 'i7'], ['bi-plug-fill', 'i8']];
 export function AuthBackground() {
   return (
@@ -132,12 +134,30 @@ export function ReceivedCell({ at, by }: { at: Date | string; by?: string }) {
   );
 }
 
+/** One request as a phone-sized row: the whole row opens it; `children` holds extra lines and buttons. */
+export function RequestItem({ href, title, sub, serviceId, categoryId, color, status, urgency, tags, children }: {
+  href: string; title: string; sub: ReactNode; serviceId?: string | null; categoryId?: string | null; color?: string; status: string; urgency: string; tags?: ReactNode; children?: ReactNode;
+}) {
+  return (
+    <li className={`app-item ${OPEN.includes(status) ? `urg-row-${urgency}` : ''}`}>
+      <ServiceLogo serviceId={serviceId} categoryId={categoryId} color={color ?? 'var(--primary)'} size={44} className="req-logo" />
+      <div className="app-item-main">
+        <Link href={href} className="app-item-title">{title}</Link>
+        <div className="app-item-sub">{sub}</div>
+        <div className="app-item-tags"><StatusBadge status={status} />{urgency !== 'Normal' && !['completed', 'closed', 'cancelled'].includes(status) && <Urgency u={urgency} />}{tags}</div>
+        {children}
+      </div>
+      <i className="bi bi-chevron-right app-item-go" />
+    </li>
+  );
+}
+
 /** Request title cell with trade icon. */
 export function RequestCell({ href, title, code, serviceId, categoryId, color, custom }: { href: string; title: string; code: string; serviceId?: string | null; categoryId?: string | null; icon?: string; color?: string; custom?: boolean }) {
   return (
     <div className="req-cell">
-      <ServiceLogo serviceId={serviceId} categoryId={categoryId} color={color ?? '#7367f0'} size={40} className="req-logo" />
-      <div className="min-w-0"><a href={href} className="req-title">{title}</a>{custom && <span className="chip warn ms-1">Custom</span>}<div className="req-code">{code}</div></div>
+      <ServiceLogo serviceId={serviceId} categoryId={categoryId} color={color ?? 'var(--primary)'} size={40} className="req-logo" />
+      <div className="min-w-0"><Link href={href} className="req-title">{title}</Link>{custom && <span className="chip warn ms-1">Custom</span>}<div className="req-code">{code}</div></div>
     </div>
   );
 }
@@ -148,20 +168,30 @@ export function JobHero({ title, code, serviceId, categoryId, color, meta, badge
 }) {
   return (
     <div className="card job-hero mb-3"><div className="card-body d-flex flex-wrap gap-3 align-items-center">
-      <ServiceLogo serviceId={serviceId} categoryId={categoryId} color={color ?? '#7367f0'} size={64} className="job-hero-logo" />
+      <ServiceLogo serviceId={serviceId} categoryId={categoryId} color={color ?? 'var(--primary)'} size={64} className="job-hero-logo" />
       <div className="flex-grow-1" style={{ minWidth: 240 }}>
         <div className="small fw-semibold text-muted mb-1">{code}</div>
         <h4 className="mb-2">{title}</h4>
         <div className="job-meta">{meta.map(([i, v], n) => <span key={n}><i className={`bi ${i}`} />{v}</span>)}</div>
         <div className="d-flex align-items-center gap-2 flex-wrap mt-2">{badges}</div>
       </div>
-      <div className="d-flex gap-2 align-self-start">{right}<a href={back.href} className="btn btn-light btn-sm"><i className="bi bi-arrow-left" />{back.label}</a></div>
+      <div className="d-flex gap-2 align-self-start">{right}<Link href={back.href} className="btn btn-light btn-sm job-back"><i className="bi bi-arrow-left" />{back.label}</Link></div>
     </div></div>
   );
 }
 
-export const Brand = ({ dark = false }: { dark?: boolean }) => (
-  <span className="brand" style={dark ? { color: 'var(--ff-ink)' } : undefined}>
-    <span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span>Descon<b>services</b></span>
-  </span>
+/** Grey placeholder shown the moment a page is opened, until its data arrives. */
+export const PageSkeleton = () => (
+  <div className="skel" role="status" aria-label="Loading">
+    <div className="skel-hero" />
+    {Array.from({ length: 4 }, (_, i) => <div key={i} className="skel-row"><span /><div><i /><i /></div></div>)}
+  </div>
+);
+
+/** The Desconservices logo and name. Place inside a link with className="brand". */
+export const Brand = () => (
+  <>
+    <span className="brand-mark"><img src="/brand/logo.png" alt="" width={512} height={512} /></span>
+    <span className="brand-text">Descon<b>services</b></span>
+  </>
 );

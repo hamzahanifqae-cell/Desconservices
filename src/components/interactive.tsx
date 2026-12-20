@@ -1,14 +1,16 @@
 'use client';
 /* Client-side interactive components: modals, toasts, menus, live refresh, signature pad and sign-in form. */
-import { createContext, useActionState, useCallback, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import { createContext, useActionState, useCallback, useContext, useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { usePathname, useRouter } from 'next/navigation';
 import { login, type LoginState } from '@/actions/auth';
 import type { Result } from '@/actions/portal';
 import { CITIES, ago, initials, parseCode, type Role } from '@/lib/format';
+import { shrinkImages } from '@/lib/shrink-images';
+import { reachable, send } from './online';
 import { Select } from './select';
-import { Avatar } from './ui';
+import { Avatar, Brand } from './ui';
 
 /* ---------- toasts ---------- */
 type Toast = { id: number; text: string; error?: boolean };
@@ -99,7 +101,7 @@ export function FlipTrigger({ children, className }: { children: ReactNode; clas
   return <button type="button" className={className} onClick={() => flip(true)}>{children}</button>;
 }
 
-/** Vuexy "Website Analytics"-style purple banner that cycles through slides of figures. */
+/** Vuexy "Website Analytics"-style banner that cycles through slides of figures. */
 export type VxSlide = { title: string; sub: string; icon: string; tag?: string; link?: { href: string; label: string }; stats: { value: ReactNode; label: string; icon?: string }[] };
 
 /** Counts a number up from 0 when it first shows (non-numbers are shown as they are). */
@@ -202,8 +204,11 @@ export function Modal({ title, onClose, size = '', children }: { title: ReactNod
     openModals++;
     document.body.style.overflow = 'hidden';
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', esc);
-    return () => { openModals--; if (!openModals) document.body.style.overflow = ''; window.removeEventListener('keydown', esc); };
+    // on Android the phone's Back button closes the pop-up instead of leaving the page
+    const Watcher = matchMedia('(pointer: coarse)').matches ? (window as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void } }).CloseWatcher : undefined;
+    const back = Watcher && new Watcher();
+    if (back) back.onclose = onClose; else window.addEventListener('keydown', esc);
+    return () => { openModals--; if (!openModals) document.body.style.overflow = ''; window.removeEventListener('keydown', esc); back?.destroy(); };
   }, [onClose]);
   // Rendered into <body> so a transformed ancestor (e.g. a card's hover lift) can never trap the fixed overlay.
   return createPortal(
@@ -239,12 +244,14 @@ export function ModalForm({ trigger, triggerClass = 'btn btn-primary', title, ac
           <form onSubmit={e => {
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
+            const body = e.currentTarget.querySelector('.modal-body');
             start(async () => {
-              const r = await action(fd);
-              if (r?.error) { setErr(r.error); return; }
+              const ready = await shrinkImages(fd);
+              const r = ready.error ? { error: ready.error } : await send(() => action(ready.fd));
+              if (r?.error) { setErr(r.error); body?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
               close();
-              if (r?.message) toast(r.message);
-              if (redirectTo) router.push(redirectTo.replace(':id', String(r?.id ?? '')));
+              if ('message' in r && r.message) toast(r.message);
+              if (redirectTo) router.push(redirectTo.replace(':id', String(('id' in r && r.id) || '')));
             });
           }}>
             <div className="modal-body">
@@ -262,6 +269,18 @@ export function ModalForm({ trigger, triggerClass = 'btn btn-primary', title, ac
   );
 }
 
+function ConfirmBox({ text, danger, onYes, onNo }: { text: string; danger?: boolean; onYes: () => void; onNo: () => void }) {
+  return (
+    <Modal title={<span className="d-inline-flex align-items-center gap-2"><span className={`confirm-ic ${danger ? 'danger' : ''}`}><i className={`bi ${danger ? 'bi-exclamation-triangle-fill' : 'bi-question-circle-fill'}`} /></span>Please confirm</span>} onClose={onNo} size="modal-confirm">
+      <div className="modal-body"><p className="mb-0">{text}</p></div>
+      <div className="modal-footer">
+        <button type="button" className="btn btn-light" onClick={onNo}>No, go back</button>
+        <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-primary'} px-4`} autoFocus onClick={onYes}>Yes, continue</button>
+      </div>
+    </Modal>
+  );
+}
+
 /** A button that runs a Server Action straight away (optionally after a confirm). */
 export function ActionButton({ action, children, className = 'btn btn-primary', confirmText, redirectTo }: {
   action: () => Promise<Result>; children: ReactNode; className?: string; confirmText?: string; redirectTo?: string;
@@ -272,8 +291,8 @@ export function ActionButton({ action, children, className = 'btn btn-primary', 
   const router = useRouter();
   const closeAsk = useCallback(() => setAsking(false), []);
   const run = () => start(async () => {
-    const r = await action();
-    if (r?.error) toast(r.error, true); else if (r?.message) toast(r.message);
+    const r = await send(action);
+    if (r?.error) toast(r.error, true); else if ('message' in r && r.message) toast(r.message);
     if (!r?.error && redirectTo) router.push(redirectTo);
   });
   const danger = /cancel|delete|remove|decline/i.test(confirmText ?? '');
@@ -282,43 +301,60 @@ export function ActionButton({ action, children, className = 'btn btn-primary', 
       <button type="button" className={className} disabled={pending} onClick={() => (confirmText ? setAsking(true) : run())}>
         {pending ? <span className="spinner-border spinner-border-sm" /> : children}
       </button>
-      {asking && (
-        <Modal title={<span className="d-inline-flex align-items-center gap-2"><span className={`confirm-ic ${danger ? 'danger' : ''}`}><i className={`bi ${danger ? 'bi-exclamation-triangle-fill' : 'bi-question-circle-fill'}`} /></span>Please confirm</span>} onClose={closeAsk} size="modal-confirm">
-          <div className="modal-body"><p className="mb-0">{confirmText}</p></div>
-          <div className="modal-footer">
-            <button type="button" className="btn btn-light" onClick={closeAsk}>No, go back</button>
-            <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-primary'} px-4`} autoFocus onClick={() => { setAsking(false); run(); }}>Yes, continue</button>
-          </div>
-        </Modal>
-      )}
+      {asking && <ConfirmBox text={confirmText!} danger={danger} onNo={closeAsk} onYes={() => { setAsking(false); run(); }} />}
     </>
   );
 }
 
 /** A switch that calls a Server Action with its new value. */
-export function ActionSwitch({ checked, action, label }: { checked: boolean; action: (v: boolean) => Promise<Result>; label?: string }) {
+export function ActionSwitch({ checked, action, label, confirmOff }: { checked: boolean; action: (v: boolean) => Promise<Result>; label?: string; confirmOff?: string }) {
   const [pending, start] = useTransition();
+  const [on, setOn] = useOptimistic(checked); // moves at once, and goes back by itself if the action fails
+  const [asking, setAsking] = useState(false);
   const toast = useToast();
+  const closeAsk = useCallback(() => setAsking(false), []);
+  const run = (v: boolean) => start(async () => {
+    setOn(v);
+    const r = await send(() => action(v));
+    if (r?.error) toast(r.error, true); else if ('message' in r && r.message) toast(r.message);
+  });
   return (
     <div className="form-check form-switch m-0">
-      <input className="form-check-input" type="checkbox" role="switch" aria-label={label} defaultChecked={checked} disabled={pending}
-        onChange={e => { const v = e.target.checked; start(async () => { const r = await action(v); if (r?.error) toast(r.error, true); else if (r?.message) toast(r.message); }); }} />
+      <input className="form-check-input" type="checkbox" role="switch" aria-label={label} title={label} checked={on} disabled={pending}
+        onChange={e => { if (!e.target.checked && confirmOff) setAsking(true); else run(e.target.checked); }} />
+      {asking && <ConfirmBox text={confirmOff!} onNo={closeAsk} onYes={() => { setAsking(false); run(false); }} />}
     </div>
   );
+}
+
+/** A scrolling list that keeps its current item (aria-current) in view. */
+export function ScrollToCurrent({ className, label, current, children }: { className: string; label: string; current?: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const box = ref.current!, item = box.querySelector('[aria-current]')?.parentElement;
+    if (!item) return;
+    const b = box.getBoundingClientRect(), i = item.getBoundingClientRect();
+    if (i.left < b.left || i.right > b.right) box.scrollLeft += i.left - b.left - (b.width - i.width) / 2;
+    if (i.top < b.top || i.bottom > b.bottom) box.scrollTop += i.top - b.top - (b.height - i.height) / 2;
+  }, [current]);
+  return <nav ref={ref} className={className} aria-label={label}>{children}</nav>;
 }
 
 /* ---------- live refresh: re-reads server data so other portals' changes appear ---------- */
 export function AutoRefresh({ seconds = 10 }: { seconds?: number }) {
   const router = useRouter();
   useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === 'visible' && !openModals) router.refresh(); }, seconds * 1000);
-    return () => clearInterval(t);
+    // checks the connection first: refreshing without one would replace the page with an error
+    const refresh = async () => { if (document.visibilityState === 'visible' && !openModals && await reachable() && !openModals) router.refresh(); };
+    const t = setInterval(refresh, seconds * 1000);
+    document.addEventListener('visibilitychange', refresh); // straight away when the app is opened again
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', refresh); };
   }, [router, seconds]);
   return null;
 }
 
 /* ---------- click-outside dropdown ---------- */
-function useDropdown() {
+export function useDropdown() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -337,10 +373,11 @@ export function Bell({ items, markRead }: { items: NotificationItem[]; markRead:
   const [, start] = useTransition();
   const unread = items.filter(n => !n.read).length;
   const list = tab === 'all' ? items : items.filter(n => !n.read);
-  const icon = (t: string) => (/emergency/i.test(t) ? ['bi-exclamation-octagon', 'var(--danger)'] : /complete|closed|rated/i.test(t) ? ['bi-check2-circle', 'var(--teal)'] : /message/i.test(t) ? ['bi-chat-dots', 'var(--info)'] : /assign|accepted|on the way|arrived/i.test(t) ? ['bi-person-check', 'var(--primary)'] : ['bi-bell', 'var(--warning)']);
+  const icon = (t: string) => (/emergency/i.test(t) ? ['bi-exclamation-octagon', 'var(--danger)'] : /complete|closed|rated/i.test(t) ? ['bi-check2-circle', 'var(--teal)'] : /assign|accepted|on the way|arrived/i.test(t) ? ['bi-person-check', 'var(--primary)'] : ['bi-bell', 'var(--warning)']);
   return (
     <div className="ff-dropdown" ref={ref}>
-      <button type="button" className="icon-btn" title="Notifications" onClick={() => setOpen(!open)}><i className="bi bi-bell" />{unread > 0 && <span className="dot">{unread}</span>}</button>
+      <button type="button" className="icon-btn" title="Notifications" aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'} aria-expanded={open} onClick={() => setOpen(!open)}><i className="bi bi-bell" />{unread > 0 && <span className="dot">{unread}</span>}</button>
+      {open && <div className="sheet-back" onClick={() => setOpen(false)} />}
       {open && (
         <div className="dropdown-menu notif-menu">
           <div className="notif-head">
@@ -372,35 +409,46 @@ export function SidebarToggle() {
   );
 }
 
-export function UserMenu({ name, sub, logoutAction, links }: { name: string; sub: string; logoutAction: () => Promise<void>; links: NavItem[] }) {
-  const { open, setOpen, ref } = useDropdown();
-  const [dark, setDark] = useState(false);
+export function FullscreenToggle() {
   const [full, setFull] = useState(false);
-  useEffect(() => { if (open) { setDark(document.documentElement.getAttribute('data-bs-theme') === 'dark'); setFull(!!document.fullscreenElement); } }, [open]);
-  const toggleFull = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); setOpen(false); };
-  const toggleTheme = () => {
-    const next = !dark; setDark(next);
-    document.documentElement.setAttribute('data-bs-theme', next ? 'dark' : 'light');
-    localStorage.setItem('ff-theme', next ? 'dark' : 'light');
-  };
+  const [supported, setSupported] = useState(true);
+  useEffect(() => {
+    setSupported(document.fullscreenEnabled); // iPhones cannot show a page full screen
+    const sync = () => setFull(!!document.fullscreenElement);
+    sync();
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  if (!supported) return null;
+  const label = full ? 'Exit full screen' : 'Full screen';
   return (
-    <div className="ff-dropdown" ref={ref}>
-      <button type="button" className={`btn border-0 rounded-0 user-block text-start ${open ? 'is-open' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="ub-avatar">{initials(name)}<span className="ub-status" title="Online" /></span>
-        <span className="ub-text d-none d-md-flex"><span className="ub-name">{name}</span><span className="ub-role">{sub}</span></span>
-        <i className="bi bi-chevron-down ub-caret d-none d-md-inline" />
-      </button>
+    <button type="button" className="icon-btn" aria-label={label} title={label}
+      onClick={() => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }}>
+      <i className={`bi ${full ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'} fs-6`} />
+    </button>
+  );
+}
+
+export function useTheme() {
+  const [dark, setDark] = useState(false);
+  useEffect(() => { setDark(document.documentElement.getAttribute('data-bs-theme') === 'dark'); }, []);
+  const toggle = () => {
+    const next = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+    setDark(next === 'dark');
+    document.documentElement.setAttribute('data-bs-theme', next);
+    localStorage.setItem('ff-theme', next);
+  };
+  return { dark, toggle };
+}
+
+/** Profile at the foot of the sidebar; its menu opens upwards. */
+function UserMenu({ name, photo, sub, logoutAction }: { name: string; photo?: string | null; sub: string; logoutAction: () => Promise<void> }) {
+  const { open, setOpen, ref } = useDropdown();
+  const { dark, toggle: toggleTheme } = useTheme();
+  return (
+    <div className="ff-dropdown ff-sidebar-foot" ref={ref}>
       {open && (
         <div className="dropdown-menu ub-menu" role="menu">
-          <div className="ub-section">Go to</div>
-          {links.map(l => (
-            <Link key={l.href} href={l.href} className="dropdown-item" role="menuitem" onClick={() => setOpen(false)}><i className={`bi ${l.icon}`} />{l.label}{!!l.badge && <span className={`badge ms-auto ${l.badgeClass ?? 'bg-danger'}`}>{l.badge}</span>}</Link>
-          ))}
-          <div className="ub-divider" />
-          <div className="ub-section">Display</div>
-          <button type="button" className="dropdown-item" role="menuitem" onClick={toggleFull}>
-            <i className={`bi ${full ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'}`} />{full ? 'Exit full screen' : 'Full screen'}
-          </button>
           <button type="button" className="dropdown-item" role="menuitemcheckbox" aria-checked={dark} onClick={toggleTheme}>
             <i className={`bi ${dark ? 'bi-sun' : 'bi-moon-stars'}`} />Dark mode
             <span className={`ub-switch ${dark ? 'on' : ''}`} aria-hidden="true"><span /></span>
@@ -409,12 +457,18 @@ export function UserMenu({ name, sub, logoutAction, links }: { name: string; sub
           <form action={logoutAction}><button className="dropdown-item ub-signout" role="menuitem"><i className="bi bi-box-arrow-right" />Sign out</button></form>
         </div>
       )}
+      <button type="button" className={`user-block ${open ? 'is-open' : ''}`} title={name} aria-label={`${name}, account menu`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="ub-avatar">{initials(name)}{photo && <img src={photo} alt="" />}<span className="ub-status" title="Online" /></span>
+        <span className="ub-text"><span className="ub-name">{name}</span><span className="ub-role">{sub}</span></span>
+        <i className="bi bi-chevron-up ub-caret" />
+      </button>
     </div>
   );
 }
 
-export type NavItem = { href: string; label: string; icon: string; badge?: number; badgeClass?: string };
-export function Sidebar({ nav, portalLabel, name, sub, logoutAction }: { nav: NavItem[]; portalLabel: string; name: string; sub: string; logoutAction: () => Promise<void> }) {
+/** `tab` is the short name shown in the phone's bottom bar; pages without it are listed under "More". */
+export type NavItem = { href: string; label: string; icon: string; tab?: string; short?: string; badge?: number; badgeClass?: string };
+export function Sidebar({ nav, portalLabel, name, photo, sub, logoutAction }: { nav: NavItem[]; portalLabel: string; name: string; photo?: string | null; sub: string; logoutAction: () => Promise<void> }) {
   const path = usePathname();
   const isActive = (href: string, i: number) => (i === 0 ? path === href : path === href || path.startsWith(href + '/'));
   useEffect(() => { document.body.classList.remove('sidebar-open'); }, [path]);
@@ -422,12 +476,13 @@ export function Sidebar({ nav, portalLabel, name, sub, logoutAction }: { nav: Na
     <>
       <div className="sidebar-backdrop" onClick={() => document.body.classList.remove('sidebar-open')} />
       <aside className="ff-sidebar">
-        <div className="ff-brand"><Link href={nav[0].href} className="brand"><span className="brand-mark"><i className="bi bi-wrench-adjustable" /></span><span className="brand-text">Descon<b>services</b></span></Link></div>
+        <div className="ff-brand"><Link href={nav[0].href} className="brand"><Brand /></Link></div>
         <div className="portal-tag">{portalLabel}</div>
         <nav>{nav.map((n, i) => (
           <Link key={n.href} href={n.href} className={isActive(n.href, i) ? 'active' : ''} title={n.label}><i className={`bi ${n.icon}`} /><span className="nav-label">{n.label}</span>
             {!!n.badge && <span className={`badge rounded-pill ${n.badgeClass ?? 'bg-danger'}`}>{n.badge}</span>}</Link>
         ))}</nav>
+        <UserMenu name={name} photo={photo} sub={sub} logoutAction={logoutAction} />
       </aside>
     </>
   );
@@ -446,26 +501,44 @@ export function PageTitle({ nav }: { nav: NavItem[] }) {
   );
 }
 
+const SEARCH_HINT: Record<Role, string> = {
+  admin: 'Search requests by number, client, city or employee',
+  client: 'Search your requests by number, service or plant',
+  employee: 'Open a job by its number, e.g. FF-1004',
+};
+/** Top-bar search: a request number opens that request; other words search the requests list. On phones it opens from an icon. */
 export function QuickSearch({ role }: { role: Role }) {
   const router = useRouter();
   const toast = useToast();
   const ref = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false); // phones only
+  const [keys, setKeys] = useState('⌘K');
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); ref.current?.focus(); } };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
+    if (!/Mac|iPhone|iPad/.test(navigator.userAgent)) setKeys('Ctrl K');
+    const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen(true); ref.current?.focus(); } };
+    const show = () => setOpen(true); // from the phone's "More" sheet
+    window.addEventListener('keydown', k); window.addEventListener('ff-search', show);
+    return () => { window.removeEventListener('keydown', k); window.removeEventListener('ff-search', show); };
   }, []);
+  useEffect(() => { if (open) ref.current?.focus(); }, [open]);
   return (
-    <form className="ff-search d-none d-md-flex" onSubmit={e => {
-      e.preventDefault();
-      const input = (e.currentTarget.elements.namedItem('q') as HTMLInputElement);
-      const n = parseCode(input.value);
-      if (!n) return toast('Type a request number, e.g. FF-1004', true);
-      input.value = '';
-      router.push(`/${role}/${role === 'employee' ? 'jobs' : 'requests'}/${n}`);
-    }}>
-      <i className="bi bi-search" /><input ref={ref} name="q" placeholder="Search a request by ID, e.g. FF-1004" autoComplete="off" /><kbd>⌘K</kbd>
-    </form>
+    <>
+      <button type="button" className={`icon-btn d-md-none ${role === 'employee' ? 'd-none' : ''}`} aria-label="Search" title="Search" onClick={() => setOpen(true)}><i className="bi bi-search fs-6" /></button>
+      <form className={`ff-search ${open ? 'is-open' : ''}`} role="search" onKeyDown={e => { if (e.key === 'Escape') { setOpen(false); ref.current?.blur(); } }} onSubmit={e => {
+        e.preventDefault();
+        const input = ref.current!;
+        const text = input.value.trim();
+        const n = parseCode(text);
+        if (!n && (!text || role === 'employee')) return toast(role === 'employee' ? 'Type a job number, e.g. FF-1004' : 'Type a request number or a word to search for', true);
+        input.value = '';
+        input.blur();
+        setOpen(false);
+        router.push(n ? `/${role}/${role === 'employee' ? 'jobs' : 'requests'}/${n}` : `/${role}/requests?q=${encodeURIComponent(text)}`);
+      }}>
+        <i className="bi bi-search" /><input ref={ref} name="q" aria-label={SEARCH_HINT[role]} placeholder={SEARCH_HINT[role]} autoComplete="off" enterKeyHint="search" /><kbd>{keys}</kbd>
+        <button type="button" className="ff-search-close" aria-label="Close search" onClick={() => setOpen(false)}><i className="bi bi-x-lg" /></button>
+      </form>
+    </>
   );
 }
 

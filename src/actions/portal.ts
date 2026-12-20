@@ -1,15 +1,15 @@
 'use server';
 /* All data-changing actions for the three portals. Every action re-checks the signed-in user. */
 import { revalidatePath } from 'next/cache';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, lte, not } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { db, schema as s } from '@/db';
 import { currentAdmin, currentClient, currentEmployee } from '@/lib/auth';
 import { DEMO_EMPLOYEE_PASSWORD } from '@/lib/demo';
-import { notify, setStatus, freeEmployees, saveFiles, str } from '@/lib/mutate';
-import { CITIES, code, OPEN, SLA_HOURS, type Role, validId } from '@/lib/format';
+import { notify, setStatus, fileProblem, freeEmployees, readPhoto, saveFiles, setPhoto, str } from '@/lib/mutate';
+import { CITIES, code, OPEN, SLA_HOURS, type Role, validId, viewerOf, type Viewer } from '@/lib/format';
 
-export type Result = { ok?: boolean; error?: string; message?: string; id?: number };
+export type Result = { ok?: boolean; error?: string; message?: string; id?: number | string };
 const done = (r: Result = { ok: true }): Result => { revalidatePath('/', 'layout'); return { ok: true, ...r }; };
 const fail = (error: string): Result => ({ error });
 
@@ -51,11 +51,18 @@ export async function createRequest(fd: FormData): Promise<Result> {
     title = str(fd, 'title');
     if (!title) return fail('Please give the job a short title.');
     categoryId = str(fd, 'category') || null;
+    if (categoryId) {
+      const [cat] = await db.select({ id: s.categories.id }).from(s.categories).where(and(eq(s.categories.id, categoryId), eq(s.categories.active, true)));
+      categoryId = cat?.id ?? null; // switched off meanwhile: the office picks the trade
+    }
   } else {
     serviceId = str(fd, 'serviceId');
-    const [sv] = await db.select().from(s.services).where(and(eq(s.services.id, serviceId), eq(s.services.active, true)));
-    if (!sv) return fail('This service is not available.');
+    const [sv] = await db.select({ id: s.services.id }).from(s.services).innerJoin(s.categories, eq(s.services.categoryId, s.categories.id))
+      .where(and(eq(s.services.id, serviceId), eq(s.services.active, true), eq(s.categories.active, true)));
+    if (!sv) return fail('This service is no longer offered. Please choose another one, or describe a custom need.');
   }
+  const problem = fileProblem(fd.getAll('files')); // checked first, so a refused file never leaves a half-made request behind
+  if (problem) return fail(problem);
   const people = Math.min(200, Math.max(1, Number(fd.get('people')) || 1));
   if (newSite) {
     plantId = `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -63,7 +70,7 @@ export async function createRequest(fd: FormData): Promise<Result> {
   }
   const [row] = await db.insert(s.requests).values({ clientId: c.id, plantId, serviceId, custom, categoryId, title, description, urgency, preferredDate: date, people, status: 'new' }).returning({ id: s.requests.id });
   await db.insert(s.events).values({ requestId: row.id, status: 'new', by: c.contactName, note: custom ? 'Custom request' : '' });
-  try { await saveFiles(row.id, 'request', fd.getAll('files') as File[]); } catch (e) { return fail((e as Error).message); }
+  try { await saveFiles(row.id, 'request', fd.getAll('files')); } catch (e) { return fail((e as Error).message); }
   const r = (await loadRequest(row.id))!;
   await notify('admin', `${urgency === 'Emergency' ? 'Emergency: ' : custom ? 'New custom request: ' : 'New request: '}${c.name} — ${await titleOf(r)}`, `/admin/requests/${row.id}`);
   return done({ id: row.id, message: `${code(row.id)} sent. An expert will be assigned within ${SLA_HOURS[urgency]} hours.` });
@@ -110,21 +117,34 @@ export async function cancelRequest(role: Role, id: number, fd?: FormData): Prom
   return done({ message: `${code(id)} cancelled` });
 }
 
+/** The signed-in person, if they belong to this job's chat. Not exported: exports here can be called from the browser. */
+async function chatViewer(role: Role, id: number): Promise<Viewer | null> {
+  const r = await loadRequest(id);
+  if (!r) return null;
+  if (role === 'admin') { const a = await currentAdmin(); return a && viewerOf(role, a); }
+  if (role === 'client') { const c = await currentClient(); return c && c.id === r.clientId ? viewerOf(role, { id: c.id, name: c.contactName }) : null; }
+  const e = await currentEmployee();
+  return e && (await teamOf(id)).some(t => t.id === e.id) ? viewerOf('employee', e) : null;
+}
+
 export async function sendMessage(role: Role, fd: FormData): Promise<Result> {
   const id = Number(fd.get('id'));
   const text = str(fd, 'text').slice(0, 2000);
   if (!text) return fail('Write a message first.');
-  const r = await loadRequest(id);
-  if (!r) return fail('Request not found.');
-  let from = '';
-  if (role === 'client') { const c = await currentClient(); if (!c || c.id !== r.clientId) return fail('Not allowed.'); from = c.contactName; }
-  else if (role === 'admin') { const a = await currentAdmin(); if (!a) return fail('Not allowed.'); from = a.name; }
-  else { const e = await currentEmployee(); if (!e || !(await teamOf(id)).some(t => t.id === e.id)) return fail('Not allowed.'); from = e.name; }
-  await db.insert(s.messages).values({ requestId: id, fromName: from, role, text });
-  if (role !== 'client') await notify(`client:${r.clientId}`, `New message on ${code(id)} from ${from}`, `/client/requests/${id}`);
-  if (role !== 'admin') await notify('admin', `Message from ${from} on ${code(id)}`, `/admin/requests/${id}`);
-  // the assigned engineers also need to see new messages on their job (but not their own)
-  for (const t of await teamOf(id)) if (!(role === 'employee' && t.name === from)) await notify(`emp:${t.id}`, `New message on ${code(id)} from ${from}`, `/employee/jobs/${id}`);
+  const me = await chatViewer(role, id);
+  if (!me) return fail('Not allowed.');
+  await db.insert(s.messages).values({ requestId: id, fromName: me.name, role: me.role, text });
+  return done();
+}
+
+/** Records that the signed-in person has read the job's messages up to the last one on their screen. */
+export async function markChatRead(role: Role, id: number, lastId: number): Promise<Result> {
+  if (validId(lastId) === null) return fail('Not allowed.');
+  const me = await chatViewer(role, id);
+  if (!me) return fail('Not allowed.');
+  const mine = and(eq(s.messages.role, me.role), me.role === 'employee' ? eq(s.messages.fromName, me.name) : undefined)!;
+  const seen = await db.select({ messageId: s.messages.id }).from(s.messages).where(and(eq(s.messages.requestId, id), lte(s.messages.id, lastId), not(mine)));
+  if (seen.length) await db.insert(s.messageReads).values(seen.map(m => ({ ...m, reader: me.key }))).onConflictDoNothing(); // keeps the first reading time
   return done();
 }
 
@@ -175,26 +195,6 @@ export async function adminSetStatus(id: number, action: 'review' | 'resume' | '
   return done({ message: 'Updated' });
 }
 
-const slug = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
-
-export async function addService(fd: FormData): Promise<Result> {
-  const a = await admin(); if (!a) return fail('Please sign in again.');
-  const categoryId = str(fd, 'cat'), name = str(fd, 'name'), description = str(fd, 'desc');
-  if (!name || !description) return fail('Name and description are required.');
-  const [cat] = await db.select().from(s.categories).where(eq(s.categories.id, categoryId));
-  if (!cat) return fail('Choose a category.');
-  const existing = await db.select({ name: s.services.name }).from(s.services).where(eq(s.services.categoryId, categoryId));
-  if (existing.some(e => e.name.trim().toLowerCase() === name.toLowerCase())) return fail(`${cat.name} already has a service called “${name}”.`);
-  await db.insert(s.services).values({ id: `${categoryId}-${slug(name)}-${Date.now().toString(36)}`, categoryId, name, description, sort: 99 });
-  return done({ message: `“${name}” added to ${cat.name}` });
-}
-
-export async function toggleService(serviceId: string, active: boolean): Promise<Result> {
-  const a = await admin(); if (!a) return fail('Please sign in again.');
-  await db.update(s.services).set({ active }).where(eq(s.services.id, serviceId));
-  return done({ message: active ? 'Service shown to clients' : 'Service hidden from clients' });
-}
-
 export async function addEmployee(fd: FormData): Promise<Result> {
   const a = await admin(); if (!a) return fail('Please sign in again.');
   const name = str(fd, 'name');
@@ -202,12 +202,28 @@ export async function addEmployee(fd: FormData): Promise<Result> {
   if (!name) return fail('Name is required.');
   const [exists] = await db.select({ id: s.employees.id }).from(s.employees).where(eq(s.employees.email, email));
   if (exists) return fail('An employee with this email already exists.');
+  const photo = await readPhoto(fd);
+  if (photo && 'error' in photo) return fail(photo.error);
   const id = `e${Date.now().toString(36)}`;
   const passwordHash = await bcrypt.hash(DEMO_EMPLOYEE_PASSWORD, 10);
   await db.insert(s.employees).values({ id, name, email, passwordHash, trade: str(fd, 'trade'), skills: [str(fd, 'skill')], city: str(fd, 'city'), phone: str(fd, 'phone') || '—', experience: Number(fd.get('experience')) || 1 });
   const cert = str(fd, 'cert');
   if (cert) await db.insert(s.certificates).values({ employeeId: id, name: cert, expiresAt: str(fd, 'certExp') ? new Date(str(fd, 'certExp')) : new Date(Date.now() + 365 * 864e5) });
+  if (photo) await setPhoto(id, photo);
   return done({ message: `${name} added to the workforce` });
+}
+
+/** The office can change anyone's picture. */
+export async function setEmployeePhoto(employeeId: string, fd: FormData): Promise<Result> {
+  const a = await admin(); if (!a) return fail('Please sign in again.');
+  const photo = await readPhoto(fd);
+  if (!photo) return fail('Choose a picture first.');
+  if ('error' in photo) return fail(photo.error);
+  return (await setPhoto(employeeId, photo)) ? done({ message: 'Photo saved' }) : fail('Employee not found.');
+}
+export async function removeEmployeePhoto(employeeId: string): Promise<Result> {
+  const a = await admin(); if (!a) return fail('Please sign in again.');
+  return (await setPhoto(employeeId, null)) ? done({ message: 'Photo removed' }) : fail('Employee not found.');
 }
 
 /* ======================= EMPLOYEE ======================= */
@@ -284,13 +300,28 @@ export async function submitReport(fd: FormData): Promise<Result> {
   if (!work) return fail('Describe the work done.');
   if (!signedBy) return fail('Enter the client representative’s name.');
   if (!signature.startsWith('data:image/png;base64,') || signature.length > 600_000) return fail('Please ask the client to sign.');
-  try { await saveFiles(id, 'report', fd.getAll('photos') as File[]); } catch (e) { return fail((e as Error).message); }
+  try { await saveFiles(id, 'report', fd.getAll('photos')); } catch (e) { return fail((e as Error).message); }
   await db.insert(s.reports).values({ requestId: id, employeeId: j.e.id, work, hours: Number(fd.get('hours')) || 0, parts: str(fd, 'parts'), signedBy, signature })
     .onConflictDoUpdate({ target: s.reports.requestId, set: { work, signedBy, signature, at: new Date() } });
   await setStatus(id, 'completed', j.e.name, 'Job report submitted');
   await notify(`client:${j.r.clientId}`, `${code(id)} is complete. Please confirm and rate.`, `/client/requests/${id}`);
   await notify('admin', `${j.e.name} completed ${code(id)}`, `/admin/requests/${id}`);
   return done({ message: 'Report submitted. Great work!' });
+}
+
+/** Employees can only change their own picture. */
+export async function setMyPhoto(fd: FormData): Promise<Result> {
+  const e = await currentEmployee(); if (!e) return fail('Please sign in again.');
+  const photo = await readPhoto(fd);
+  if (!photo) return fail('Choose a picture first.');
+  if ('error' in photo) return fail(photo.error);
+  await setPhoto(e.id, photo);
+  return done({ message: 'Photo saved' });
+}
+export async function removeMyPhoto(): Promise<Result> {
+  const e = await currentEmployee(); if (!e) return fail('Please sign in again.');
+  await setPhoto(e.id, null);
+  return done({ message: 'Photo removed' });
 }
 
 export async function toggleAvailability(): Promise<Result> {

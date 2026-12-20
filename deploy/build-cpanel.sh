@@ -28,7 +28,9 @@ mkdir -p "$APP/tmp"                                            # Passenger: touc
 
 echo "3/5  Exporting the database…"
 # Plain INSERT statements and no owners/permissions, so it imports into any PostgreSQL (phpPgAdmin or psql).
-pg_dump --no-owner --no-privileges --no-comments --column-inserts --quote-all-identifiers factoryfix \
+# Sign-ins and wrong password tries on this computer stay on this computer.
+pg_dump --no-owner --no-privileges --no-comments --column-inserts --quote-all-identifiers \
+  --exclude-table-data='*.sessions' --exclude-table-data='*.attempts' factoryfix \
   | grep -v '^\\restrict' | grep -v '^\\unrestrict' | grep -v '^SET transaction_timeout' \
   | sed 's/"public"\./"desconservices"./g' \
   | awk '!done && /^SET default_tablespace/ { print "CREATE SCHEMA IF NOT EXISTS \"desconservices\";"; print ""; done=1 } { print }' \

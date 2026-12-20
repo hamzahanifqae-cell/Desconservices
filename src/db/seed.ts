@@ -69,7 +69,7 @@ async function main() {
   const clientHash = await bcrypt.hash(clientPassword, 10);
 
   console.log('Clearing tables…');
-  await db.execute(sql`TRUNCATE sessions, notifications, contracts, attachments, reports, messages, events, assignments, requests, services, categories, certificates, employees, plants, credential_claims, client_applications, clients, admins RESTART IDENTITY CASCADE`);
+  await db.execute(sql`TRUNCATE sessions, notifications, contracts, attachments, reports, message_reads, messages, events, assignments, requests, services, categories, certificates, employees, plants, credential_claims, client_applications, clients, admins RESTART IDENTITY CASCADE`);
 
   await db.insert(s.admins).values({ name: 'Operations Admin', email, passwordHash: await bcrypt.hash(password, 10) });
 

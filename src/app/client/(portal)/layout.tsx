@@ -2,7 +2,9 @@ import { and, count, eq } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { createRequest } from '@/actions/portal';
 import { requireClient } from '@/lib/auth';
-import { getNotifications } from '@/lib/queries';
+import { viewerOf } from '@/lib/format';
+import Link from 'next/link';
+import { getChats, getClientCatalog, getLiveService, getNotifications } from '@/lib/queries';
 import { PortalShell } from '@/components/shell';
 import { ModalForm } from '@/components/interactive';
 import { RequestFields } from '@/components/request-fields';
@@ -10,18 +12,28 @@ import { RequestFields } from '@/components/request-fields';
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
   const c = await requireClient();
   const [{ n }] = await db.select({ n: count() }).from(s.requests).where(and(eq(s.requests.clientId, c.id), eq(s.requests.status, 'completed')));
-  const notes = await getNotifications(`client:${c.id}`);
+  const [breakdown, catalog, notes, chats] = await Promise.all([getLiveService('maint-breakdown'), getClientCatalog(), getNotifications(`client:${c.id}`), getChats(viewerOf('client', { id: c.id, name: c.contactName }))]);
+  const option = (icon: string, cls: string, title: string, text: string) => <><span className={`app-quick-ic ${cls}`}><i className={`bi ${icon}`} /></span><span><b>{title}</b><small>{text}</small></span><i className="bi bi-chevron-right" /></>;
+  const breakdownForm = (trigger: React.ReactNode, cls: string) => (
+    <ModalForm trigger={trigger} triggerClass={cls} title={<span className="text-danger"><i className="bi bi-exclamation-octagon" /> Report a breakdown</span>} action={createRequest} submitLabel="Send emergency request" submitClass="btn-danger" redirectTo="/client/requests/:id">
+      <RequestFields plants={c.plants} service={breakdown} custom={!breakdown} defaultTitle="Emergency breakdown" urgency="Emergency" />
+    </ModalForm>
+  );
   return (
-    <PortalShell role="client" name={c.contactName} sub={`${c.contactRole}, ${c.name}`} notifications={notes}
-      topExtra={<span className="d-none d-md-inline-block"><ModalForm trigger={<><i className="bi bi-exclamation-octagon" /> Emergency breakdown</>} triggerClass="btn btn-danger btn-sm"
-        title={<span className="text-danger"><i className="bi bi-exclamation-octagon" /> Report a breakdown</span>} action={createRequest} submitLabel="Send emergency request" submitClass="btn-danger" redirectTo="/client/requests/:id">
-        <RequestFields plants={c.plants} service={{ id: 'maint-breakdown', name: 'Breakdown (emergency) repair', catName: 'Plant Maintenance', catId: 'maint', icon: 'bi-tools', color: '#10b981' }} urgency="Emergency" />
-      </ModalForm></span>}
+    <PortalShell role="client" name={c.contactName} sub={`${c.contactRole}, ${c.name}`} notifications={notes} chats={chats}
+      topExtra={<span className="d-none d-md-inline-block">{breakdownForm(<><i className="bi bi-exclamation-octagon" /> Emergency breakdown</>, 'btn btn-danger btn-sm')}</span>}
+      quick={<>
+        <Link href="/client/services" className="app-quick-row">{option('bi-grid', 'blue', 'Request a service', 'Choose from our service list')}</Link>
+        {breakdownForm(option('bi-exclamation-octagon-fill', 'red', 'Machine down', 'Emergency help, assigned within 4 hours'), 'app-quick-row')}
+        <ModalForm trigger={option('bi-chat-square-text', 'purple', 'Something else', 'Describe the job in your own words')} triggerClass="app-quick-row" title="Describe a custom need" action={createRequest} submitLabel="Submit request" redirectTo="/client/requests/:id">
+          <RequestFields plants={c.plants} custom categories={catalog.map(k => ({ id: k.id, name: k.name }))} />
+        </ModalForm>
+      </>}
       nav={[
-        { href: '/client', label: 'Dashboard', icon: 'bi-grid-1x2' },
-        { href: '/client/services', label: 'Request a service', icon: 'bi-plus-square' },
-        { href: '/client/requests', label: 'My requests', icon: 'bi-card-checklist', badge: n, badgeClass: 'bg-warning text-dark' },
-        { href: '/client/contracts', label: 'Maintenance contracts', icon: 'bi-calendar2-check' },
+        { href: '/client', label: 'Dashboard', tab: 'Home', icon: 'bi-grid-1x2' },
+        { href: '/client/services', label: 'Request a service', tab: 'Services', icon: 'bi-plus-square' },
+        { href: '/client/requests', label: 'My requests', tab: 'Requests', icon: 'bi-card-checklist', badge: n, badgeClass: 'bg-warning text-dark' },
+        { href: '/client/contracts', label: 'Maintenance contracts', short: 'Contracts', icon: 'bi-calendar2-check' },
       ]}>
       {children}
     </PortalShell>
