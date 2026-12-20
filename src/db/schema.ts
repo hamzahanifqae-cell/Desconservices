@@ -116,7 +116,7 @@ export const services = pgTable('services', {
 
 /* ---------- work ---------- */
 export const requests = pgTable('requests', {
-  id: serial('id').primaryKey(), // shown as FF-<id>
+  id: serial('id').primaryKey(), // shown as DS-<id> (see code() in lib/format)
   clientId: text('client_id').notNull().references(() => clients.id),
   plantId: text('plant_id').notNull().references(() => plants.id),
   serviceId: text('service_id').references(() => services.id),

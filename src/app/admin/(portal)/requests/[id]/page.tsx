@@ -1,4 +1,4 @@
-import { validId, viewerOf } from '@/lib/format';
+import { code, validId, viewerOf } from '@/lib/format';
 import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/auth';
 import { getCatalog, getEmployees, getRequestDetail } from '@/lib/queries';
@@ -6,7 +6,7 @@ import { RequestDetailView } from '@/components/request-detail';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const id = validId((await params).id);
-  return { title: id ? `FF-${id}` : 'Not found' };
+  return { title: id ? code(id) : 'Not found' };
 }
 
 export default async function AdminRequest({ params }: { params: Promise<{ id: string }> }) {

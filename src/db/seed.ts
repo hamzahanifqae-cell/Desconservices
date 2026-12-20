@@ -113,7 +113,7 @@ async function main() {
     { to: 'admin', text: 'Emergency: GreenField Foods — compressor breakdown', link: '/admin/requests/1009', at: hoursAgo(1) },
     { to: 'admin', text: 'New custom request from Northstar Textiles', link: '/admin/requests/1008', at: hoursAgo(2) },
     { to: 'emp:e1', text: 'New job assigned: Panel installation at Lahore Dyeing Unit', link: '/employee/jobs/1004', at: hoursAgo(3) },
-    { to: 'client:c1', text: 'FF-1003 completed — please confirm and rate', link: '/client/requests/1003', at: hoursAgo(26) },
+    { to: 'client:c1', text: 'DS-1003 completed — please confirm and rate', link: '/client/requests/1003', at: hoursAgo(26) },
   ]);
 
   console.log(`Done. Admin sign-in: ${email} (password from SEED_ADMIN_PASSWORD in .env.local)`);

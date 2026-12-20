@@ -1,6 +1,6 @@
 import { addEmployee } from '@/actions/portal';
 import { getCatalog, getEmployees } from '@/lib/queries';
-import { CITIES, certState, daysUntil, photoUrl } from '@/lib/format';
+import { CITIES, TRADES, certState, daysUntil, photoUrl } from '@/lib/format';
 import { Avatar } from '@/components/ui';
 import { ServiceLogo } from '@/components/service-logos';
 import { ModalForm } from '@/components/interactive';
@@ -31,6 +31,7 @@ export default async function Workforce() {
             <span className="wf-key"><span><i style={{ background: 'var(--teal-fill)' }} />Available</span><span><i style={{ background: 'var(--warning-fill)' }} />On a job</span><span><i style={{ background: 'var(--danger-fill)' }} />On leave</span></span>
           </div>
           <div className="card-body"><div className="trade-avail">
+            {!byTrade.length && <div className="text-muted small py-4 text-center" style={{ gridColumn: '1 / -1' }}><i className="bi bi-people me-1" />No engineers yet — use <b>Add employee</b> below.</div>}
             {byTrade.map(t => (
               <div key={t.trade} className="ta-row">
                 {t.cat && <ServiceLogo categoryId={t.cat} size={36} color="var(--primary)" variant="image" className="req-logo" />}
@@ -65,8 +66,11 @@ export default async function Workforce() {
           <div className="row g-3">
             <div className="col-12"><PhotoField /></div>
             <div className="col-sm-6"><label className="form-label">Full name</label><input className="form-control" name="name" required /></div>
-            <div className="col-sm-6"><label className="form-label">Email (used to sign in)</label><input className="form-control" name="email" type="email" placeholder="auto if empty" /></div>
-            <div className="col-sm-6"><label className="form-label">Trade</label><Select name="trade" options={trades.map(t => ({ value: t, label: t }))} /></div>
+            <div className="col-sm-6"><label className="form-label">Email (used to sign in)</label><input className="form-control" name="email" type="email" required placeholder="name@company.com" /></div>
+            <div className="col-sm-6"><label className="form-label">Password</label><input className="form-control" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></div>
+            <div className="col-sm-6"><label className="form-label">Confirm password</label><input className="form-control" name="passwordConfirm" type="password" required minLength={8} autoComplete="new-password" placeholder="Type it again" /></div>
+            <div className="col-12"><div className="form-text mt-0"><i className="bi bi-info-circle me-1" />Give the engineer this email and password yourself — they sign in at <b>/employee/login</b>. You can set a new one later from their card.</div></div>
+            <div className="col-sm-6"><label className="form-label">Trade</label><Select name="trade" options={TRADES.map(t => ({ value: t, label: t }))} /></div>
             <div className="col-sm-6"><label className="form-label">Main skill</label><Select name="skill" options={catalog.map(c => ({ value: c.id, label: c.name, cat: c.id }))} /></div>
             <div className="col-sm-6"><label className="form-label">City</label><Select name="city" options={CITIES.map(c => ({ value: c, label: c, icon: 'bi-geo-alt' }))} /></div>
             <div className="col-sm-6"><label className="form-label">Phone</label><input className="form-control" name="phone" /></div>

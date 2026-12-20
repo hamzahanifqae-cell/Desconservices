@@ -1,4 +1,4 @@
-import { validId, viewerOf } from '@/lib/format';
+import { code, validId, viewerOf } from '@/lib/format';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { acceptJob, completeSafety, holdJob, jobStep, submitReport } from '@/actions/portal';
@@ -21,7 +21,7 @@ async function safetyAction(id: number, fd: FormData) {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const id = validId((await params).id);
-  return { title: id ? `FF-${id}` : 'Not found' };
+  return { title: id ? code(id) : 'Not found' };
 }
 
 export default async function Job({ params }: { params: Promise<{ id: string }> }) {

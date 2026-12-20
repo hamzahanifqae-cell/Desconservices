@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { schema as s } from '@/db';
 import { requireClient } from '@/lib/auth';
 import { getRequests } from '@/lib/queries';
-import { OPEN, fmtDate, photoUrl } from '@/lib/format';
+import { OPEN, codeSearchText, fmtDate, photoUrl } from '@/lib/format';
 import { Avatar, MiniProgress, RequestItem, ReceivedCell, RequestCell, StatusBadge, Urgency } from '@/components/ui';
 
 export const metadata = { title: 'My requests' };
@@ -18,7 +18,7 @@ export default async function ClientRequests({ searchParams }: { searchParams: P
   const mine = await getRequests(eq(s.requests.clientId, c.id));
   const f = TABS.find(t => t[0] === tab) ?? TABS[0];
   const needle = q.toLowerCase();
-  const rows = mine.filter(f[2]).filter(r => !needle || `${r.code} ${r.title} ${r.category?.name ?? ''} ${r.plant.name} ${r.plant.city} ${r.team.map(t => t.name).join(' ')}`.toLowerCase().includes(needle));
+  const rows = mine.filter(f[2]).filter(r => !needle || `${codeSearchText(r.id)} ${r.title} ${r.category?.name ?? ''} ${r.plant.name} ${r.plant.city} ${r.team.map(t => t.name).join(' ')}`.toLowerCase().includes(needle));
   const signoff = mine.filter(r => r.status === 'completed').length;
   return (
     <div className="card">

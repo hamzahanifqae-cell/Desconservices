@@ -21,6 +21,13 @@ export const ACTIVE_WORK = ['assigned', 'accepted', 'on_way', 'in_progress', 'on
 export const SLA_HOURS: Record<string, number> = { Emergency: 4, Urgent: 24, Normal: 72 };
 export const EMP_STATUS: Record<string, [string, 'good' | 'warn' | 'bad']> = { available: ['Available', 'good'], on_job: ['On a job', 'warn'], leave: ['On leave', 'bad'] };
 /** Pakistan's main industrial cities and estates, A–Z (used wherever a city is chosen). */
+/** Engineer job titles offered when adding an employee (works even when nobody has been added yet). */
+export const TRADES = [
+  'Civil Engineer', 'Electrical Engineer', 'Electrician', 'Fitter / Millwright', 'HSE Officer', 'HVAC Technician',
+  'Instrument Technician', 'Instrumentation Engineer', 'Mechanical Engineer', 'NDT Inspector', 'Pipe Fitter',
+  'Project Engineer', 'Welder',
+];
+
 export const CITIES = [
   'Attock', 'Bahawalpur', 'Chakwal', 'Daharki', 'Dera Ghazi Khan', 'Faisalabad', 'Gadoon Amazai', 'Gujranwala', 'Gujrat', 'Gwadar',
   'Haripur (Hattar)', 'Hub', 'Hyderabad', 'Islamabad', 'Jhelum', 'Karachi', 'Kasur', 'Khanewal', 'Kotri', 'Lahore', 'Mardan',
@@ -28,9 +35,13 @@ export const CITIES = [
   'Sahiwal', 'Sargodha', 'Sheikhupura', 'Sialkot', 'Sukkur', 'Wah Cantt',
 ];
 
-export const code = (id: number) => `FF-${id}`;
+/** Request reference shown everywhere, e.g. DS-1004 (Desconservices). Old FF- codes still search fine. */
+export const CODE_PREFIX = 'DS';
+export const code = (id: number) => `${CODE_PREFIX}-${id}`;
+/** Text to search request codes in: the current code plus the old FactoryFix one (FF-1004). */
+export const codeSearchText = (id: number) => `${code(id)} ${CODE_PREFIX}${id} FF-${id} FF${id}`;
 export function parseCode(v: string): number | null {
-  const m = v.trim().toUpperCase().match(/^(?:FF-?)?(\d{1,7})$/);
+  const m = v.trim().toUpperCase().match(/^(?:(?:DS|FF)-?)?(\d{1,7})$/);
   return m ? Number(m[1]) : null;
 }
 

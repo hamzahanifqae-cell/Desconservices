@@ -5,7 +5,6 @@ import { and, eq, inArray, lte, not } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { db, schema as s } from '@/db';
 import { currentAdmin, currentClient, currentEmployee } from '@/lib/auth';
-import { DEMO_EMPLOYEE_PASSWORD } from '@/lib/demo';
 import { notify, setStatus, fileProblem, freeEmployees, readPhoto, saveFiles, setPhoto, str } from '@/lib/mutate';
 import { CITIES, code, OPEN, SLA_HOURS, type Role, validId, viewerOf, type Viewer } from '@/lib/format';
 
@@ -204,13 +203,35 @@ export async function addEmployee(fd: FormData): Promise<Result> {
   if (exists) return fail('An employee with this email already exists.');
   const photo = await readPhoto(fd);
   if (photo && 'error' in photo) return fail(photo.error);
+  const pw = checkNewPassword(fd);
+  if ('error' in pw) return fail(pw.error);
   const id = `e${Date.now().toString(36)}`;
-  const passwordHash = await bcrypt.hash(DEMO_EMPLOYEE_PASSWORD, 10);
+  const passwordHash = await bcrypt.hash(pw.password, 10);
   await db.insert(s.employees).values({ id, name, email, passwordHash, trade: str(fd, 'trade'), skills: [str(fd, 'skill')], city: str(fd, 'city'), phone: str(fd, 'phone') || '—', experience: Number(fd.get('experience')) || 1 });
   const cert = str(fd, 'cert');
   if (cert) await db.insert(s.certificates).values({ employeeId: id, name: cert, expiresAt: str(fd, 'certExp') ? new Date(str(fd, 'certExp')) : new Date(Date.now() + 365 * 864e5) });
   if (photo) await setPhoto(id, photo);
-  return done({ message: `${name} added to the workforce` });
+  return done({ message: `${name} added — they can sign in with ${email}` });
+}
+
+/** Password typed by the admin (Add employee / Reset password): at least 8 characters, typed twice. */
+function checkNewPassword(fd: FormData): { password: string } | { error: string } {
+  const password = String(fd.get('password') ?? '');
+  if (password.length < 8) return { error: 'The password must be at least 8 characters.' };
+  if (password !== String(fd.get('passwordConfirm') ?? '')) return { error: 'The two passwords do not match.' };
+  return { password };
+}
+
+/** Admin sets a new password for an engineer and signs them out everywhere. */
+export async function resetEmployeePassword(employeeId: string, fd: FormData): Promise<Result> {
+  const a = await admin(); if (!a) return fail('Please sign in again.');
+  const pw = checkNewPassword(fd);
+  if ('error' in pw) return fail(pw.error);
+  const [e] = await db.select({ id: s.employees.id, name: s.employees.name }).from(s.employees).where(eq(s.employees.id, employeeId));
+  if (!e) return fail('This employee no longer exists.');
+  await db.update(s.employees).set({ passwordHash: await bcrypt.hash(pw.password, 10) }).where(eq(s.employees.id, e.id));
+  await db.delete(s.sessions).where(and(eq(s.sessions.role, 'employee'), eq(s.sessions.userId, e.id)));
+  return done({ message: `New password set for ${e.name}` });
 }
 
 /** The office can change anyone's picture. */

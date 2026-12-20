@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { initials } from '@/lib/format';
+import { code, initials } from '@/lib/format';
 import { Modal, useTheme, type NavItem } from './interactive';
 import { isOnline, watchOnline } from './online';
 import { Brand } from './ui';
@@ -21,7 +21,7 @@ export function AppTitle({ nav }: { nav: NavItem[] }) {
   return (
     <div className="app-title d-lg-none">
       {(id || !hit) && <Link href={back} className="icon-btn app-back" aria-label="Back"><i className="bi bi-chevron-left" /></Link>}
-      <h1>{id ? `FF-${id}` : hit?.short ?? hit?.label ?? nav[0].label}</h1>
+      <h1>{id ? code(Number(id)) : hit?.short ?? hit?.label ?? nav[0].label}</h1>
     </div>
   );
 }

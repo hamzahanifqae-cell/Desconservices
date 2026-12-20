@@ -139,5 +139,5 @@ export type ChatRow = Awaited<ReturnType<typeof getChats>>[number];
 
 export async function getNotifications(to: string) {
   // messages have their own menu; rows written before that change stay out of the bell
-  return db.select().from(s.notifications).where(and(eq(s.notifications.to, to), notLike(s.notifications.text, 'New message on FF-%'), notLike(s.notifications.text, 'Message from % on FF-%'))).orderBy(desc(s.notifications.at)).limit(15);
+  return db.select().from(s.notifications).where(and(eq(s.notifications.to, to), notLike(s.notifications.text, 'New message on __-%'), notLike(s.notifications.text, 'Message from % on __-%'))).orderBy(desc(s.notifications.at)).limit(15);
 }

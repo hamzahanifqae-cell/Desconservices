@@ -504,7 +504,7 @@ export function PageTitle({ nav }: { nav: NavItem[] }) {
 const SEARCH_HINT: Record<Role, string> = {
   admin: 'Search requests by number, client, city or employee',
   client: 'Search your requests by number, service or plant',
-  employee: 'Open a job by its number, e.g. FF-1004',
+  employee: 'Open a job by its number, e.g. DS-1004',
 };
 /** Top-bar search: a request number opens that request; other words search the requests list. On phones it opens from an icon. */
 export function QuickSearch({ role }: { role: Role }) {
@@ -529,7 +529,7 @@ export function QuickSearch({ role }: { role: Role }) {
         const input = ref.current!;
         const text = input.value.trim();
         const n = parseCode(text);
-        if (!n && (!text || role === 'employee')) return toast(role === 'employee' ? 'Type a job number, e.g. FF-1004' : 'Type a request number or a word to search for', true);
+        if (!n && (!text || role === 'employee')) return toast(role === 'employee' ? 'Type a job number, e.g. DS-1004' : 'Type a request number or a word to search for', true);
         input.value = '';
         input.blur();
         setOpen(false);
