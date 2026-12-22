@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import Link from 'next/link';
 import { saveService } from '@/actions/catalog';
 import { adminSetStatus, cancelRequest, rateRequest } from '@/actions/portal';
-import { STATUS, OPEN, ago, fmtDate, fmtDT, certState, halfHours, photoUrl, workTime, type Viewer } from '@/lib/format';
+import { STATUS, OPEN, ago, fmtDate, fmtDT, certState, photoUrl, type Viewer } from '@/lib/format';
 import type { RequestDetail } from '@/lib/queries';
 import { Avatar, Card, Chip, JobHero, SlaChip, Stars, StatusBadge, Stepper, Urgency, RatingText, Opt, Req } from './ui';
 import { ActionButton, ModalForm } from './interactive';
@@ -21,17 +21,14 @@ export function FileChips({ files }: { files: RequestDetail['files'] }) {
     : <span key={f.id} className="chip" title="Sample file name from the demo data"><i className="bi bi-paperclip" />{f.filename}</span>)}</div>;
 }
 
-/** `staff`: also shows the office the hours the app counted, marked when the engineer's number is more than half an hour off. */
-export function ReportCard({ r, staff }: { r: RequestDetail; staff?: boolean }) {
+export function ReportCard({ r }: { r: RequestDetail }) {
   if (!r.report) return null;
-  const done = workTime(r.history), counted = staff && done ? halfHours(done) : null;
   const photos = r.files.filter(f => f.kind === 'report');
   return (
     <Card className="mb-3 o-report" title={<span><i className="bi bi-file-earmark-check text-success" /> Job report</span>}>
       <p className="fs-6">{r.report.work}</p>
       <div className="row small g-2 mb-2">
-        <div className="col-sm-4"><span className="text-muted">Hours worked</span><br /><b>{r.report.hours}</b>
-          {counted !== null && <div className={Math.abs(r.report.hours - counted) > 0.5 ? 'text-danger fw-semibold' : 'text-muted'}>Counted by the app: {counted}</div>}</div>
+        <div className="col-sm-4"><span className="text-muted">Hours worked</span><br /><b>{r.report.hours}</b></div>
         <div className="col-sm-4"><span className="text-muted">Parts used</span><br /><b>{r.report.parts || '—'}</b></div>
         <div className="col-sm-4"><span className="text-muted">Submitted</span><br /><b>{fmtDT(r.report.at)}</b></div>
       </div>
@@ -154,7 +151,7 @@ export function RequestDetailView({ r, viewer, employees, categories }: {
               <div className="col-12"><FileChips files={r.files.filter(f => f.kind === 'request')} /></div>
             </div>
           </Card>
-          <ReportCard r={r} staff={role === 'admin'} />
+          <ReportCard r={r} />
           <ReviewCard r={r} role={role} />
           <Messages r={r} viewer={viewer} />
         </div>

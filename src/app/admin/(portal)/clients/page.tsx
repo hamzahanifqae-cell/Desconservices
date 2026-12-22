@@ -46,7 +46,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
             <li key={c.id} className={`app-item ${emergency ? 'urg-row-Emergency' : ''}`}>
               <span className="client-tile" style={{ ['--c' as string]: avatarColor(c.name) }}>{initials(c.name)}</span>
               <div className="app-item-main">
-                <Link href={`/admin/requests?q=${encodeURIComponent(c.name)}`} className="app-item-title">{c.name}</Link>
+                <Link href={`/admin/requests?client=${encodeURIComponent(c.id)}`} className="app-item-title">{c.name}</Link>
                 <div className="app-item-sub">{c.contactName}, {c.contactRole}</div>
                 <div className="app-item-tags">{emergency && <Chip cls="bad" icon="bi-exclamation-octagon-fill">Emergency</Chip>}<Chip cls={open.length ? 'info' : ''}>{open.length} open · {rs.length} total</Chip>{ct.length > 0 && <Chip cls="good" icon="bi-shield-check">{ct.length} AMC</Chip>}</div>
                 <div className="app-item-line"><i className="bi bi-buildings" />{ps.map(p => p.name).join(', ') || 'No plants yet'}</div>
@@ -75,7 +75,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               <td>{last ? <><div className="received-date">{fmtDate(last)}</div><div className="client-sub">{ago(last)}</div></> : <span className="text-muted small">—</span>}</td>
               <td>{rated.length ? <div className="cl-rating"><Stars value={avg(rated)} /><span>{avg(rated).toFixed(1)}</span><div className="client-sub">{rated.length} rated {rated.length === 1 ? 'job' : 'jobs'}</div></div> : <span className="text-muted small">Not rated yet</span>}</td>
               <td>{ct.length ? <Chip cls="good" icon="bi-shield-check">{ct.length} AMC</Chip> : <Chip icon="bi-dash-circle">None</Chip>}</td>
-              <td className="text-end"><Link href={`/admin/requests?q=${encodeURIComponent(c.name)}`} className="btn btn-sm btn-outline-primary text-nowrap">Requests <i className="bi bi-arrow-right" /></Link></td>
+              <td className="text-end"><Link href={`/admin/requests?client=${encodeURIComponent(c.id)}`} className="btn btn-sm btn-outline-primary text-nowrap">Requests <i className="bi bi-arrow-right" /></Link></td>
             </tr>
           ))}
           {!rows.length && <EmptyRow cols={8} text="No clients match." />}

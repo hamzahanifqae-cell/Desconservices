@@ -306,7 +306,7 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
             <div><div className="small text-muted mb-1">Certificates</div>{view.certs.map(c => { const d = daysUntil(c.expiresAt); return (
               <div key={c.name} className="d-flex justify-content-between border rounded p-2 mb-1 small"><span><i className="bi bi-patch-check" /> {c.name}</span><Chip cls={d < 0 ? 'bad' : d <= 30 ? 'warn' : 'good'}>{d < 0 ? `Expired ${fmtDate(c.expiresAt)}` : `Valid to ${fmtDate(c.expiresAt)}`}</Chip></div>); })}</div>
             <div className="d-flex flex-wrap gap-2 mt-3">
-              <button className="btn btn-sm btn-outline-primary" onClick={() => { setViewId(''); router.push(`/admin/requests?q=${encodeURIComponent(view.name)}`); }}>View this person&apos;s jobs</button>
+              <button className="btn btn-sm btn-outline-primary" onClick={() => { setViewId(''); router.push(`/admin/requests?emp=${encodeURIComponent(view.id)}`); }}>View this person&apos;s jobs</button>
               <ModalForm trigger={<><i className="bi bi-key" /> Reset password</>} triggerClass="btn btn-sm btn-outline-secondary" title={`New password for ${view.name}`} action={resetEmployeePassword.bind(null, view.id)} submitLabel="Set password">
                 <p className="small text-muted mb-3">They sign in with <b>{view.email}</b>. Setting a new password signs them out on all devices.</p>
                 <div className="mb-3"><label className="form-label">New password<Req /></label><input className="form-control" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></div>

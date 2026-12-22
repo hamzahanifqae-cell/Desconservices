@@ -26,40 +26,33 @@ export default async function Workforce() {
   return (
     <>
       <div className="row g-3 mb-3">
-        <div className="col-xl-8"><div className="card h-100">
-          <div className="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <span>Who&rsquo;s free now, by trade</span>
-            <span className="wf-key"><span><i style={{ background: 'var(--teal-fill)' }} />Available</span><span><i style={{ background: 'var(--warning-fill)' }} />On a job</span><span><i style={{ background: 'var(--danger-fill)' }} />On leave</span></span>
+        <div className="col-xl-8"><div className="card h-100 wk">
+          <div className="wk-head">
+            <div><div className="wk-title">Who&rsquo;s free now</div><div className="wk-sub">Free engineers in each trade</div></div>
+            <ul className="wk-totals">
+              {([['available', 'Available'], ['on_job', 'On a job'], ['leave', 'On leave']] as const).map(([k, label]) => <li key={k} className={`wk-${k}`}><b>{E.filter(e => e.status === k).length}</b>{label}</li>)}
+            </ul>
           </div>
-          <div className="card-body"><div className="trade-avail">
-            {!byTrade.length && <div className="text-muted small py-4 text-center" style={{ gridColumn: '1 / -1' }}><i className="bi bi-people me-1" />No engineers yet — use <b>Add employee</b> below.</div>}
-            {byTrade.map(t => (
-              <div key={t.trade} className="ta-row">
-                {t.cat && <ServiceLogo categoryId={t.cat} size={36} color="var(--primary)" variant="image" className="req-logo" />}
-                <div className="ta-main">
-                <div className="ta-top"><span className="ta-name">{t.trade}</span><span className="ta-count"><b className={t.free ? 'text-success' : 'text-danger'}>{t.free}</b> of {t.total} free</span></div>
-                <div className="ta-bar">
-                  <div style={{ width: `${(t.free / t.total) * 100}%`, background: 'var(--teal-fill)' }} title={`${t.free} available`} />
-                  <div style={{ width: `${(t.busy / t.total) * 100}%`, background: 'var(--warning-fill)' }} title={`${t.busy} on a job`} />
-                  <div style={{ width: `${(t.leave / t.total) * 100}%`, background: 'var(--danger-fill)' }} title={`${t.leave} on leave`} />
-                </div>
-                </div>
-              </div>
-            ))}
-          </div></div>
+          {byTrade.length ? <ul className="wk-trades">{byTrade.map(t => (
+            <li key={t.trade} title={`${t.trade}: ${t.free} available, ${t.busy} on a job, ${t.leave} on leave`}>
+              {t.cat && <ServiceLogo categoryId={t.cat} size={28} color="var(--primary)" variant="image" className="req-logo" />}
+              <span className="wk-name">{t.trade}</span>
+              <span className={`wk-free ${!t.free ? 'none' : t.free < t.total ? 'some' : 'all'}`}>{t.free}/{t.total}<span className="visually-hidden"> free</span></span>
+            </li>
+          ))}</ul> : <div className="text-muted small py-4 text-center"><i className="bi bi-people me-1" />No engineers yet — use <b>Add employee</b> below.</div>}
         </div></div>
-        <div className="col-xl-4"><div className="card h-100">
-          <div className="card-header d-flex justify-content-between align-items-center"><span>Certificate alerts <span className="badge bg-danger-subtle text-danger ms-1">{alerts.length}</span></span><span className="small text-muted">next 30 days</span></div>
-          <div className="card-body p-0"><ul className="cert-alerts">
-            {alerts.map(({ e, cert, days }) => (
-              <li key={e.id} className={days === null || days > 0 ? 'ca-warn' : 'ca-bad'}>
-                <Avatar name={e.name} photo={photoUrl(e)} size="sm" />
-                <div className="min-w-0 flex-grow-1"><div className="fw-medium text-dark text-truncate">{e.name}</div><div className="small text-muted text-truncate">{cert ?? 'No certificate on file'} · {e.trade}</div></div>
-                <span className={`chip ${days === null || days > 0 ? 'warn' : 'bad'}`}>{days === null ? 'Missing' : days < 0 ? `Expired ${-days}d ago` : days === 0 ? 'Expires today' : `In ${days}d`}</span>
-              </li>
-            ))}
-            {!alerts.length && <li className="text-muted small justify-content-center py-4"><i className="bi bi-patch-check text-success" /> All certificates are valid.</li>}
-          </ul></div>
+        <div className="col-xl-4"><div className="card h-100 wk wk-certs">
+          <div className="wk-head">
+            <div><div className="wk-title">Certificate alerts</div><div className="wk-sub">Missing, expired or due in 30 days</div></div>
+            <span className={`wk-free ${alerts.length ? 'none' : 'all'}`}>{alerts.length}</span>
+          </div>
+          {alerts.length ? <ul className="wk-alerts">{alerts.map(({ e, cert, days }) => (
+            <li key={e.id}>
+              <Avatar name={e.name} photo={photoUrl(e)} size="sm" />
+              <div className="wk-who"><b>{e.name}</b><span>{cert ?? e.trade}</span></div>
+              <span className={`wk-free ${days !== null && days <= 0 ? 'none' : 'some'}`}>{days === null ? 'Missing' : days < 0 ? `Expired ${-days}d ago` : days === 0 ? 'Expires today' : `In ${days}d`}</span>
+            </li>
+          ))}</ul> : <div className="wk-valid"><i className="bi bi-patch-check" />All certificates are valid</div>}
         </div></div>
       </div>
       <div className="card"><WorkforceTable employees={E} categories={catalog.map(c => ({ id: c.id, name: c.name }))} actions={<>

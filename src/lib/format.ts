@@ -114,19 +114,6 @@ export function responseHours(r: { createdAt: Date | string; assignedAt?: Date |
   return r.assignedAt ? (d(r.assignedAt).getTime() - d(r.createdAt).getTime()) / 36e5 : null;
 }
 
-/** Time worked in ms, from the job's status changes up to when it was completed. Time on hold is not counted. */
-export function workTime(history: { id: number; status: string; at: Date | string }[]) {
-  let done = 0, since: number | null = null;
-  for (const e of [...history].sort((a, b) => +d(a.at) - +d(b.at) || a.id - b.id)) {
-    const at = +d(e.at);
-    if (e.status === 'in_progress') since ??= at;
-    else if (since !== null) { done += at - since; since = null; }
-  }
-  return done;
-}
-/** Milliseconds as hours, to the nearest half hour (at least half an hour). */
-export const halfHours = (ms: number) => Math.max(0.5, Math.round(ms / 18e5) / 2);
-
 /** Ranks an employee for a request: skill, city, availability, rating, certificates. */
 export function matchScore(e: { skills: string[]; city: string; status: string; rating: number; certs: Cert[] }, catId: string | null, city: string) {
   let score = 0;

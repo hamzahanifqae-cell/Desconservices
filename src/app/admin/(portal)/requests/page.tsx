@@ -17,25 +17,33 @@ function Review({ r }: { r: Awaited<ReturnType<typeof getRequests>>[number] }) {
   return <div className="rv-cell"><div className="cl-rating"><Stars value={r.rating} /><span>{r.rating}/5</span></div>{r.ratingComment && <div className="rv-text" title={r.ratingComment}>“{r.ratingComment}”</div>}</div>;
 }
 
-export default async function Requests({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string }> }) {
-  const { tab = 'all', q = '' } = await searchParams;
+export default async function Requests({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; emp?: string; client?: string }> }) {
+  const { tab = 'all', q = '', emp, client } = await searchParams;
   const [R, E, catalog] = await Promise.all([getRequests(), getEmployees(), getCatalog()]);
   const f = TABS.find(t => t[0] === tab) ?? TABS[0];
   const done = f[0] === 'done'; // nothing to assign here, so the last column shows the review
   const clock = done ? 'd-none d-xxl-table-cell' : undefined; // makes room for the review on small laptops
   const needle = q.trim().toLowerCase();
+  // opened from an engineer's or a client's card: match the person by id, never by name, so a similar word elsewhere cannot slip in
+  const person = emp ? E.find(e => e.id === emp) : undefined;
+  const company = client ? R.find(r => r.clientId === client)?.client.name ?? 'this client' : undefined;
+  const scope = R.filter(r => (!emp || r.team.some(t => t.id === emp)) && (!client || r.clientId === client));
+  const keep = { ...(emp && { emp }), ...(client && { client }) };
   // the search runs first, so the tab numbers count only what it found
-  const found = R.filter(r => !needle || `${codeSearchText(r.id)} ${r.title} ${r.client.name} ${r.plant.name} ${r.plant.city} ${r.team.map(t => t.name).join(' ')}`.toLowerCase().includes(needle));
+  const found = scope.filter(r => !needle || `${codeSearchText(r.id)} ${r.title} ${r.client.name} ${r.plant.name} ${r.plant.city} ${r.team.map(t => t.name).join(' ')}`.toLowerCase().includes(needle));
   const rows = found.filter(f[2]);
+  const none = scope.length ? 'No requests match.' : emp ? `${person?.name ?? 'This engineer'} has no jobs yet.` : client ? 'This client has no requests yet.' : 'No requests match.';
   const cats = catalog.map(c => ({ id: c.id, name: c.name }));
   return (
     <div className="card">
       <div className="card-header d-flex flex-wrap gap-2 align-items-center">
         <ul className="nav nav-pills">{TABS.map(([id, l, fn]) => (
-          <li className="nav-item" key={id}><Link className={`nav-link py-1 ${tab === id ? 'active' : 'text-dark'}`} href={`/admin/requests?tab=${id}${q ? `&q=${encodeURIComponent(q)}` : ''}`}>{l} <span className="badge bg-light text-dark">{found.filter(fn).length}</span></Link></li>
+          <li className="nav-item" key={id}><Link className={`nav-link py-1 ${tab === id ? 'active' : 'text-dark'}`} href={`/admin/requests?${new URLSearchParams({ tab: id, ...(q && { q }), ...keep })}`}>{l} <span className="badge bg-light text-dark">{found.filter(fn).length}</span></Link></li>
         ))}</ul>
-        <form className="ms-auto" action="/admin/requests"><input type="hidden" name="tab" value={tab} /><input className="form-control form-control-sm" style={{ maxWidth: 260 }} key={q} name="q" defaultValue={q} placeholder="Search ID, client, city, employee" /></form>
+        <form className="ms-auto" action="/admin/requests"><input type="hidden" name="tab" value={tab} />{Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<input className="form-control form-control-sm" style={{ maxWidth: 260 }} key={q} name="q" defaultValue={q} placeholder="Search ID, client, city, employee" /></form>
       </div>
+      {(emp || client) && <div className="req-scope">{person && <Avatar name={person.name} photo={photoUrl(person)} size="sm" />}{!person && <i className="bi bi-buildings" />}
+        <span>{emp ? 'Jobs assigned to' : 'Requests from'} <b>{emp ? person?.name ?? 'this engineer' : company}</b></span><Link href="/admin/requests"><i className="bi bi-x-lg" />Show all requests</Link></div>}
       <ul className="app-items d-lg-none">
         {rows.map(r => (
           <RequestItem key={r.id} href={`/admin/requests/${r.id}`} title={r.title} sub={`${r.code} · ${r.client.name} · ${r.plant.city}`} serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color} status={r.status} urgency={r.urgency} tags={OPEN.includes(r.status) && !r.assignedAt ? <SlaChip {...r} /> : null}>
@@ -44,7 +52,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
             {['new', 'review'].includes(r.status) && <div className="app-item-acts"><AssignButton declined={r.declinedBy} className="btn btn-primary" label="Assign" requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} current={r.team.map(t => t.id)} employees={E} categories={cats} /></div>}
           </RequestItem>
         ))}
-        {!rows.length && <li className="empty-state"><i className="bi bi-inbox" />No requests match.</li>}
+        {!rows.length && <li className="empty-state"><i className="bi bi-inbox" />{none}</li>}
       </ul>
       <div className="table-responsive d-none d-lg-block"><table className="table table-clean mb-0 align-middle">
         <thead><tr><th>ID</th><th>Request</th><th>Client / plant</th><th>Received</th><th>Urgency</th><th className={clock}>Response clock</th><th>Assigned</th><th>Status</th>{done ? <th>Client review</th> : <th />}</tr></thead>
@@ -61,7 +69,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
               {done ? <td><Review r={r} /></td> : <td className="text-end">{['new', 'review'].includes(r.status) && <AssignButton declined={r.declinedBy} className="btn btn-sm btn-primary" label="Assign" requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} current={r.team.map(t => t.id)} employees={E} categories={cats} />}</td>}
             </tr>
           ))}
-          {!rows.length && <EmptyRow cols={9} text="No requests match." />}
+          {!rows.length && <EmptyRow cols={9} text={none} />}
         </tbody>
       </table></div>
     </div>

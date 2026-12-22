@@ -708,20 +708,7 @@ a.card:hover, .card.hoverable:hover { box-shadow: 0 6px 16px -6px rgba(30, 32, 3
 }
 
 /* ---------- workforce page: trade availability + certificate alerts ---------- */
-.wf-key { display: inline-flex; gap: 14px; font-size: .72rem; font-weight: 500; color: var(--muted); }
-.wf-key i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
-.trade-avail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 32px; }
-.ta-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .8125rem; margin-bottom: 6px; }
 .ta-name { color: var(--dark); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ta-count { color: var(--muted); font-size: .75rem; white-space: nowrap; }
-.ta-bar { display: flex; height: 6px; border-radius: 99px; overflow: hidden; background: #eff2f7; gap: 2px; }
-.ta-bar > div { height: 100%; transition: width .6s var(--ease); }
-.ta-bar > div:first-child { border-radius: 99px 0 0 99px; }
-.cert-alerts { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow: auto; }
-.cert-alerts li { display: flex; align-items: center; gap: 12px; padding: 11px 1.25rem; font-size: .8125rem; }
-.cert-alerts li + li { border-top: 1px dashed var(--border); }
-.cert-alerts .chip { margin: 0; }
-@media (max-width: 767px) { .trade-avail { grid-template-columns: 1fr; } }
 
 /* ======================================================================
    VUEXY THEME (Pixinvent, ThemeForest) — applied on top of everything above.
@@ -828,7 +815,7 @@ h1, h2, h3, h4, h5, h6 { font-weight: 500; }
 /* 2. Card hover: lift + deeper shadow (big table cards only deepen their shadow) */
 .card { transition: transform .3s var(--vx-ease), box-shadow .3s var(--vx-ease); }
 .card:hover { box-shadow: var(--vx-shadow-lg); }
-.card:not(:has(table)):not(:has(.cert-alerts)):hover { transform: translateY(-4px); }
+.card:not(:has(table)):hover { transform: translateY(-4px); }
 .svc-card, .trade-tile, .job-row, .match, .visit, .demo-item { transition: transform .3s var(--vx-ease), box-shadow .3s var(--vx-ease), border-color .2s, background-color .2s; }
 .svc-card:hover, .trade-tile:hover { transform: translateY(-5px); box-shadow: var(--vx-shadow-lg); }
 
@@ -870,7 +857,7 @@ tr:hover .req-ic, .job-row:hover .req-ic, .trade-tile:hover .trade-ic, .plant-ro
 
 /* 7. Progress bars and charts fill in */
 @keyframes vxGrow { from { width: 0; } }
-.mini-progress > div, .match-bar > div, .wf-bar > div, .ta-bar > div { animation: vxGrow 1.1s var(--vx-ease) .35s both; }
+.mini-progress > div, .match-bar > div, .wf-bar > div { animation: vxGrow 1.1s var(--vx-ease) .35s both; }
 .wf-donut canvas, .card canvas { animation: vxFade .6s ease .2s both; }
 
 /* 8. Live details: emergency badges pulse, bell swings when there is something new */
@@ -1497,17 +1484,7 @@ tr:hover .client-tile { transform: scale(1.08) rotate(-4deg); }
 @media (max-width: 359.98px) { .ff-topbar [title$="ull screen"] { display: none; } }   /* too narrow for every icon */
 
 /* ---------- polished workforce ---------- */
-.ta-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; margin: -8px -10px; border-radius: .5rem; transition: background .2s; }
-.ta-row:hover { background: rgba(var(--vx-primary-rgb), .05); }
-.ta-main { flex: 1; min-width: 0; }
 .ta-name { font-weight: 500; color: var(--vx-heading); }
-.ta-bar { height: 8px; background: #eceaef; }
-.ta-bar > div { animation: vxGrow .9s var(--vx-ease) .2s both; transform-origin: left; }
-.trade-avail { gap: 18px 36px; }
-.cert-alerts li { position: relative; transition: background .2s; }
-.cert-alerts li:hover { background: rgba(var(--vx-primary-rgb), .04); }
-.cert-alerts li.ca-warn { box-shadow: inset 3px 0 0 #ff9f43; }
-.cert-alerts li.ca-bad { box-shadow: inset 3px 0 0 #ff4c51; }
 .req-row.wf-row-available > td:first-child { box-shadow: inset 3px 0 0 #28c76f; }
 .req-row.wf-row-on_job > td:first-child { box-shadow: inset 3px 0 0 #ff9f43; }
 .req-row.wf-row-leave > td:first-child { box-shadow: inset 3px 0 0 #ff4c51; }
@@ -1895,7 +1872,7 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
 [data-bs-theme=dark] .table tbody tr:hover > td { background: var(--d-raised); }
 [data-bs-theme=dark] :is(.req-row.urg-row-Normal, .req-row.cl-row-idle) > td:first-child { box-shadow: inset 3px 0 0 var(--d-line-strong); }
 [data-bs-theme=dark] :is(.svc-cat-head, .amc-head, .svc-list li + li, .rp-urg li + li, .rp-trades li + li) { border-color: var(--d-line); }
-[data-bs-theme=dark] :is(.mini-progress, .cr-progress .mini-progress, .match-bar, .wf-bar, .ta-bar, .sla-bar, .svc-cat-bar, .rp-bar) { background: var(--d-line); }
+[data-bs-theme=dark] :is(.mini-progress, .cr-progress .mini-progress, .match-bar, .wf-bar, .sla-bar, .svc-cat-bar, .rp-bar) { background: var(--d-line); }
 [data-bs-theme=dark] :is(.svc-cat-bar, .rp-bar, .cr-progress .mini-progress) :is(span, div) { background: linear-gradient(90deg, var(--primary), #5aa6e6); }
 [data-bs-theme=dark] .vx-gauge line:not(.on) { stroke: var(--d-line); }
 [data-bs-theme=dark] .vx-gauge stop { stop-color: #5aa6e6 !important; }
@@ -2266,7 +2243,6 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
   .dash { display: flex; flex-direction: column; gap: 12px; } .dash > .row { display: contents; } .dash > .row > * { width: 100%; padding: 0; margin: 0; order: 3; }
   .dash > .row > .dash-do { order: 1; } .dash > .row > .dash-now { order: 2; }
   .vx-banner-stats { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .vx-stat-tile { min-width: 0 !important; padding: 10px 6px !important; text-align: center; align-items: center; } .vx-stat-ic { display: none !important; } .vx-stat-tile > span { font-size: .72rem; white-space: normal; }
-  .trade-avail { grid-template-columns: none; grid-template-rows: repeat(4, auto); grid-auto-flow: column; grid-auto-columns: 82%; gap: 14px 22px; margin: 0 -16px; padding: 0 16px 4px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 16px; scrollbar-width: none; } .ta-row { scroll-snap-align: start; }
   .cr-signoff .btn { white-space: nowrap; }
   .star-input label { font-size: 2.6rem; }
 }
@@ -2340,6 +2316,41 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
   .ff-content .table .client-sub, .ff-content .table .cl-links a { max-width: 120px; }
   .ff-content .table .btn { padding: .3rem .5rem; font-size: .72rem; }
 }
+
+/* ---------- workforce: who is free now, and certificate alerts ---------- */
+.wk { padding: 1.1rem 1.25rem 1.25rem; }
+.wk-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; margin-bottom: 14px; }
+.wk-title { font-size: 1.0625rem; font-weight: 600; line-height: 1.3; color: var(--vx-heading); } .wk-sub { font-size: .8125rem; color: var(--vx-muted); }
+.wk-totals { list-style: none; display: flex; margin: 0; padding: 0; font-size: .8125rem; color: var(--vx-muted); }
+.wk-totals li { display: flex; align-items: center; gap: 7px; padding: 2px 16px; } .wk-totals li + li { border-left: 1px solid var(--border); } .wk-totals li:last-child { padding-right: 0; }
+.wk-totals li::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--teal-fill); } .wk-totals .wk-on_job::before { background: var(--warning-fill); } .wk-totals .wk-leave::before { background: var(--danger-fill); }
+.wk-totals b { font-size: 1.125rem; font-weight: 600; line-height: 1.3; color: var(--vx-heading); font-variant-numeric: tabular-nums; }
+.wk-trades { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 8px; }
+.wk-trades li { display: flex; align-items: center; gap: 6px; min-width: 0; height: 44px; padding: 0 8px 0 6px; border: 1px solid var(--border); border-radius: .5rem; }
+.wk-trades .req-logo { flex: none; margin: 0; box-shadow: none; }
+.wk-name { flex: 1; min-width: 0; font-size: .8125rem; font-weight: 500; line-height: 1.2; color: var(--vx-heading); }
+.wk-free { flex: none; min-width: 36px; padding: 4px 8px; border-radius: 99px; text-align: center; font-size: .75rem; font-weight: 600; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wk-free.all { color: #14692f; background: rgba(40, 199, 111, .15); } .wk-free.some { color: #8a4600; background: rgba(255, 159, 67, .18); } .wk-free.none { color: #b3261e; background: rgba(255, 76, 81, .14); }
+.wk-certs { display: flex; flex-direction: column; }
+.wk-alerts { list-style: none; margin: 0 -1.25rem -1.25rem; padding: 0 1.25rem .5rem; flex: 1 1 0; min-height: 148px; overflow-y: auto; }   /* as tall as the trades card; a long list scrolls */
+.wk-alerts li { display: flex; align-items: center; gap: 11px; padding: 8px 0; } .wk-alerts li + li { border-top: 1px solid var(--border); }
+.wk-who { flex: 1; min-width: 0; line-height: 1.35; } .wk-who > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-who b { font-size: .8125rem; font-weight: 500; color: var(--vx-heading); } .wk-who span { font-size: .75rem; color: var(--vx-muted); }
+.wk-valid { flex: 1; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 8px; font-size: .8125rem; color: var(--vx-muted); } .wk-valid i { font-size: 1.6rem; line-height: 1; color: #28a745; }
+[data-bs-theme=dark] :is(.wk-title, .wk-totals b, .wk-name, .wk-who b) { color: var(--d-heading); }
+[data-bs-theme=dark] .wk-free.all { color: #7fe0a5; } [data-bs-theme=dark] .wk-free.some { color: #ffd09a; } [data-bs-theme=dark] .wk-free.none { color: #ff9b9d; }
+@media (max-width: 1199.98px) { .wk-alerts { flex: none; min-height: 0; max-height: 190px; } }
+@media (max-width: 767.98px) {   /* three rows of trades that slide sideways */
+  .wk { padding: 1rem; } .wk-totals li { padding: 2px 11px; } .wk-totals li:first-child { padding-left: 0; }
+  .wk-trades { grid-template-columns: none; grid-template-rows: repeat(3, auto); grid-auto-flow: column; grid-auto-columns: 236px; margin: 0 -1rem; padding: 0 1rem; overflow-x: auto; scrollbar-width: none; }
+  .wk-alerts { margin: 0 -1rem -1rem; padding: 0 1rem .4rem; }
+}
+
+/* ---------- requests opened from an engineer's or client's card ---------- */
+.req-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 1.5rem 1rem; padding: 8px 14px; border-radius: .5rem; background: rgba(var(--vx-primary-rgb), .07); font-size: .875rem; color: var(--vx-text); }
+.req-scope b { color: var(--vx-heading); } .req-scope a { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: .8125rem; font-weight: 500; } .req-scope a i { font-size: .7rem; }
+[data-bs-theme=dark] .req-scope b { color: var(--d-heading); }
+@media (max-width: 767.98px) { .req-scope { margin: 0 16px 12px; } }
 
 /* ---------- client review on a finished request ---------- */
 .review-ico { color: var(--star); }
