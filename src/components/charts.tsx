@@ -23,6 +23,19 @@ function useChartTheme() {
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
     return () => watch.disconnect();
   }, []);
+  useEffect(() => {
+    // paper is always white, so a chart drawn for the dark theme gets the light label and line colours while printing
+    const paint = (text: string, line: string) => { for (const c of Object.values(ChartJS.instances)) {
+      for (const s of Object.values(c.options.scales ?? {})) { if (s?.ticks) s.ticks.color = text; if (s?.grid?.display !== false && s?.grid) s.grid.color = line; }
+      if (c.options.plugins?.legend?.labels) c.options.plugins.legend.labels.color = text;
+      c.update('none');
+    } };
+    const dark = () => document.documentElement.getAttribute('data-bs-theme') === 'dark';
+    const before = () => { if (dark()) paint('#5d596c', '#eceaef'); };
+    const after = () => { if (dark()) paint(resolve('var(--d-text)'), resolve('var(--d-line)')); };
+    window.addEventListener('beforeprint', before); window.addEventListener('afterprint', after);
+    return () => { window.removeEventListener('beforeprint', before); window.removeEventListener('afterprint', after); };
+  }, []);
   return { theme, text: theme === 'dark' ? resolve('var(--d-text)') : resolve('var(--vx-muted)'), line: theme === 'dark' ? resolve('var(--d-line)') : '#eceaef' };
 }
 

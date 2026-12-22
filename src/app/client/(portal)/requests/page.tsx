@@ -17,14 +17,16 @@ export default async function ClientRequests({ searchParams }: { searchParams: P
   const c = await requireClient();
   const mine = await getRequests(eq(s.requests.clientId, c.id));
   const f = TABS.find(t => t[0] === tab) ?? TABS[0];
-  const needle = q.toLowerCase();
-  const rows = mine.filter(f[2]).filter(r => !needle || `${codeSearchText(r.id)} ${r.title} ${r.category?.name ?? ''} ${r.plant.name} ${r.plant.city} ${r.team.map(t => t.name).join(' ')}`.toLowerCase().includes(needle));
+  const needle = q.trim().toLowerCase();
+  // the search runs first, so the tab numbers count only what it found
+  const found = mine.filter(r => !needle || `${codeSearchText(r.id)} ${r.title} ${r.category?.name ?? ''} ${r.plant.name} ${r.plant.city} ${r.team.map(t => t.name).join(' ')}`.toLowerCase().includes(needle));
+  const rows = found.filter(f[2]);
   const signoff = mine.filter(r => r.status === 'completed').length;
   return (
     <div className="card">
       <div className="card-header d-flex flex-wrap gap-2 align-items-center">
         <ul className="nav nav-pills">{TABS.map(([id, l, fn]) => {
-          const n = mine.filter(fn).length;
+          const n = found.filter(fn).length;
           return <li className="nav-item" key={id}><Link className={`nav-link py-1 ${tab === id ? 'active' : 'text-dark'}`} href={`/client/requests?tab=${id}${q ? `&q=${encodeURIComponent(q)}` : ''}`}>{l} <span className={`badge ${id === 'signoff' && n ? 'bg-warning text-white' : 'bg-light text-dark'}`}>{n}</span></Link></li>;
         })}</ul>
         <div className="d-flex gap-2 ms-auto align-items-center">

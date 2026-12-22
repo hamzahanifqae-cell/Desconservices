@@ -3,9 +3,12 @@ import { headers } from 'next/headers';
 import { and, count, eq, gt, lt } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 
-/** The visitor's address as added by the web server in front of the app (the last entry; earlier ones can be faked). */
-export async function visitorIp() {
-  return (await headers()).get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'local';
+/** The visitor's address as added by the web server in front of the app (the last entry; earlier ones can be faked).
+ *  null when it is unknown or only says "this machine" (some hosts do not pass it on): every visitor would then look
+ *  like the same person, so callers must not apply per-person limits, or one stranger could lock everybody out. */
+export async function visitorIp(): Promise<string | null> {
+  const ip = (await headers()).get('x-forwarded-for')?.split(',').at(-1)?.trim() ?? '';
+  return !ip || /^(127\.|::1$|::ffff:127\.|localhost$|unknown$)/i.test(ip) ? null : ip;
 }
 
 /** True when `key` was used `max` times or more in the last `minutes`. */

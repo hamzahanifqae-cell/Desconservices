@@ -14,7 +14,7 @@ const Ticks = ({ read }: { read: boolean }) => <i className={`bi ticks ${read ? 
 const JOB_PAGE: Record<Role, string> = { admin: '/admin/requests', client: '/client/requests', employee: '/employee/jobs' };
 
 export function MessagesMenu({ role, chats }: { role: Role; chats: ChatRow[] }) {
-  const { open, setOpen, ref } = useDropdown();
+  const { open, setOpen, ref, sheet, grip } = useDropdown();
   const unread = chats.reduce((n, c) => n + c.unread, 0);
   return (
     <div className="ff-dropdown" ref={ref}>
@@ -23,8 +23,8 @@ export function MessagesMenu({ role, chats }: { role: Role; chats: ChatRow[] }) 
       </button>
       {open && <div className="sheet-back" onClick={() => setOpen(false)} />}
       {open && (
-        <div className="dropdown-menu notif-menu">
-          <div className="notif-head chats-head"><h6 className="m-0 text-white">Messages</h6>{unread > 0 && <span className="badge bg-light text-dark">{unread} unread</span>}</div>
+        <div className="dropdown-menu notif-menu" ref={sheet}>
+          <div className="notif-head chats-head" {...grip}><div className="sheet-grab" aria-hidden="true" /><h6 className="m-0 text-white">Messages</h6>{unread > 0 && <span className="badge bg-light text-dark">{unread} unread</span>}</div>
           <div className="notif-list">
             {chats.length ? chats.map(c => (
               <Link key={c.requestId} href={`${JOB_PAGE[role]}/${c.requestId}#messages`} className={`dropdown-item chat-row ${c.unread ? 'unread' : ''}`} onClick={() => setOpen(false)}>

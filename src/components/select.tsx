@@ -101,7 +101,7 @@ export function PlantPicker({ plants }: { plants: { id: string; name: string }[]
         <div className="new-site">
           <Select name="newCity" ariaLabel="City" defaultValue="Lahore" options={CITIES.map(c => ({ value: c, label: c, icon: 'bi-geo-alt' }))} />
           <input className="form-control" name="newSite" placeholder="Site name (optional)" />
-          <input className="form-control" name="newAddress" required placeholder="Address, e.g. Plot 12, Sundar Industrial Estate" />
+          <input className="form-control" name="newAddress" required placeholder="Address *  e.g. Plot 12" />
         </div>
       )}
     </>

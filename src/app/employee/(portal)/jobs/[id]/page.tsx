@@ -1,3 +1,4 @@
+import { FilesInput, NameInput } from '@/components/fields';
 import { code, validId, viewerOf } from '@/lib/format';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -5,10 +6,10 @@ import { acceptJob, completeSafety, holdJob, jobStep, submitReport } from '@/act
 import { requireEmployee } from '@/lib/auth';
 import { getRequestDetail } from '@/lib/queries';
 import { ago, fmtDate, fmtDT } from '@/lib/format';
-import { Card, Chip, JobHero, StatusBadge, Stepper, Stars, Urgency } from '@/components/ui';
+import { Card, Chip, JobHero, StatusBadge, Stepper, Urgency, Opt, Req } from '@/components/ui';
 import { ActionButton, ModalForm, SignaturePad } from '@/components/interactive';
 import { ServiceScope } from '@/components/request-fields';
-import { FileChips, Messages, ReportCard, TeamCard } from '@/components/request-detail';
+import { FileChips, Messages, ReportCard, ReviewCard, TeamCard } from '@/components/request-detail';
 import { DeclineButton } from '@/components/employee';
 import { Select } from '@/components/select';
 
@@ -30,32 +31,35 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
   const r = await getRequestDetail(Number(id));
   const me = r?.team.find(t => t.id === e.id);
   if (!r || !me) notFound();
-  const fresh = r.status === 'assigned' && !me.accepted;
+  const fresh = ['assigned', 'accepted'].includes(r.status) && !me.accepted;
+  const waitingFor = r.team.filter(t => !t.accepted).map(t => t.name);
   let next: React.ReactNode = null;
   if (fresh) next = <><ActionButton className="btn btn-success w-100 mb-2" action={acceptJob.bind(null, r.id)}><i className="bi bi-check-lg" /> Accept job</ActionButton><DeclineButton id={r.id} className="btn btn-outline-danger w-100" /></>;
+  else if (['assigned', 'accepted'].includes(r.status) && waitingFor.length) next = <div className="alert alert-info small mb-0"><i className="bi bi-hourglass-split me-1" />You accepted. Waiting for {waitingFor.join(', ')} to accept, then you can start travelling.</div>;
+  else if (r.status === 'review') next = <div className="alert alert-info small mb-0"><i className="bi bi-people me-1" />The office is completing the team. You will be told when it is ready.</div>;
   else if (['assigned', 'accepted'].includes(r.status)) next = <ActionButton className="btn btn-primary w-100" action={jobStep.bind(null, r.id, 'on_way')}><i className="bi bi-truck" /> I&apos;m on the way</ActionButton>;
   else if (r.status === 'on_way') next = <>
     <ModalForm trigger={<><i className="bi bi-geo-alt" /> Arrived — start work</>} triggerClass="btn btn-primary w-100" title="Safety checklist" action={safetyAction.bind(null, r.id)} submitLabel="Start work" hideCancel>
-      <p className="small text-muted">Tick every item before starting work.</p>
+      <p className="small text-muted">Tick every item before starting work.<Req /></p>
       {SAFETY.map((t, i) => <div className="form-check border rounded p-3 ps-5 mb-2" key={t}><input className="form-check-input" type="checkbox" name="check" value={i} required id={`sf${i}`} /><label className="form-check-label" htmlFor={`sf${i}`}>{t}</label></div>)}
     </ModalForm><div className="small text-muted mt-2">You will complete the safety checklist first.</div></>;
   else if (r.status === 'in_progress') next = <>
     <ModalForm trigger={<><i className="bi bi-clipboard-check" /> Complete job</>} triggerClass="btn btn-success w-100 mb-2" title="Job report" action={submitReport} submitLabel="Submit report" submitClass="btn-success">
       <input type="hidden" name="id" value={r.id} />
-      <div className="mb-3"><label className="form-label fw-semibold">What did you do?</label><textarea className="form-control" name="work" rows={3} required placeholder="e.g. Installed panel, terminated 24 cables, megger test OK" /></div>
-      <div className="row g-2 mb-3"><div className="col-5"><label className="form-label fw-semibold">Hours</label><input type="number" className="form-control" name="hours" min={0.5} step={0.5} defaultValue={4} required /></div>
-        <div className="col-7"><label className="form-label fw-semibold">Parts used</label><input className="form-control" name="parts" placeholder="optional" /></div></div>
-      <div className="mb-3"><label className="form-label fw-semibold">Before / after photos</label><input type="file" className="form-control" name="photos" accept="image/*" multiple /></div>
-      <div className="mb-2"><label className="form-label fw-semibold">Client representative</label><input className="form-control" name="signedBy" defaultValue={r.clientFull.contactName} required /></div>
-      <label className="form-label fw-semibold">Client signature</label><SignaturePad />
+      <div className="mb-3"><label className="form-label fw-semibold">What did you do?<Req /></label><textarea className="form-control" name="work" rows={3} required placeholder="e.g. Installed panel, terminated 24 cables, megger test OK" /></div>
+      <div className="row g-2 mb-3"><div className="col-5"><label className="form-label fw-semibold">Hours<Req /></label><input type="number" className="form-control" name="hours" min={0.5} max={999} step={0.5} placeholder="e.g. 4" required /></div>
+        <div className="col-7"><label className="form-label fw-semibold">Parts used<Opt /></label><input className="form-control" name="parts" placeholder="e.g. 2 bearings" /></div></div>
+      <div className="mb-3"><label className="form-label fw-semibold">Before / after photos<Opt /></label><FilesInput name="photos" accept="image/*" /></div>
+      <div className="mb-2"><label className="form-label fw-semibold">Client representative<Req /></label><NameInput name="signedBy" defaultValue={r.clientFull.contactName} required /></div>
+      <label className="form-label fw-semibold">Client signature<Req /></label><SignaturePad />
     </ModalForm>
     <ModalForm trigger={<><i className="bi bi-pause-circle" /> Put on hold</>} triggerClass="btn btn-outline-secondary w-100" title="Put job on hold" action={holdJob} submitLabel="Put on hold" submitClass="btn-warning">
-      <input type="hidden" name="id" value={r.id} /><label className="form-label">Reason</label>
+      <input type="hidden" name="id" value={r.id} /><label className="form-label">Reason<Req /></label>
       <Select name="reason" options={['Waiting for spare parts', 'Waiting for client to stop the machine', 'Need extra team members', 'Waiting for permit'].map(v => ({ value: v, label: v }))} />
     </ModalForm></>;
   else if (r.status === 'on_hold') next = <ActionButton className="btn btn-primary w-100" action={jobStep.bind(null, r.id, 'resume')}><i className="bi bi-play-fill" /> Resume work</ActionButton>;
   else if (r.status === 'completed') next = <div className="alert alert-success small mb-0">Report sent. Waiting for the client to confirm.</div>;
-  else if (r.status === 'closed') next = <div className="alert alert-secondary small mb-0">Job closed{r.rating ? <> · client rated <Stars value={r.rating} /> {r.rating}/5</> : ''}.</div>;
+  else if (r.status === 'closed') next = <div className="alert alert-secondary small mb-0">Job closed{r.rating ? '. The client’s review is on this page' : ''}.</div>;
   else next = <div className="text-muted small">No action needed.</div>;
 
   return (
@@ -74,6 +78,7 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
             {r.safetyAt && <div className="mt-2"><Chip cls="good" icon="bi-cone-striped">Safety checklist done {fmtDT(r.safetyAt)}</Chip></div>}
           </Card>
           <ReportCard r={r} />
+          <ReviewCard r={r} role="employee" />
           <Messages r={r} viewer={viewerOf('employee', e)} />
         </div>
         <div className="col-xl-4">

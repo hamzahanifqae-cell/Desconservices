@@ -33,8 +33,8 @@ export default async function EmployeeJobs() {
   const e = await requireEmployee();
   const J = await myJobs(e.id);
   const mine = (r: RequestRow) => r.team.find(t => t.id === e.id);
-  const fresh = J.filter(r => r.status === 'assigned' && !mine(r)?.accepted);
-  const active = J.filter(r => ACTIVE_WORK.includes(r.status) && !fresh.includes(r));
+  const fresh = J.filter(r => ['assigned', 'accepted'].includes(r.status) && !mine(r)?.accepted);
+  const active = J.filter(r => [...ACTIVE_WORK, 'review'].includes(r.status) && !fresh.includes(r)); // review = the office is completing the team
   const waiting = J.filter(r => r.status === 'completed');
   const current = active.find(r => ['on_way', 'in_progress'].includes(r.status)) ?? active[0];
   return (

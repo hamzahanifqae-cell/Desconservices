@@ -1,5 +1,6 @@
 'use client';
 /* Client UI: request OTP → verify → show password once (kept in sessionStorage + server grace window). */
+import { Req } from './ui';
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { acknowledgeClaimPassword, sendClaimOtp, verifyClaimOtp } from '@/actions/claim';
@@ -112,7 +113,7 @@ export function ClaimPasswordView({
         {pending ? 'Sending…' : otpSent || info ? 'Resend code' : `Send code to ${email}`}
       </button>
       <form onSubmit={verify}>
-        <label className="form-label fw-semibold" htmlFor="otp">6-digit code</label>
+        <label className="form-label fw-semibold" htmlFor="otp">6-digit code<Req /></label>
         <input
           id="otp"
           className="form-control mb-3 text-center font-monospace"

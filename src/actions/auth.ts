@@ -31,19 +31,21 @@ export async function login(_prev: LoginState, fd: FormData): Promise<LoginState
   if (!['admin', 'client', 'employee'].includes(role)) return { error: 'Unknown portal.' };
   if (!email) return { error: 'Please enter your email address.' };
 
-  // one person from one place gets 6 tries; a whole address or a whole account has a higher limit
+  // one person from one place gets 6 tries; the account as a whole 30; one address 60 across all accounts.
+  // When the address is unknown only the account-wide limit applies (otherwise 6 tries by anyone would lock everyone out).
   const ip = await visitorIp();
-  const mine = `login:${role}:${email}:${ip}`, everyone = `login:${role}:${email}`, place = `login-ip:${ip}`;
-  if (await tooMany(mine, 6) || await tooMany(everyone, 30) || (ip !== 'local' && await tooMany(place, 60))) {
+  const everyone = `login:${role}:${email}`;
+  const mine = ip ? `${everyone}:${ip}` : null, place = ip ? `login-ip:${ip}` : null;
+  if ((mine && await tooMany(mine, 6)) || await tooMany(everyone, 30) || (place && await tooMany(place, 60))) {
     return { error: 'Too many wrong tries. Please wait 15 minutes and try again.', email };
   }
   const user = await account(role, email);
   const ok = await bcrypt.compare(String(fd.get('password') ?? ''), user?.hash || NO_USER);
   if (!user?.hash || !ok) {
-    await countAttempt(mine, everyone, place);
+    await countAttempt(...[mine, everyone, place].filter((k): k is string => !!k));
     return { error: WRONG, email }; // the same answer for an unknown email, so nobody can find out who has an account
   }
-  await clearAttempts(mine);
+  if (mine) await clearAttempts(mine);
   await createSession(role, user.id);
   redirect(`/${role}`);
 }

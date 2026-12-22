@@ -1,0 +1,16 @@
+/* Rules for people's names, phone numbers, emails and attached files, shared by the forms and the Server Actions. */
+export const onlyLetters = (v: string) => v.replace(/[^\p{L}\p{M} ]/gu, '');
+export const onlyDigits = (v: string) => v.replace(/[^0-9]/g, '');
+
+/** Each returns the message to show, or '' when the value is fine. */
+export const nameError = (v: string) => (/^\p{L}[\p{L}\p{M} ]*$/u.test(v.trim()) ? '' : 'The name can only have letters (no numbers or symbols).');
+export const phoneError = (v: string) => (/^[0-9]{10,13}$/.test(v.trim()) ? '' : 'The phone number can only have digits, 10 to 13 of them, e.g. 03001234567.');
+export const emailError = (v: string) => (/^[a-z0-9][a-z0-9._%+-]*@gmail\.com$/i.test(v.trim()) ? '' : 'The email must end with @gmail.com, e.g. name@gmail.com.');
+
+/** The most one file, and everything attached to one form, may weigh. Above it Next.js would cut the upload off (bodySizeLimit). */
+export const MAX_FILE = 10 * 1024 * 1024;
+const MAX_FILES = 12, FILE_TYPES = /\.(jpe?g|png|webp|gif|heic|heif|pdf|docx?|xlsx?)$/i;
+export const fileError = (f: { name: string; size: number }) =>
+  f.size > MAX_FILE ? `${f.name} is larger than 10 MB.` : !FILE_TYPES.test(f.name) ? `${f.name} cannot be sent. Use photos, PDF, Word or Excel files.` : '';
+export const filesError = (files: { name: string; size: number }[]) =>
+  files.length > MAX_FILES ? `Please send up to ${MAX_FILES} files at a time.` : files.map(fileError).find(Boolean) ?? '';

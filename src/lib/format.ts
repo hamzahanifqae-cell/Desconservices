@@ -64,6 +64,8 @@ export const fmtTime = (v: Date | string) => d(v).toLocaleTimeString('en-GB', { 
 export const fmtDT = (v: Date | string) => d(v).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone });
 /** YYYY-MM-DD for a date field. */
 export const dateInput = (v: Date) => v.toLocaleDateString('en-CA', { timeZone });
+/** The day the promised hours run out: an emergency (4 h) is today, but tomorrow when it is asked for after 8 pm. */
+export const dueDay = (urgency: string, from = new Date()) => dateInput(new Date(+from + (SLA_HOURS[urgency] ?? 72) * 36e5));
 /** "Today", "Yesterday" or the date, for grouping messages. */
 export function fmtDay(v: Date | string) {
   const day = fmtDate(v);
@@ -111,6 +113,19 @@ export function sla(r: { urgency: string; status: string; createdAt: Date | stri
 export function responseHours(r: { createdAt: Date | string; assignedAt?: Date | string | null }) {
   return r.assignedAt ? (d(r.assignedAt).getTime() - d(r.createdAt).getTime()) / 36e5 : null;
 }
+
+/** Time worked in ms, from the job's status changes up to when it was completed. Time on hold is not counted. */
+export function workTime(history: { id: number; status: string; at: Date | string }[]) {
+  let done = 0, since: number | null = null;
+  for (const e of [...history].sort((a, b) => +d(a.at) - +d(b.at) || a.id - b.id)) {
+    const at = +d(e.at);
+    if (e.status === 'in_progress') since ??= at;
+    else if (since !== null) { done += at - since; since = null; }
+  }
+  return done;
+}
+/** Milliseconds as hours, to the nearest half hour (at least half an hour). */
+export const halfHours = (ms: number) => Math.max(0.5, Math.round(ms / 18e5) / 2);
 
 /** Ranks an employee for a request: skill, city, availability, rating, certificates. */
 export function matchScore(e: { skills: string[]; city: string; status: string; rating: number; certs: Cert[] }, catId: string | null, city: string) {

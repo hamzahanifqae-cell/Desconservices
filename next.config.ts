@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   // keep the server bundle lean: design screenshots, the old static demo, source files and the
   // macOS-only image library are not needed on the Linux server (images are served as-is).
   outputFileTracingExcludes: {
-    '/**': ['./design-options/**', './deploy/**', './legacy-demo/**', './src/**', './uploads/**', './node_modules/@img/**', './node_modules/sharp/**'],
+    '/**': ['./design-options/**', './deploy/**', './legacy-demo/**', './src/**', './uploads/**', './backups/**', './node_modules/@img/**', './node_modules/sharp/**'],
   },
   images: { unoptimized: true },
   poweredByHeader: false,

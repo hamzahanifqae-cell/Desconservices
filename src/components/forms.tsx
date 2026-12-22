@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { assignRequest, cancelRequest, removeEmployeePhoto, resetEmployeePassword, setEmployeePhoto, type Result } from '@/actions/portal';
 import { certState, EMP_STATUS, fmtDate, matchScore, daysUntil, photoUrl, type Role } from '@/lib/format';
-import { Avatar, Chip, Stars, RatingText } from './ui';
+import { Avatar, Chip, Stars, RatingText, Req } from './ui';
 import { Modal, ModalForm, useToast } from './interactive';
 import { PhotoEditor } from './photo';
 import { RequestFields, ScopeFacts } from './request-fields';
@@ -57,7 +57,7 @@ export function CancelRequestButton({ requestId, code, className = 'btn btn-outl
         >
           <div className="modal-body">
             <p className="mb-3">Cancel <b>{code}</b>? This cannot be undone.</p>
-            <div className="fw-semibold mb-2">Why are you cancelling?</div>
+            <div className="fw-semibold mb-2">Why are you cancelling?<Req /></div>
             <div className="d-flex flex-column gap-2">
               {CANCEL_REASONS.map(opt => (
                 <label key={opt} className="form-check border rounded p-2 ps-4 mb-0">
@@ -74,7 +74,7 @@ export function CancelRequestButton({ requestId, code, className = 'btn btn-outl
                   className="form-control"
                   rows={3}
                   maxLength={500}
-                  placeholder="Tell us why you are cancelling…"
+                  placeholder="Tell us why you are cancelling… *"
                   value={other}
                   onChange={e => setOther(e.target.value)}
                   autoFocus
@@ -110,29 +110,39 @@ export function AssignButton({ requestId, title, catId, city, people, current, e
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
   const toast = useToast();
-  const list = useMemo(() => employees.map(e => {
+  const [q, setQ] = useState('');
+  const ranked = useMemo(() => employees.map(e => {
     const m = matchScore(e, cat, city);
     // someone who already declined this job drops down the list and is clearly flagged
     return declined.includes(e.name) ? { e, ...m, score: Math.max(0, m.score - 30), why: [['bad', 'Declined this job'] as [string, string], ...m.why] } : { e, ...m };
-  }).sort((a, b) => b.score - a.score).slice(0, 10), [employees, cat, city, declined]);
-  const toggle = (id: string) => setSel(v => (v.includes(id) ? v.filter(x => x !== id) : [...v, id]));
+  }).sort((a, b) => b.score - a.score), [employees, cat, city, declined]);
+  // the best matches and everyone already picked; a search looks through all engineers
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = words.length ? ranked.filter(({ e }) => words.every(w => e.name.toLowerCase().includes(w))) : ranked.filter(({ e }, i) => i < Math.max(10, people + 5) || sel.includes(e.id));
+  // exactly as many people as the client asked for; for one person, picking someone else swaps them
+  const missing = people - sel.length, full = missing <= 0;
+  const free = useMemo(() => employees.filter(e => !matchScore(e, null, city).blocked).length, [employees, city]);
+  const toggle = (id: string) => setSel(v => (v.includes(id) ? v.filter(x => x !== id) : people === 1 ? [id] : v.length < people ? [...v, id] : v));
   return (
     <>
-      <button type="button" className={className ?? 'btn btn-primary'} onClick={() => { setSel(current); setErr(''); setOpen(true); }}>{label}</button>
+      <button type="button" className={className ?? 'btn btn-primary'} onClick={() => { setSel(current); setErr(''); setQ(''); setOpen(true); }}>{label}</button>
       {open && (
         <Modal title={`Assign: ${title}`} onClose={() => setOpen(false)} size="modal-lg">
           <div className="modal-body">
             <div className="assign-facts"><span><i className="bi bi-geo-alt" />{city}</span><span><i className="bi bi-people" />{people} {people > 1 ? 'people' : 'person'} needed</span></div>
             <div className="d-flex align-items-center gap-2 mb-3"><label className="small fw-semibold text-nowrap">Match by trade</label>
               <Select size="sm" style={{ maxWidth: 300 }} ariaLabel="Match by trade" value={cat} onChange={setCat} options={categories.map(c => ({ value: c.id, label: c.name, cat: c.id }))} /></div>
-            <div className="small text-muted mb-2"><i className="bi bi-stars text-orange" /> Best matches first, ranked by skill, city, availability, rating and valid certificates.</div>
+            <div className="wf-search assign-search mb-3"><i className="bi bi-search" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search engineers by name" aria-label="Search engineers by name" autoComplete="off" />
+              {q && <button type="button" aria-label="Clear search" onClick={() => setQ('')}><i className="bi bi-x-lg" /></button>}</div>
+            <div className="small text-muted mb-2" role="status">{words.length ? `${list.length} of ${employees.length} engineers match “${q.trim()}”` : <><i className="bi bi-stars text-orange" /> Best matches first, ranked by skill, city, availability, rating and valid certificates.</>}</div>
             {err && <div className="alert alert-danger py-2 small">{err}</div>}
+            {free < people && <div className="alert alert-warning py-2 small">The client asked for {people} people, but only {free} {free === 1 ? 'engineer is' : 'engineers are'} available. Add engineers in Workforce before assigning.</div>}
             {list.map(({ e, score, why, blocked }) => {
-              const on = sel.includes(e.id);
+              const on = sel.includes(e.id), extra = !on && full && people > 1;
               const tone = score >= 80 ? 'high' : score >= 60 ? 'mid' : 'low';
               return (
-                <label key={e.id} className={`match ${blocked ? 'off' : ''} ${on ? 'on' : ''}`} title={blocked ? 'Not available: on leave or certificate expired' : undefined}>
-                  <input type="checkbox" className="match-input" checked={on} disabled={blocked} onChange={() => toggle(e.id)} />
+                <label key={e.id} className={`match ${blocked || extra ? 'off' : ''} ${on ? 'on' : ''}`} title={blocked ? 'Not available: on leave or certificate expired' : extra ? `You already selected ${people}. Untick someone first.` : undefined}>
+                  <input type="checkbox" className="match-input" checked={on} disabled={(blocked && !on) || extra} onChange={() => toggle(e.id)} />
                   <span className="match-tick" aria-hidden="true"><i className="bi bi-check-lg" /></span>
                   <span className="match-avatar"><Avatar name={e.name} photo={photoUrl(e)} /></span>
                   <div className="match-info">
@@ -148,12 +158,13 @@ export function AssignButton({ requestId, title, catId, city, people, current, e
                 </label>
               );
             })}
+            {!list.length && <div className="empty-state"><i className="bi bi-search" />{words.length ? 'No engineer has this name.' : 'No engineers yet.'}</div>}
           </div>
-          <div className="modal-footer"><div className="me-auto d-flex align-items-center gap-2">
-              {sel.length ? <span className="match-stack">{sel.map(id => { const em = employees.find(x => x.id === id); return em ? <span key={id} title={em.name}><Avatar name={em.name} photo={photoUrl(em)} size="sm" /></span> : null; })}</span> : null}
-              <span className="small text-muted"><b className="text-dark">{sel.length}</b> of {people} selected</span></div>
+          <div className="modal-footer assign-foot"><div className="assign-picked">
+              {sel.length ? <span className="match-stack">{sel.slice(0, 5).map(id => { const em = employees.find(x => x.id === id); return em ? <span key={id} title={em.name}><Avatar name={em.name} photo={photoUrl(em)} size="sm" /></span> : null; })}{sel.length > 5 && <span className="assign-more">+{sel.length - 5}</span>}</span> : null}
+              <span className="small text-muted"><b className="text-dark">{sel.length}</b> of {people} selected{missing > 0 ? ` · select ${missing} more` : missing < 0 ? ` · remove ${-missing}` : ''}</span></div>
             <button type="button" className="btn btn-light" onClick={() => setOpen(false)}>Cancel</button>
-            <button type="button" className="btn btn-primary" disabled={pending} onClick={() => start(async () => {
+            <button type="button" className="btn btn-primary" disabled={pending || missing !== 0} onClick={() => start(async () => {
               const r: Result = await assignRequest(requestId, sel);
               if (r.error) setErr(r.error); else { setOpen(false); toast(r.message ?? 'Assigned'); }
             })}>{pending ? <span className="spinner-border spinner-border-sm" /> : 'Assign & notify'}</button>
@@ -208,7 +219,7 @@ export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'al
                   <h6 className="fw-bold">{s.name}</h6>
                   <p className="small text-muted flex-grow-1 mb-2">{s.description}</p>
                   <ScopeFacts s={s} />
-                  <ModalForm trigger={<>Request<span className="svc-long">&nbsp;this service</span></>} triggerClass="btn btn-sm btn-outline-primary" title="Request a service" action={createAction} submitLabel="Submit request" redirectTo="/client/requests/:id">
+                  <ModalForm trigger={<span>Request<span className="svc-long"> this service</span></span>} triggerClass="btn btn-sm btn-outline-primary" title="Request a service" action={createAction} submitLabel="Submit request" redirectTo="/client/requests/:id">
                     <RequestFields plants={plants} service={s} />
                   </ModalForm>
                 </div>
@@ -265,14 +276,14 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
             <div className="app-item-main">
               <button type="button" className="app-item-title" onClick={() => setViewId(e.id)}>{e.name}</button>
               <div className="app-item-sub">{e.trade} · {e.city}</div>
-              <div className="app-item-tags"><Chip cls={sc}>{sl}</Chip>{c.cls !== 'good' && <Chip cls={c.cls} icon="bi-exclamation-triangle">{c.text}</Chip>}{e.jobs > 0 && <span className="app-item-note"><i className="bi bi-star-fill" /> {e.rating.toFixed(1)} · {e.jobs} jobs</span>}</div>
+              <div className="app-item-tags"><Chip cls={sc}>{sl}</Chip>{c.cls !== 'good' && <Chip cls={c.cls} icon="bi-exclamation-triangle">{c.text}</Chip>}{e.jobs > 0 && <span className="app-item-note"><i className="bi bi-briefcase" /> {e.jobs} {e.jobs === 1 ? 'job' : 'jobs'} done</span>}</div>
             </div>
             <i className="bi bi-chevron-right app-item-go" />
           </li>); })}
         {!rows.length && <li className="empty-state"><i className="bi bi-search" />{employees.length ? 'No employees match these filters.' : 'No engineers yet. Tap Add employee to create the first one.'}</li>}
       </ul>
       <div className="table-responsive d-none d-lg-block"><table className="table table-clean mb-0 align-middle">
-        <thead><tr><th>Employee</th><th>Trade &amp; skills</th><th>City</th><th>Status</th><th>Rating</th><th>Jobs done</th><th>Certificates</th><th /></tr></thead>
+        <thead><tr><th>Employee</th><th>Trade &amp; skills</th><th>City</th><th>Status</th><th>Jobs done</th><th>Certificates</th><th /></tr></thead>
         <tbody>{rows.map(e => { const c = certState(e.certs), [sl, sc] = EMP_STATUS[e.status] ?? ['—', ''];
           const next = [...e.certs].sort((a, b) => +new Date(a.expiresAt) - +new Date(b.expiresAt))[0];
           return (
@@ -281,17 +292,16 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
             <td><div className="d-flex align-items-center gap-2">{e.skills[0] && <ServiceLogo categoryId={e.skills[0]} size={34} color="var(--primary)" variant="image" className="req-logo" />}<div className="min-w-0"><div className="client-name">{e.trade}</div><div className="client-sub">{e.skills.map(catName).join(' · ')}</div></div></div></td>
             <td><span className="client-sub"><i className="bi bi-geo-alt" />{e.city}</span></td>
             <td><Chip cls={sc} icon={e.status === 'available' ? 'bi-check-circle' : e.status === 'on_job' ? 'bi-tools' : 'bi-moon'}>{sl}</Chip></td>
-            <td><RatingText rating={e.rating} jobs={e.jobs} /></td>
             <td><span className="cl-count"><b>{e.jobs}</b></span></td>
             <td><Chip cls={c.cls} icon={c.cls === 'good' ? 'bi-patch-check' : 'bi-exclamation-triangle'}>{c.text}</Chip>{next && <div className="client-sub mt-1">{next.name} · {fmtDate(next.expiresAt)}</div>}</td>
             <td className="text-end"><span className="btn btn-sm btn-outline-primary text-nowrap">View <i className="bi bi-arrow-right" /></span></td>
           </tr>); })}
-          {!rows.length && <tr><td colSpan={8}><div className="empty-state">{employees.length ? <><i className="bi bi-search" />No employees match these filters.</> : <><i className="bi bi-people" />No engineers yet. Click <b className="mx-1">Add employee</b> to create the first one.</>}</div></td></tr>}</tbody>
+          {!rows.length && <tr><td colSpan={7}><div className="empty-state">{employees.length ? <><i className="bi bi-search" />No employees match these filters.</> : <><i className="bi bi-people" />No engineers yet. Click <b className="mx-1">Add employee</b> to create the first one.</>}</div></td></tr>}</tbody>
       </table></div>
       {view && (
         <Modal title={view.name} onClose={() => setViewId('')}>
           <div className="modal-body">
-            <div className="d-flex gap-3 align-items-center mb-3"><PhotoEditor name={view.name} photo={photoUrl(view)} save={setEmployeePhoto.bind(null, view.id)} remove={removeEmployeePhoto.bind(null, view.id)} /><div><h5 className="fw-bold mb-0">{view.name}</h5><div className="text-muted">{view.trade} · {view.city}</div><Chip cls={EMP_STATUS[view.status]?.[1]}>{EMP_STATUS[view.status]?.[0]}</Chip> <RatingText rating={view.rating} jobs={view.jobs} /></div></div>
+            <div className="d-flex gap-3 align-items-center mb-3"><PhotoEditor name={view.name} photo={photoUrl(view)} save={setEmployeePhoto.bind(null, view.id)} remove={removeEmployeePhoto.bind(null, view.id)} /><div><h5 className="fw-bold mb-0">{view.name}</h5><div className="text-muted">{view.trade} · {view.city}</div><Chip cls={EMP_STATUS[view.status]?.[1]}>{EMP_STATUS[view.status]?.[0]}</Chip> <span className="small text-muted">{view.jobs} {view.jobs === 1 ? 'job' : 'jobs'} done</span></div></div>
             <div className="mb-3"><div className="small text-muted mb-1">Skills</div>{view.skills.map(s => <Chip key={s}>{catName(s)}</Chip>)}</div>
             <div><div className="small text-muted mb-1">Certificates</div>{view.certs.map(c => { const d = daysUntil(c.expiresAt); return (
               <div key={c.name} className="d-flex justify-content-between border rounded p-2 mb-1 small"><span><i className="bi bi-patch-check" /> {c.name}</span><Chip cls={d < 0 ? 'bad' : d <= 30 ? 'warn' : 'good'}>{d < 0 ? `Expired ${fmtDate(c.expiresAt)}` : `Valid to ${fmtDate(c.expiresAt)}`}</Chip></div>); })}</div>
@@ -299,8 +309,8 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
               <button className="btn btn-sm btn-outline-primary" onClick={() => { setViewId(''); router.push(`/admin/requests?q=${encodeURIComponent(view.name)}`); }}>View this person&apos;s jobs</button>
               <ModalForm trigger={<><i className="bi bi-key" /> Reset password</>} triggerClass="btn btn-sm btn-outline-secondary" title={`New password for ${view.name}`} action={resetEmployeePassword.bind(null, view.id)} submitLabel="Set password">
                 <p className="small text-muted mb-3">They sign in with <b>{view.email}</b>. Setting a new password signs them out on all devices.</p>
-                <div className="mb-3"><label className="form-label">New password</label><input className="form-control" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></div>
-                <div><label className="form-label">Confirm password</label><input className="form-control" name="passwordConfirm" type="password" required minLength={8} autoComplete="new-password" placeholder="Type it again" /></div>
+                <div className="mb-3"><label className="form-label">New password<Req /></label><input className="form-control" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></div>
+                <div><label className="form-label">Confirm password<Req /></label><input className="form-control" name="passwordConfirm" type="password" required minLength={8} autoComplete="new-password" placeholder="Type it again" /></div>
               </ModalForm>
             </div>
           </div>

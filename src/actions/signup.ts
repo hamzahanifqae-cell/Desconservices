@@ -9,6 +9,7 @@ import { encryptSecret, hashToken, newClaimToken } from '@/lib/crypto-secret';
 import { credentialsEmail, rejectionEmail, signupRequestEmail } from '@/lib/email-templates';
 import { adminInbox, sendMail } from '@/lib/mail';
 import { notify, str } from '@/lib/mutate';
+import { emailError, nameError, phoneError } from '@/lib/validate';
 import { countAttempt, tooMany, visitorIp } from '@/lib/throttle';
 
 export type Result = { ok?: boolean; error?: string; message?: string };
@@ -34,10 +35,13 @@ export async function requestClientAccess(fd: FormData): Promise<Result> {
   if (!companyName || !contactName || !email || !phone || !plantName || !plantCity || !plantAddress) {
     return fail('Please fill in all required fields.');
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Enter a valid email address.');
+  const wrong = nameError(contactName) || emailError(email) || phoneError(phone);
+  if (wrong) return fail(wrong);
 
-  const key = `signup:${await visitorIp()}`;
-  if (await tooMany(key, 10, 60)) return fail('Too many requests from this connection. Please try again in an hour.');
+  // 10 an hour per connection; when the address is unknown, a site-wide cap of 50 an hour instead
+  const ip = await visitorIp();
+  const key = ip ? `signup:${ip}` : 'signup:all';
+  if (await tooMany(key, ip ? 10 : 50, 60)) return fail('Too many requests right now. Please try again in an hour.');
   await countAttempt(key);
 
   const [existingClient] = await db.select({ id: s.clients.id }).from(s.clients).where(eq(sql`lower(${s.clients.email})`, email));

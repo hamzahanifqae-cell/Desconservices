@@ -1,8 +1,13 @@
 /* Phone photos are often 5–10 MB. This makes them smaller before they are sent, so they upload quickly on a weak signal. */
-const BIG = 1_000_000, MAX_SIDE = 2000, MAX_TOTAL = 11 * 1024 * 1024;
+import { MAX_FILE } from './validate';
+
+const BIG = 1_000_000, MAX_SIDE = 2000;
+
+/** Whether a file is made smaller before it is sent. */
+export const shrinks = (f: File) => f.type.startsWith('image/') && f.type !== 'image/gif' && f.type !== 'image/svg+xml' && f.size >= BIG;
 
 async function shrink(f: File): Promise<File> {
-  if (!f.type.startsWith('image/') || f.type === 'image/gif' || f.type === 'image/svg+xml' || f.size < BIG) return f;
+  if (!shrinks(f)) return f;
   try {
     const img = await createImageBitmap(f, { imageOrientation: 'from-image' });
     const k = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
@@ -25,5 +30,5 @@ export async function shrinkImages(fd: FormData): Promise<{ fd: FormData; error?
     total += f.size;
     out.append(k, f, f.name);
   }
-  return total > MAX_TOTAL ? { fd: out, error: 'These files are too large together (over 11 MB). Please send fewer files.' } : { fd: out };
+  return total > MAX_FILE ? { fd: out, error: 'These files are too large together (over 10 MB). Please send fewer files.' } : { fd: out };
 }

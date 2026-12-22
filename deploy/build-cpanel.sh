@@ -20,6 +20,7 @@ cp -R .next/standalone/. "$APP/"
 mkdir -p "$APP/.next" && cp -R .next/static "$APP/.next/static"
 rm -rf "$APP/public" && cp -R public "$APP/public"
 rm -rf "$APP/public/mockups"                                  # design mock-ups, not part of the site
+rm -rf "$APP/backups"                                         # private database copies and logins stay on this computer
 rm -rf "$APP/node_modules/@img" "$APP/node_modules/sharp"     # macOS-only image library (unused: images are not resized)
 rm -f "$APP"/.env "$APP"/.env.* 2>/dev/null || true            # secrets go in cPanel, never in the zip
 cp deploy/app.js "$APP/app.js"                                 # cPanel "Application startup file"

@@ -1,3 +1,4 @@
+import { DigitsOnly } from '@/components/fields';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { Public_Sans } from 'next/font/google';
@@ -26,7 +27,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={publicSans.variable} suppressHydrationWarning>
       <head><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: BOOT }} /></head>
-      <body><ToastProvider>{children}</ToastProvider><Ripple /><AppSetup /></body>
+      <body><ToastProvider>{children}</ToastProvider><Ripple /><DigitsOnly /><AppSetup /></body>
     </html>
   );
 }

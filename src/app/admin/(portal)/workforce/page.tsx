@@ -1,9 +1,10 @@
 import { addEmployee } from '@/actions/portal';
 import { getCatalog, getEmployees } from '@/lib/queries';
 import { CITIES, TRADES, certState, daysUntil, photoUrl } from '@/lib/format';
-import { Avatar } from '@/components/ui';
+import { Avatar, Opt, Req } from '@/components/ui';
 import { ServiceLogo } from '@/components/service-logos';
 import { ModalForm } from '@/components/interactive';
+import { GmailInput, NameInput, PhoneInput } from '@/components/fields';
 import { PhotoField } from '@/components/photo';
 import { WorkforceTable } from '@/components/forms';
 import { Select } from '@/components/select';
@@ -65,17 +66,17 @@ export default async function Workforce() {
         <ModalForm trigger={<><i className="bi bi-plus-lg" /> Add employee</>} triggerClass="btn btn-primary btn-sm" title="Add employee" action={addEmployee} submitLabel="Add employee">
           <div className="row g-3">
             <div className="col-12"><PhotoField /></div>
-            <div className="col-sm-6"><label className="form-label">Full name</label><input className="form-control" name="name" required /></div>
-            <div className="col-sm-6"><label className="form-label">Email (used to sign in)</label><input className="form-control" name="email" type="email" required placeholder="name@company.com" /></div>
-            <div className="col-sm-6"><label className="form-label">Password</label><input className="form-control" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></div>
-            <div className="col-sm-6"><label className="form-label">Confirm password</label><input className="form-control" name="passwordConfirm" type="password" required minLength={8} autoComplete="new-password" placeholder="Type it again" /></div>
+            <div className="col-sm-6"><label className="form-label">Full name<Req /></label><NameInput name="name" required placeholder="Letters only" /></div>
+            <div className="col-sm-6"><label className="form-label">Email (used to sign in)<Req /></label><GmailInput name="email" required /></div>
+            <div className="col-sm-6"><label className="form-label">Password<Req /></label><input className="form-control" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></div>
+            <div className="col-sm-6"><label className="form-label">Confirm password<Req /></label><input className="form-control" name="passwordConfirm" type="password" required minLength={8} autoComplete="new-password" placeholder="Type it again" /></div>
             <div className="col-12"><div className="form-text mt-0"><i className="bi bi-info-circle me-1" />Give the engineer this email and password yourself — they sign in at <b>/employee/login</b>. You can set a new one later from their card.</div></div>
-            <div className="col-sm-6"><label className="form-label">Trade</label><Select name="trade" options={TRADES.map(t => ({ value: t, label: t }))} /></div>
-            <div className="col-sm-6"><label className="form-label">Main skill</label><Select name="skill" options={catalog.map(c => ({ value: c.id, label: c.name, cat: c.id }))} /></div>
-            <div className="col-sm-6"><label className="form-label">City</label><Select name="city" options={CITIES.map(c => ({ value: c, label: c, icon: 'bi-geo-alt' }))} /></div>
-            <div className="col-sm-6"><label className="form-label">Phone</label><input className="form-control" name="phone" /></div>
-            <div className="col-sm-6"><label className="form-label">Certificate</label><input className="form-control" name="cert" placeholder="e.g. PEC Registration" /></div>
-            <div className="col-sm-6"><label className="form-label">Valid until</label><input type="date" className="form-control" name="certExp" /></div>
+            <div className="col-sm-6"><label className="form-label">Trade<Req /></label><Select name="trade" options={TRADES.map(t => ({ value: t, label: t }))} /></div>
+            <div className="col-sm-6"><label className="form-label">Main skill<Req /></label><Select name="skill" options={catalog.map(c => ({ value: c.id, label: c.name, cat: c.id }))} /></div>
+            <div className="col-sm-6"><label className="form-label">City<Req /></label><Select name="city" options={CITIES.map(c => ({ value: c, label: c, icon: 'bi-geo-alt' }))} /></div>
+            <div className="col-sm-6"><label className="form-label">Phone<Opt /></label><PhoneInput name="phone" /></div>
+            <div className="col-sm-6"><label className="form-label">Certificate<Opt /></label><input className="form-control" name="cert" placeholder="e.g. PEC Registration" /></div>
+            <div className="col-sm-6"><label className="form-label">Valid until<Opt /></label><input type="date" className="form-control" name="certExp" /></div>
           </div>
         </ModalForm>
       </>} /></div>

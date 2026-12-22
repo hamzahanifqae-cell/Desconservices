@@ -4,6 +4,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
+import { filesError } from '@/lib/validate';
 
 export async function notify(to: string, text: string, link: string) {
   await db.insert(s.notifications).values({ to, text, link });
@@ -14,9 +15,9 @@ export async function setStatus(requestId: number, status: string, by: string, n
   await db.insert(s.events).values({ requestId, status, by, note });
 }
 
-/** Marks assigned employees available again when they have no other active job. */
-export async function freeEmployees(requestId: number) {
-  const team = await db.select({ id: s.assignments.employeeId }).from(s.assignments).where(eq(s.assignments.requestId, requestId));
+/** Marks a job's employees (or just `ids`, e.g. people taken off it) available again when they have no other active job. */
+export async function freeEmployees(requestId: number, ids?: string[]) {
+  const team = ids ? ids.map(id => ({ id })) : await db.select({ id: s.assignments.employeeId }).from(s.assignments).where(eq(s.assignments.requestId, requestId));
   for (const { id } of team) {
     const busy = await db.select({ id: s.requests.id }).from(s.assignments)
       .innerJoin(s.requests, eq(s.assignments.requestId, s.requests.id))
@@ -28,16 +29,11 @@ export async function freeEmployees(requestId: number) {
 const isFile = (f: FormDataEntryValue | null): f is File => !!f && typeof f === 'object' && f.size > 0;
 
 export const UPLOAD_DIR = path.resolve(/*turbopackIgnore: true*/ process.cwd(), process.env.UPLOAD_DIR || 'uploads');
-const MAX_FILE = 10 * 1024 * 1024;
-const FILE_TYPES = /\.(jpe?g|png|webp|gif|heic|heif|pdf|docx?|xlsx?)$/i;
 
 const realFiles = (files: FormDataEntryValue[]) => files.filter(isFile);
 /** Says what is wrong with the files someone wants to send, or null. Call it before saving anything else. */
 export function fileProblem(entries: FormDataEntryValue[]): string | null {
-  const files = realFiles(entries);
-  if (files.length > 12) return 'Please send up to 12 files at a time.';
-  const big = files.find(f => f.size > MAX_FILE), bad = files.find(f => !FILE_TYPES.test(f.name));
-  return big ? `${big.name} is larger than 10 MB.` : bad ? `${bad.name} cannot be sent. Use photos, PDF, Word or Excel files.` : null;
+  return filesError(realFiles(entries)) || null;
 }
 
 /** Saves uploaded files to disk and records them against the request. */

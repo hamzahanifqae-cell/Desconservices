@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition, type ChangeEvent } from 'react';
 import type { Result } from '@/actions/portal';
 import { ActionButton, useToast } from './interactive';
-import { Avatar } from './ui';
+import { Avatar, Opt } from './ui';
 
 const SIDE = 512;
 
@@ -69,7 +69,7 @@ export function PhotoField({ label = 'Photo', current = null, icon = 'bi-person'
     <div className="photo-field">
       <span className={`photo-preview ${square ? 'square' : ''}`}>{busy ? <span className="spinner-border spinner-border-sm" /> : shown ? <img src={shown} alt={`${label} preview`} /> : <i className={`bi ${icon}`} />}</span>
       <div>
-        <div className="form-label mb-1">{label} <span className="text-muted fw-normal">(optional)</span></div>
+        <div className="form-label mb-1">{label}<Opt /></div>
         <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => pick.current?.click()}><i className="bi bi-camera" /> {shown ? `Change ${label.toLowerCase()}` : `Choose ${label.toLowerCase()}`}</button>
         {shown && <button type="button" className="btn btn-sm btn-light ms-2" onClick={clear}>Remove</button>}
         <div className="small text-muted mt-1">{hint}</div>

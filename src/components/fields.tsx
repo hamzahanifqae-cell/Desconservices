@@ -1,0 +1,106 @@
+'use client';
+/* Text fields that accept only one kind of text. The Server Actions check the same rules again. */
+import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
+import { dateInput, dueDay } from '@/lib/format';
+import { shrinks } from '@/lib/shrink-images';
+import { emailError, fileError, filesError, MAX_FILE, nameError, onlyDigits, onlyLetters, phoneError } from '@/lib/validate';
+
+type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'onInput'>;
+
+function CheckedInput({ clean, check, defaultValue, ...props }: Props & { type: string; clean?: (v: string) => string; check: (v: string) => string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const update = () => {
+    const el = ref.current;
+    if (!el) return;
+    if (clean && clean(el.value) !== el.value) {
+      // drop what is not allowed and keep the cursor where it was
+      const at = clean(el.value.slice(0, el.selectionStart ?? el.value.length)).length;
+      el.value = clean(el.value);
+      el.setSelectionRange(at, at);
+    }
+    el.setCustomValidity(el.value.trim() ? check(el.value) : ''); // "required" looks after an empty field
+  };
+  useEffect(update); // also covers a filled-in default value
+  return <input ref={ref} className="form-control" defaultValue={clean ? clean(String(defaultValue ?? '')) : defaultValue} {...props} onInput={update} />;
+}
+
+/** A person's name: letters and spaces. */
+export const NameInput = (p: Props) => <CheckedInput type="text" maxLength={80} autoCapitalize="words" clean={onlyLetters} check={nameError} {...p} />;
+/** Digits only; phones show the number keypad. */
+export const PhoneInput = (p: Props) => <CheckedInput type="tel" inputMode="numeric" placeholder="03001234567" clean={v => onlyDigits(v).slice(0, 13)} check={phoneError} {...p} />;
+/** An address ending in @gmail.com. */
+export const GmailInput = (p: Props) => <CheckedInput type="email" maxLength={200} placeholder="name@gmail.com" check={emailError} {...p} />;
+
+/** The preferred date of a request. It follows the "How urgent?" choice in the same form; the client can still pick a later or earlier day. */
+export function PreferredDate({ urgency }: { urgency: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const el = ref.current, form = el?.form;
+    if (!el || !form) return;
+    const h = (e: Event) => {
+      const t = e.target;
+      if (!(t instanceof HTMLInputElement) || t.name !== 'urgency') return;
+      el.min = dateInput(new Date()); // the form may have been open past midnight
+      el.value = dueDay(t.value);
+    };
+    form.addEventListener('change', h);
+    return () => form.removeEventListener('change', h);
+  }, []);
+  return <input ref={ref} type="date" className="form-control" name="date" min={dateInput(new Date())} defaultValue={dueDay(urgency)} required />;
+}
+
+const fileSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+const sameFile = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+
+/** Attachments: lists what was chosen, each with a remove button, and refuses files that are too large as soon as they are picked. */
+export function FilesInput({ name, accept }: { name: string; accept: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [err, setErr] = useState('');
+  const keep = (list: File[]) => {
+    const dt = new DataTransfer();
+    list.forEach(f => dt.items.add(f));
+    ref.current!.files = dt.files; // what the form really sends
+    setFiles(list);
+  };
+  const add = () => {
+    // choosing again adds to the list; a cancelled choice leaves it as it was
+    const list = [...files], problems: string[] = [];
+    for (const f of ref.current!.files ?? []) {
+      if (list.some(x => sameFile(x, f))) continue;
+      const next = [...list, f];
+      const problem = fileError(f) || filesError(next)
+        || (next.reduce((n, x) => n + (shrinks(x) ? 0 : x.size), 0) > MAX_FILE ? `${f.name} was not added: the files together are over 10 MB.` : '');
+      if (problem) problems.push(problem); else list.push(f);
+    }
+    setErr([...new Set(problems)].join(' '));
+    keep(list);
+  };
+  return (
+    <>
+      <input ref={ref} type="file" className="form-control" name={name} accept={accept} multiple onChange={add} />
+      {err && <div className="file-err" role="alert">{err}</div>}
+      {files.length > 0 && <ul className="file-list">{files.map(f => (
+        <li key={`${f.name}-${f.size}-${f.lastModified}`}>
+          <i className={`bi ${f.type.startsWith('image/') ? 'bi-image' : 'bi-file-earmark-text'}`} />
+          <span className="file-name" title={f.name}>{f.name}</span><span className="file-size">{fileSize(f.size)}</span>
+          <button type="button" aria-label={`Remove ${f.name}`} title="Remove" onClick={() => { setErr(''); keep(files.filter(x => x !== f)); }}><i className="bi bi-trash3" /></button>
+        </li>
+      ))}</ul>}
+      <div className="form-text">Up to 10 MB in total.</div>
+    </>
+  );
+}
+
+/** Number fields everywhere: some browsers let letters, "e", "+" and "-" through. */
+export function DigitsOnly() {
+  useEffect(() => {
+    const h = (e: InputEvent) => {
+      const el = e.target;
+      if (el instanceof HTMLInputElement && el.type === 'number' && e.data && /[^0-9.]/.test(e.data)) e.preventDefault();
+    };
+    document.addEventListener('beforeinput', h);
+    return () => document.removeEventListener('beforeinput', h);
+  }, []);
+  return null;
+}

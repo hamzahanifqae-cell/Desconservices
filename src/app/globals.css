@@ -59,6 +59,15 @@ html { scroll-behavior: smooth; }
 .form-control-sm, .form-select-sm { padding: .3rem .65rem; font-size: .75rem; }
 .form-control:focus, .form-select:focus { border-color: #95acd0; box-shadow: none; }
 .form-label { color: var(--dark); font-size: .8125rem; font-weight: 500 !important; margin-bottom: .4rem; }
+/* files chosen in a form */
+.file-list { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .375rem; }
+.file-list li { display: flex; align-items: center; gap: .5rem; min-width: 0; padding-left: .75rem; border: 1px solid var(--bs-border-color); border-radius: .375rem; font-size: .8125rem; }
+.file-list li > i { color: var(--primary-text); } .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-size { color: var(--muted); white-space: nowrap; }
+.file-list button { flex: none; width: 36px; height: 36px; border: 0; background: none; color: var(--danger); border-radius: .375rem; } .file-list button:hover { background: rgba(220, 53, 69, .1); }
+.file-err { margin-top: .375rem; color: var(--danger); font-size: .8125rem; overflow-wrap: anywhere; }
+@media (max-width: 991.98px) { .file-list button { width: 44px; height: 44px; } }
+.lbl-req { color: var(--danger); font-weight: 700; } .lbl-opt { color: var(--muted); font-weight: 400; }
 .form-check-input:checked { background-color: var(--primary); border-color: var(--primary); }
 .input-group-text { border-color: #ced4da; background: #f3f6f9; }
 .modal-content { border: 0; border-radius: .3rem; box-shadow: 0 5px 10px rgba(30, 32, 37, .12); }
@@ -373,7 +382,7 @@ html { scroll-behavior: smooth; }
 a { transition: color .12s; }
 .table tbody tr { transition: background-color .12s; }
 .table tbody tr:hover > td { background: #f8f9fc; }
-.table td a:hover { color: var(--primary-text) !important; }
+.table td a:where(:not(.btn)):hover { color: var(--primary-text) !important; }   /* buttons keep their own colour */
 .card { transition: box-shadow .2s var(--ease); }
 a.card:hover, .card.hoverable:hover { box-shadow: 0 6px 16px -6px rgba(30, 32, 37, .2); }
 .svc-card .btn { margin-top: auto; }
@@ -417,6 +426,7 @@ a.card:hover, .card.hoverable:hover { box-shadow: 0 6px 16px -6px rgba(30, 32, 3
 /* empty states */
 .empty-state { text-align: center; padding: 2.2rem 1rem; color: var(--muted); }
 .empty-state i { font-size: 2rem; color: #c3cad6; display: block; margin-bottom: .4rem; }
+.empty-state .btn i { font-size: inherit; color: inherit; margin-bottom: 0; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
@@ -479,6 +489,14 @@ a.card:hover, .card.hoverable:hover { box-shadow: 0 6px 16px -6px rgba(30, 32, 3
 .match-stack { display: inline-flex; }
 .match-stack span + span { margin-left: -8px; }
 .match-stack .avatar { box-shadow: 0 0 0 2px #fff; }
+.ff-modal .assign-search { width: 100%; height: 40px; }
+.assign-search button { flex: none; width: 32px; height: 32px; margin-right: -6px; border: 0; background: none; color: var(--muted); }
+/* one line on every laptop: the names' side gives way, the buttons never wrap */
+.assign-picked { display: flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; }
+.ff-modal .assign-foot { flex-wrap: nowrap; } .assign-foot > .btn { flex: none; white-space: nowrap; }
+.assign-more { align-self: center; padding-left: 14px; font-size: .75rem; font-weight: 600; color: var(--muted); }
+@media (min-width: 768px) and (max-width: 991.98px) { .ff-modal .modal-lg { max-width: min(800px, 100vw - 48px); } }
+@media (max-width: 767.98px) { .assign-picked .match-stack { display: none; } .ff-modal .modal-footer.assign-foot .btn { flex: none; min-height: 44px; padding: .4rem 1rem; font-size: .875rem; border-radius: 10px; } }   /* phones: the count and the button */
 @media (max-width: 576px) { .match { grid-template-columns: auto auto 1fr; } .match-score { grid-column: 1 / -1; border-left: 0; padding-left: 0; display: flex; align-items: center; gap: 8px; } }
 
 /* ---------- request tables (polished) ---------- */
@@ -1449,7 +1467,7 @@ tr:hover .client-tile { transform: scale(1.08) rotate(-4deg); }
 .cl-count { font-size: .8125rem; color: var(--vx-text); white-space: nowrap; }
 .cl-count b { font-size: 1.05rem; color: var(--vx-heading); margin-right: 2px; }
 .cl-rating { white-space: nowrap; }
-.cl-rating > span { font-weight: 600; color: var(--vx-heading); margin-left: 4px; font-size: .8125rem; }
+.cl-rating > span:not(.stars) { font-weight: 600; color: var(--vx-heading); margin-left: 4px; font-size: .8125rem; }
 .app-note { margin-top: 6px; font-size: .72rem; color: var(--vx-muted); max-width: 260px; }
 .app-note i { margin-right: 5px; }
 .client-sub i { margin-right: 4px; }
@@ -1667,6 +1685,30 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
 .ff-modal .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ff-modal .modal-header .btn-close { margin-left: auto; flex-shrink: 0; }
 
+/* Pop-ups never grow past the screen: the middle scrolls, the title and the buttons always stay visible.
+   (The form sits between .modal-content and .modal-body, so it has to pass the height limit on.) */
+.ff-modal .modal-content > form:not(.app-list) { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+.ff-modal :is(.modal-header, .modal-footer), .ff-modal .modal-content::before { flex-shrink: 0; }
+.ff-modal .modal-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+@media (min-width: 768px) {
+  .ff-modal .modal-dialog { --bs-modal-margin: clamp(12px, 4vh, 40px); margin-top: var(--bs-modal-margin); margin-bottom: var(--bs-modal-margin); }
+}
+/* short laptop screens (13-14 inch, Windows display scaling 125-150%): less empty space, so more of the form fits */
+@media (min-width: 768px) and (max-height: 800px) {
+  .ff-modal .modal-header { padding: .8rem 1.25rem .6rem; }
+  .ff-modal .modal-title { font-size: 1.05rem; }
+  .ff-modal .modal-body { padding: .4rem 1.25rem .9rem; }
+  .ff-modal .modal-footer { padding: .65rem 1.25rem; }
+  .ff-modal .form-label { margin-bottom: .25rem; }
+  .ff-modal .modal-body .mb-3 { margin-bottom: .7rem !important; }
+  .ff-modal .modal-body .row.g-3 { --bs-gutter-y: .7rem; }
+  .ff-modal textarea.form-control { min-height: 64px; }
+  .ff-modal .urg-opt { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 8px 10px; }
+  .ff-modal .urg-opt .urg-ic { grid-row: 1 / span 2; margin-bottom: 0; }
+  .ff-modal .urg-opt .urg-ok { top: -8px; right: -8px; line-height: 1; border-radius: 50%; background: var(--bs-body-bg, #fff); }   /* on the corner: next to the name there is no room */
+  .ff-modal .urg-opt .urg-name { align-self: end; } .ff-modal .urg-opt .urg-time { align-self: start; }
+}
+
 /* ---------- styled drop-down (replaces the browser's own menu) ---------- */
 .ffs { position: relative; display: block; width: 100%; }
 .ffs-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: .45rem .85rem; text-align: left; font-size: .875rem; color: var(--vx-heading);
@@ -1821,7 +1863,7 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
   --bs-primary: #1d6fb8; --bs-primary-rgb: 29, 111, 184; --bs-link-color-rgb: 125, 187, 242; --bs-link-hover-color-rgb: 164, 208, 247;
 }
 [data-bs-theme=dark] body { background: var(--d-canvas); color: var(--d-text); }
-[data-bs-theme=dark] a:hover { color: #a4d0f7; }
+[data-bs-theme=dark] a:where(:not(.btn)):hover { color: #a4d0f7; }
 
 /* --- surfaces --- */
 [data-bs-theme=dark] :is(.card, .svc-card, .ff-sidebar, .nf-card, .vx-auth-panel, .vx-auth-inner, .vx-auth-card, .vx-basic-card, .vx-misc-art) { background-color: var(--d-surface); }
@@ -1989,7 +2031,7 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
 @media screen { [data-bs-theme=dark] { --app-surface: var(--d-surface); --app-line: var(--d-line); } }
 
 /* shared pieces */
-.sheet-back { display: none; }
+.sheet-back, .sheet-grab { display: none; }
 .app-items, .app-list { list-style: none; margin: 0; padding: 0; }
 .app-item { position: relative; display: flex; gap: 12px; padding: 14px 16px; border-top: 1px solid var(--app-line); }
 .app-item:first-child { border-top: 0; }
@@ -2084,7 +2126,7 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
   .app-title { display: flex; align-items: center; min-width: 0; }
   .app-title h1 { margin: 0; font-size: 1.15rem; font-weight: 600; color: var(--vx-heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .app-title.brand, .app-title.brand:hover { font-size: .98rem; gap: 8px; color: var(--vx-heading); }
-  .ff-topbar > .icon-btn { margin-left: auto; } .ff-topbar > .icon-btn:not(.d-none) ~ .ms-auto { margin-left: 0 !important; } .app-title .brand-mark { width: 30px; height: 30px; } .app-title .brand-mark img { width: 100%; height: 100%; object-fit: contain; }
+  .ff-topbar > .icon-btn { margin-left: auto; } .ff-topbar > .icon-btn.d-md-none:not(.d-none) ~ .ms-auto { margin-left: 0 !important; } /* only when the search icon is there to push right (engineers have none) */ .app-title .brand-mark { width: 30px; height: 30px; } .app-title .brand-mark img { width: 100%; height: 100%; object-fit: contain; }
   .app-back { margin: 0 2px 0 -10px; font-size: 1.15rem; }
   .ff-topbar .icon-btn { width: 44px; height: 44px; }
   .ff-topbar .icon-btn .dot { top: 2px; right: 1px; }
@@ -2123,12 +2165,14 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
   .job-cols { display: flex; flex-direction: column; margin: 0; }
   .job-cols > * { display: contents; }
   .job-cols > * > * { order: 5; width: 100%; margin: 0 0 12px !important; }
-  .job-cols .o-steps { order: 1; } .job-cols .o-actions { order: 2; } .job-cols .o-site { order: 2; } .job-cols .o-report { order: 3; } .job-cols .o-details { order: 4; } .job-cols .o-team { order: 5; } .job-cols .o-chat { order: 6; } .job-cols .o-log { order: 7; } .job-cols .o-last { order: 8; }
+  .job-cols .o-steps { order: 1; } .job-cols .o-actions { order: 2; } .job-cols .o-site { order: 2; } .job-cols :is(.o-report, .o-review) { order: 3; } .job-cols .o-details { order: 4; } .job-cols .o-team { order: 5; } .job-cols .o-chat { order: 6; } .job-cols .o-log { order: 7; } .job-cols .o-last { order: 8; }
   .job-hero .job-back { display: none; }
 
   /* messages and notifications open as sheets */
   .ff-topbar .ff-dropdown { position: static; }
   .ff-topbar .notif-menu { position: fixed; inset: auto 0 0 !important; width: auto; max-height: 85dvh; display: flex; flex-direction: column; margin: 0; border: 0; border-radius: 20px 20px 0 0; overflow: hidden; padding-bottom: var(--safe-b); animation: appSheet .28s cubic-bezier(.2, .8, .2, 1); }
+  .notif-head { position: relative; flex-shrink: 0; padding-top: 24px !important; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .notif-head .sheet-grab { display: block; position: absolute; top: 9px; left: 50%; width: 40px; height: 4px; margin-left: -20px; padding: 0; border-radius: 99px; background: rgba(255, 255, 255, .55); } .notif-head .sheet-grab::before { display: none !important; }
   .ff-topbar .notif-list { max-height: none; flex: 1; overflow: auto; overscroll-behavior: contain; }
   .ff-topbar:has(.notif-menu) { z-index: 1040; }
   .sheet-back { display: block; position: fixed; inset: 0; background: rgba(20, 18, 30, .5); animation: vxFade .2s; }
@@ -2200,7 +2244,9 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
   .ff-modal { display: flex !important; align-items: flex-end; overflow: hidden; backdrop-filter: none; animation: vxFade .2s; }
   .ff-modal .modal-dialog, .ff-modal .modal-dialog.modal-confirm { width: 100%; max-width: none; height: auto; max-height: calc(100dvh - var(--safe-t) - 24px); min-height: 0; margin: 0; display: flex; animation: appSheet .3s cubic-bezier(.2, .8, .2, 1); }
   .ff-modal .modal-content { display: flex; flex-direction: column; max-height: inherit; border-radius: 20px 20px 0 0; }
-  .ff-modal .modal-content::before { height: 4px; width: 40px; margin: 10px auto 0; flex-shrink: 0; border-radius: 99px; background: #cfcdd6; }
+  .ff-modal .modal-content::before { display: none; }
+  .sheet-grab { display: block; flex-shrink: 0; padding: 10px 0 0; } .sheet-grab::before { content: ''; display: block; height: 4px; width: 40px; margin: 0 auto; border-radius: 99px; background: #cfcdd6; }
+  .sheet-grab, .ff-modal .modal-header { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
   .ff-modal form:not(.app-list) { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow: hidden; }
   .ff-modal .modal-header { flex-shrink: 0; padding: 10px 16px 12px; } .ff-modal .modal-header .btn-close { width: 40px; height: 40px; border-radius: 50%; }
   .ff-modal .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 16px; }
@@ -2224,6 +2270,99 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
   .cr-signoff .btn { white-space: nowrap; }
   .star-input label { font-size: 2.6rem; }
 }
-@media screen and (max-width: 767.98px) { [data-bs-theme=dark] .ff-modal .modal-content::before { background: var(--d-line-strong); } }
+@media screen and (max-width: 767.98px) { [data-bs-theme=dark] .sheet-grab::before { background: var(--d-line-strong); } }
 @media print { .app-tabs, .app-install, .app-offline, .app-items, .app-title { display: none !important; } .ff-content .table-responsive.d-none { display: block !important; } .card.app-actions { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { .ff-modal, .ff-modal .modal-dialog, .ff-topbar .notif-menu, .skel * { animation: none !important; } }
+
+/* ---------- LAPTOP SCREENS (13-15 inch, and Windows display scaling of 125-150%) ----------
+   Such a laptop shows a page about 1280 x 585 to 1536 x 730, far less than a 16 inch Mac. */
+@media (min-width: 992px) and (max-width: 1799.98px) {
+  /* tables: text wraps instead of pushing the last columns (and their buttons) off the screen */
+  .ff-content .table > :not(caption) > * > * { padding: .7rem .5rem; }
+  .ff-content .table > :not(caption) > * > *:first-child { padding-left: 1rem; }
+  .ff-content .table > :not(caption) > * > *:last-child { padding-right: 1rem; }
+  .ff-content .table thead th { font-size: .7rem; letter-spacing: .02em; }
+  .ff-content .table :is(.client-name, .client-sub, .received, .received-time, .cr-finding, .plant-chip, .ub-name) { white-space: normal; }
+  .ff-content .table :is(.received-date, .btn, .st, .urg, .cl-count) { white-space: nowrap; }
+  .ff-content .table .plant-chip { border-radius: .5rem; line-height: 1.3; }
+  .ff-content .table .cr-finding { border-radius: .5rem; line-height: 1.3; }
+  .ff-content .table .client-sub { max-width: 170px; }
+  .ff-content .table .req-cell { min-width: 150px; gap: 9px; }
+  .ff-content .table .client-cell { min-width: 120px; }
+  .ff-content .table .cr-progress { min-width: 90px; }
+  .ff-content .table .cl-links a { max-width: 170px; }
+}
+/* whatever the width, the button at the end of a row stays in view */
+@media (min-width: 768px) {
+  .ff-content .table-responsive .table tbody td:last-child:has(.btn) { position: sticky; right: 0; z-index: 1; background: #fff; }
+  .ff-content .table-responsive .table tbody .urg-row-Emergency > td:last-child:has(.btn) { background: #fff9f9; }
+  [data-bs-theme=dark] .ff-content .table-responsive .table tbody td:last-child:has(.btn) { background: var(--d-surface); }
+}
+/* sign-in and "Request client access" fit without scrolling on short screens */
+@media (min-width: 1200px) and (max-height: 760px) {
+  .vx-auth { padding: 4rem 1.5rem 1rem; }
+  .vx-auth > .vx-auth-logo { top: 1rem; }
+  .vx-auth-inner { padding: 1.1rem 2.25rem .9rem 1.75rem; }
+  .vx-auth-title { font-size: 1.3rem; margin: .6rem 0 .2rem; }
+  .vx-auth-inner .auth-lead { margin-bottom: .75rem; font-size: .875rem; }
+  .vx-auth-inner .mb-3 { margin-bottom: .65rem !important; }
+  .vx-auth-inner .auth-submit { height: 40px; }
+  .vx-auth-inner .auth-or { margin: .7rem 0 .55rem; }
+  .vx-auth-foot { margin-top: .8rem; }
+  .vx-auth-photo.auth-side { min-height: 380px; } .vx-auth-art { padding: 1rem; }
+  .vx-back-scroll { padding: .9rem 1.75rem; }
+  .vx-back-head { margin-bottom: .4rem; }
+  .vx-back-lead { font-size: .8125rem; margin-bottom: .4rem; }
+  .vx-back-section { margin: .3rem 0; }
+  .vx-face-back .row.g-2 { --bs-gutter-y: .45rem; }
+  .vx-face-back .form-label { font-size: .72rem; margin-bottom: .15rem; }
+  .vx-face-back :is(.form-control, .ffs-btn) { height: 34px; min-height: 34px; font-size: .8125rem; }
+  .vx-back-submit { height: 38px; margin-top: .4rem !important; }
+}
+/* small laptops: a slimmer sidebar gives the page more room */
+@media (min-width: 992px) and (max-width: 1399.98px) {
+  body:not(.sidebar-collapsed) .ff-sidebar { width: 224px; }
+  body:not(.sidebar-collapsed) .ff-main { margin-left: 224px; }
+  body:not(.sidebar-collapsed) .ff-sidebar .ff-brand { padding-left: .9rem; }
+  body:not(.sidebar-collapsed) .ff-sidebar .brand { font-size: 1rem; gap: 6px; } body:not(.sidebar-collapsed) .ff-sidebar .brand img { height: 34px; width: auto; }
+  body:not(.sidebar-collapsed) .ff-sidebar nav a { font-size: .855rem; gap: 9px; padding-left: .8rem; padding-right: .6rem; }
+  .ff-content .table > :not(caption) > * > * { padding: .65rem .42rem; }
+  .wf-wrap { gap: 14px; } .wf-donut { width: 124px; } .wf-legend { min-width: 0; }
+}
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  body:not(.sidebar-collapsed) .ff-sidebar { width: 208px; }
+  body:not(.sidebar-collapsed) .ff-main { margin-left: 208px; }
+  body:not(.sidebar-collapsed) .ff-sidebar .brand { font-size: .9rem; }
+  .ff-content .table > :not(caption) > * > * { padding: .6rem .35rem; }
+  .ff-content .table thead th { font-size: .64rem; letter-spacing: 0; white-space: normal; }
+  .ff-content .table .req-cell { min-width: 120px; } .ff-content .table .client-cell { min-width: 96px; }
+  .ff-content .table .client-tile, .ff-content .table .req-logo { display: none; }
+  .ff-content .table .client-sub, .ff-content .table .cl-links a { max-width: 120px; }
+  .ff-content .table .btn { padding: .3rem .5rem; font-size: .72rem; }
+}
+
+/* ---------- client review on a finished request ---------- */
+.review-ico { color: var(--star); }
+.review-score { display: flex; align-items: center; gap: 14px; }
+.review-score > b { font-size: 2rem; line-height: 1; color: var(--vx-heading); } .review-score small { font-size: 1rem; font-weight: 500; color: var(--vx-muted); }
+.review-score .stars { font-size: 1.15rem; line-height: 1.2; }
+.review-text { margin: 14px 0 0; padding: 10px 14px; border-left: 3px solid var(--star); border-radius: .375rem; background: rgba(var(--vx-primary-rgb), .04); font-size: .9375rem; white-space: pre-line; overflow-wrap: anywhere; }
+.rv-cell { min-width: 0; }
+.rv-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 260px; margin-top: 2px; font-size: .78rem; line-height: 1.4; color: var(--vx-muted); overflow-wrap: anywhere; }
+.app-item-line .rv-text { max-width: none; }
+@media (min-width: 992px) and (max-width: 1199.98px) { .rv-text { max-width: 150px; } }
+[data-bs-theme=dark] .review-score > b { color: var(--d-heading); }
+
+/* ---------- PRINTING ----------
+   Paper counts as a small screen, so the phone rules restart the fade-in effects and the page would be captured while still invisible. */
+@media print {
+  html body *:not(#_), html body *:not(#_)::before, html body *:not(#_)::after { animation: none !important; transition: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  :root, [data-bs-theme=dark] { color-scheme: light !important; }
+  html, body, .ff-main, main, .ff-content { background: #fff !important; }
+  .card { height: auto !important; } .card .rp-trades { max-height: none; overflow: visible; }   /* every row, not a scrolling list */
+  .rp-trades li, .rp-urg li, tr { break-inside: avoid; }
+  .ff-content .job-cols { display: block !important; }   /* flex would push the whole request to page 2 */
+  .card canvas { max-width: 100% !important; margin: 0 auto; }
+  .card-header a { display: none; }   /* links do nothing on paper */
+}

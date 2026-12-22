@@ -3,9 +3,9 @@ import { Fragment } from 'react';
 import Link from 'next/link';
 import { saveService } from '@/actions/catalog';
 import { adminSetStatus, cancelRequest, rateRequest } from '@/actions/portal';
-import { STATUS, OPEN, ago, fmtDate, fmtDT, certState, photoUrl, type Viewer } from '@/lib/format';
+import { STATUS, OPEN, ago, fmtDate, fmtDT, certState, halfHours, photoUrl, workTime, type Viewer } from '@/lib/format';
 import type { RequestDetail } from '@/lib/queries';
-import { Avatar, Card, Chip, JobHero, SlaChip, Stars, StatusBadge, Stepper, Urgency, RatingText } from './ui';
+import { Avatar, Card, Chip, JobHero, SlaChip, Stars, StatusBadge, Stepper, Urgency, RatingText, Opt, Req } from './ui';
 import { ActionButton, ModalForm } from './interactive';
 import { ServiceScope } from './request-fields';
 import { Chat } from './chat';
@@ -21,14 +21,17 @@ export function FileChips({ files }: { files: RequestDetail['files'] }) {
     : <span key={f.id} className="chip" title="Sample file name from the demo data"><i className="bi bi-paperclip" />{f.filename}</span>)}</div>;
 }
 
-export function ReportCard({ r }: { r: RequestDetail }) {
+/** `staff`: also shows the office the hours the app counted, marked when the engineer's number is more than half an hour off. */
+export function ReportCard({ r, staff }: { r: RequestDetail; staff?: boolean }) {
   if (!r.report) return null;
+  const done = workTime(r.history), counted = staff && done ? halfHours(done) : null;
   const photos = r.files.filter(f => f.kind === 'report');
   return (
     <Card className="mb-3 o-report" title={<span><i className="bi bi-file-earmark-check text-success" /> Job report</span>}>
       <p className="fs-6">{r.report.work}</p>
       <div className="row small g-2 mb-2">
-        <div className="col-sm-4"><span className="text-muted">Hours worked</span><br /><b>{r.report.hours}</b></div>
+        <div className="col-sm-4"><span className="text-muted">Hours worked</span><br /><b>{r.report.hours}</b>
+          {counted !== null && <div className={Math.abs(r.report.hours - counted) > 0.5 ? 'text-danger fw-semibold' : 'text-muted'}>Counted by the app: {counted}</div>}</div>
         <div className="col-sm-4"><span className="text-muted">Parts used</span><br /><b>{r.report.parts || '—'}</b></div>
         <div className="col-sm-4"><span className="text-muted">Submitted</span><br /><b>{fmtDT(r.report.at)}</b></div>
       </div>
@@ -39,7 +42,23 @@ export function ReportCard({ r }: { r: RequestDetail }) {
       <div className="d-flex align-items-end gap-3 mt-2"><div><div className="small text-muted">Client representative</div><b>{r.report.signedBy}</b></div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {r.report.signature ? <img src={r.report.signature} alt="signature" className="sig-img" style={{ height: 60, borderBottom: '1px solid #ccc' }} /> : <span className="small text-muted fst-italic">signed on device</span>}</div>
-      {r.rating && <><hr /><div><Stars value={r.rating} /> <b>{r.rating}/5</b> {r.ratingComment && <span className="text-muted">“{r.ratingComment}”</span>}</div></>}
+    </Card>
+  );
+}
+
+const RATING_WORD = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
+
+/** The client's stars and comment, shown once the work is done. */
+export function ReviewCard({ r, role }: { r: RequestDetail; role: Viewer['role'] }) {
+  if (!['completed', 'closed'].includes(r.status)) return null;
+  const closed = r.history.filter(h => h.status === 'closed').at(-1);
+  return (
+    <Card className="mb-3 o-review" title={<span><i className="bi bi-star-fill review-ico" /> {role === 'client' ? 'Your review' : 'Client review'}</span>}>
+      {r.rating ? <>
+        <div className="review-score"><b>{r.rating}<small>/5</small></b><div><Stars value={r.rating} /><div className="small text-muted">{RATING_WORD[r.rating]}</div></div></div>
+        {r.ratingComment ? <blockquote className="review-text">{r.ratingComment}</blockquote> : <p className="small text-muted mb-0">No comment was written.</p>}
+        <div className="small text-muted mt-2">{closed ? <><b>{closed.by}</b>, {r.client.name} · {fmtDT(closed.at)}</> : r.client.name}</div>
+      </> : <div className="small text-muted">{r.status === 'closed' ? 'This job was closed without a review.' : role === 'client' ? 'Confirm the job to leave your rating and comment.' : 'Waiting for the client to confirm the job and leave a review.'}</div>}
     </Card>
   );
 }
@@ -89,8 +108,10 @@ export function RequestDetailView({ r, viewer, employees, categories }: {
       <ModalForm key="rate" trigger={<><i className="bi bi-check2-circle" /> Confirm job done & rate</>} triggerClass="btn btn-success w-100 mb-2" title="Confirm & rate the work" action={rateRequest} submitLabel="Confirm & close job" submitClass="btn-success">
         <input type="hidden" name="id" value={r.id} />
         <p className="text-center">Was <b>{r.title}</b> completed to your satisfaction?</p>
+        <div className="form-label text-center mb-0">Your rating<Req /></div>
         <div className="star-input mb-3">{[5, 4, 3, 2, 1].map(n => <Fragment key={n}><input type="radio" name="rating" id={`st${n}`} value={n} defaultChecked={n === 5} /><label htmlFor={`st${n}`}>★</label></Fragment>)}</div>
-        <textarea className="form-control" name="comment" rows={2} placeholder="Any comments for the team? (optional)" />
+        <label className="form-label" htmlFor="rate-comment">Comments for the team<Opt /></label>
+        <textarea className="form-control" id="rate-comment" name="comment" rows={2} placeholder="e.g. Quick and tidy work" />
       </ModalForm>);
     if (['new', 'review'].includes(r.status)) actions.push(<CancelRequestButton key="cancel" requestId={r.id} code={r.code} />);
   } else {
@@ -101,9 +122,9 @@ export function RequestDetailView({ r, viewer, employees, categories }: {
     if (r.custom && ['new', 'review'].includes(r.status)) actions.push(
       <ModalForm key="conv" trigger={<><i className="bi bi-plus-square" /> Add as a catalog service</>} triggerClass="btn btn-outline-primary w-100 mb-2" title="Add as a catalog service" action={saveService.bind(null, null)} submitLabel="Add service">
         <p className="small text-muted">Turn this custom request into a standard service, so other clients can request it directly.</p>
-        <div className="mb-3"><label className="form-label">Category</label><Select name="cat" defaultValue={r.category?.id ?? categories[0]?.id} options={categories.map(c => ({ value: c.id, label: c.name, cat: c.id }))} /></div>
-        <div className="mb-3"><label className="form-label">Service name</label><input className="form-control" name="name" defaultValue={r.title} required /></div>
-        <div><label className="form-label">Short description</label><textarea className="form-control" name="desc" rows={2} defaultValue={r.description.slice(0, 300)} maxLength={300} required /></div>
+        <div className="mb-3"><label className="form-label">Category<Req /></label><Select name="cat" defaultValue={r.category?.id ?? categories[0]?.id} options={categories.map(c => ({ value: c.id, label: c.name, cat: c.id }))} /></div>
+        <div className="mb-3"><label className="form-label">Service name<Req /></label><input className="form-control" name="name" defaultValue={r.title} required /></div>
+        <div><label className="form-label">Short description<Req /></label><textarea className="form-control" name="desc" rows={2} defaultValue={r.description.slice(0, 300)} maxLength={300} required /></div>
       </ModalForm>);
     if (r.status === 'on_hold') actions.push(<ActionButton key="res" className="btn btn-outline-primary w-100 mb-2" action={adminSetStatus.bind(null, r.id, 'resume')}>Resume job</ActionButton>);
     if (r.status === 'completed') actions.push(<ActionButton key="close" className="btn btn-outline-success w-100 mb-2" action={adminSetStatus.bind(null, r.id, 'close')}>Close on client&apos;s behalf</ActionButton>);
@@ -120,18 +141,21 @@ export function RequestDetailView({ r, viewer, employees, categories }: {
         <div className="col-xl-8">
           <div className="card mb-3 o-steps"><div className="card-body"><Stepper status={r.status} /></div></div>
           <Card className="mb-3 o-details" title="Request details">
-            <div className="row g-3 small">
-              <div className="col-sm-6"><span className="text-muted">Client</span><br /><b>{r.client.name}</b> · {r.clientFull.contactName} <a href={`tel:${r.clientFull.phone}`}>{r.clientFull.phone}</a></div>
-              <div className="col-sm-6"><span className="text-muted">Plant</span><br /><b>{r.plant.name}</b><br />{r.plant.address}</div>
+            {/* every row uses the same three columns, so the fields line up */}
+            <div className="row g-3 small rd-grid">
+              <div className="col-sm-4"><span className="text-muted">Client</span><br /><b>{r.client.name}</b><br />{r.clientFull.contactName} · <a href={`tel:${r.clientFull.phone}`}>{r.clientFull.phone}</a></div>
+              <div className="col-sm-4"><span className="text-muted">Plant</span><br /><b>{r.plant.name}</b><br />{r.plant.address}</div>
               <div className="col-sm-4"><span className="text-muted">Trade</span><br /><b>{r.category?.name ?? 'Not set'}</b></div>
               <div className="col-sm-4"><span className="text-muted">Preferred date</span><br /><b>{fmtDate(r.preferredDate)}</b></div>
               <div className="col-sm-4"><span className="text-muted">People needed</span><br /><b>{r.people}</b></div>
+              <div className="col-sm-4"><span className="text-muted">Received</span><br /><b>{fmtDate(r.createdAt)}</b><br />{ago(r.createdAt)}</div>
               <div className="col-12"><span className="text-muted">Description</span><p className="mb-0 fs-6">{r.description}</p></div>
               {r.scope && <div className="col-12 svc-scope-cell"><ServiceScope s={r.scope} staff={role === 'admin'} /></div>}
               <div className="col-12"><FileChips files={r.files.filter(f => f.kind === 'request')} /></div>
             </div>
           </Card>
-          <ReportCard r={r} />
+          <ReportCard r={r} staff={role === 'admin'} />
+          <ReviewCard r={r} role={role} />
           <Messages r={r} viewer={viewer} />
         </div>
         <div className="col-xl-4">

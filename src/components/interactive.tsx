@@ -1,6 +1,6 @@
 'use client';
 /* Client-side interactive components: modals, toasts, menus, live refresh, signature pad and sign-in form. */
-import { createContext, useActionState, useCallback, useContext, useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from 'react';
+import { createContext, useActionState, useCallback, useContext, useEffect, useOptimistic, useRef, useState, useTransition, type PointerEvent as DragEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { usePathname, useRouter } from 'next/navigation';
@@ -8,9 +8,10 @@ import { login, type LoginState } from '@/actions/auth';
 import type { Result } from '@/actions/portal';
 import { CITIES, ago, initials, parseCode, type Role } from '@/lib/format';
 import { shrinkImages } from '@/lib/shrink-images';
+import { GmailInput, NameInput, PhoneInput } from './fields';
 import { reachable, send } from './online';
 import { Select } from './select';
-import { Avatar, Brand } from './ui';
+import { Avatar, Brand, Opt, Req } from './ui';
 
 /* ---------- toasts ---------- */
 type Toast = { id: number; text: string; error?: boolean };
@@ -69,19 +70,19 @@ export function FlipCard({ front, action }: { front: ReactNode; action: (fd: For
                   <fieldset disabled={!flipped || pending}>
                     <div className="vx-back-section"><i className="bi bi-buildings" /> Company</div>
                     <div className="row g-2 mb-2">
-                      <div className="col-md-4"><label className="form-label">Company name *</label><input className="form-control" name="companyName" required placeholder="e.g. GreenField Foods" /></div>
-                      <div className="col-md-4"><label className="form-label">Industry</label><input className="form-control" name="industry" placeholder="e.g. Food processing" /></div>
-                      <div className="col-md-4"><label className="form-label">Your name *</label><input className="form-control" name="contactName" required placeholder="Full name" /></div>
-                      <div className="col-md-4"><label className="form-label">Your role</label><input className="form-control" name="contactRole" placeholder="e.g. Maintenance Manager" /></div>
-                      <div className="col-md-4"><label className="form-label">Work email *</label><input className="form-control" type="email" name="email" required placeholder="you@company.com" /></div>
-                      <div className="col-md-4"><label className="form-label">Phone *</label><input className="form-control" name="phone" required placeholder="+92 300 0000000" /></div>
+                      <div className="col-md-4"><label className="form-label">Company name<Req /></label><input className="form-control" name="companyName" required placeholder="e.g. GreenField Foods" /></div>
+                      <div className="col-md-4"><label className="form-label">Industry<Opt /></label><input className="form-control" name="industry" placeholder="e.g. Food processing" /></div>
+                      <div className="col-md-4"><label className="form-label">Your name<Req /></label><NameInput name="contactName" required placeholder="Full name" /></div>
+                      <div className="col-md-4"><label className="form-label">Your role<Opt /></label><input className="form-control" name="contactRole" placeholder="e.g. Maintenance Manager" /></div>
+                      <div className="col-md-4"><label className="form-label">Email<Req /></label><GmailInput name="email" required /></div>
+                      <div className="col-md-4"><label className="form-label">Phone<Req /></label><PhoneInput name="phone" required /></div>
                     </div>
                     <div className="vx-back-section"><i className="bi bi-geo-alt" /> Plant location</div>
                     <div className="row g-2 mb-2">
-                      <div className="col-md-4"><label className="form-label">Plant name *</label><input className="form-control" name="plantName" required placeholder="e.g. Karachi Processing Plant" /></div>
-                      <div className="col-md-3"><label className="form-label">City *</label><Select name="plantCity" options={CITIES.map(c => ({ value: c, label: c, icon: 'bi-geo-alt' }))} defaultValue="Karachi" /></div>
-                      <div className="col-md-5"><label className="form-label">Plant address *</label><input className="form-control" name="plantAddress" required placeholder="Street, industrial area" /></div>
-                      <div className="col-12"><label className="form-label">Anything else? (optional)</label><input className="form-control" name="notes" maxLength={1000} placeholder="Services you need, number of sites…" /></div>
+                      <div className="col-md-4"><label className="form-label">Plant name<Req /></label><input className="form-control" name="plantName" required placeholder="e.g. Karachi Processing Plant" /></div>
+                      <div className="col-md-3"><label className="form-label">City<Req /></label><Select name="plantCity" options={CITIES.map(c => ({ value: c, label: c, icon: 'bi-geo-alt' }))} defaultValue="Karachi" /></div>
+                      <div className="col-md-5"><label className="form-label">Plant address<Req /></label><input className="form-control" name="plantAddress" required placeholder="Street, industrial area" /></div>
+                      <div className="col-12"><label className="form-label">Anything else?<Opt /></label><input className="form-control" name="notes" maxLength={1000} placeholder="Services you need, number of sites…" /></div>
                     </div>
                     <button className="btn btn-primary w-100 mt-2 vx-back-submit">{pending ? <><span className="spinner-border spinner-border-sm" /> Sending…</> : <>Send request <i className="bi bi-send" /></>}</button>
                   </fieldset>
@@ -198,8 +199,49 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export const useToast = () => useContext(ToastCtx);
 
 /* ---------- modal ---------- */
+/** On phones a pop-up is a sheet: hold the line (or the title) at its top and pull it down to close it. */
+function useSheetDrag(onClose: () => void, phone = '(max-width: 767.98px)') {
+  const sheet = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; y: number; dy: number; lastY: number; lastT: number; speed: number } | null>(null);
+  const settle = (to: string) => {
+    const el = sheet.current;
+    if (el) { el.style.transition = 'transform .2s ease-out'; el.style.transform = to; }
+  };
+  const end = (e: DragEvent<HTMLElement>) => {
+    const d = drag.current, el = sheet.current;
+    if (!d || !el || d.id !== e.pointerId) return;
+    drag.current = null;
+    // far enough, or a quick flick down; a cancelled touch always goes back
+    const flick = d.speed > 0.5 && d.dy > 30 && e.timeStamp - d.lastT < 80;
+    if (e.type === 'pointerup' && (flick || d.dy > Math.min(160, el.offsetHeight * 0.35))) { settle('translateY(100%)'); setTimeout(onClose, 180); }
+    else settle('translateY(0)');
+  };
+  const grip = {
+    onPointerDown: (e: DragEvent<HTMLElement>) => {
+      const el = sheet.current;
+      if (!el || drag.current || e.button !== 0 || (e.target as HTMLElement).closest('button, a') || !matchMedia(phone).matches) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current = { id: e.pointerId, y: e.clientY, dy: 0, lastY: e.clientY, lastT: e.timeStamp, speed: 0 };
+      el.style.animation = 'none';
+      el.style.transition = 'none';
+    },
+    onPointerMove: (e: DragEvent<HTMLElement>) => {
+      const d = drag.current;
+      if (!d || !sheet.current || d.id !== e.pointerId) return;
+      d.speed = (e.clientY - d.lastY) / Math.max(1, e.timeStamp - d.lastT);
+      d.lastY = e.clientY; d.lastT = e.timeStamp;
+      d.dy = Math.max(0, e.clientY - d.y);
+      sheet.current.style.transform = `translateY(${d.dy}px)`;
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+  };
+  return { sheet, grip };
+}
+
 let openModals = 0;
 export function Modal({ title, onClose, size = '', children }: { title: ReactNode; onClose: () => void; size?: string; children: ReactNode }) {
+  const { sheet, grip } = useSheetDrag(onClose);
   useEffect(() => {
     openModals++;
     document.body.style.overflow = 'hidden';
@@ -213,9 +255,10 @@ export function Modal({ title, onClose, size = '', children }: { title: ReactNod
   // Rendered into <body> so a transformed ancestor (e.g. a card's hover lift) can never trap the fixed overlay.
   return createPortal(
     <div className="modal ff-modal" role="dialog" aria-modal="true" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div className={`modal-dialog modal-dialog-scrollable ${size}`}>
+      <div ref={sheet} className={`modal-dialog modal-dialog-scrollable ${size}`}>
         <div className="modal-content">
-          <div className="modal-header"><h5 className="modal-title fw-bold">{title}</h5><button type="button" className="btn-close" aria-label="Close" onClick={onClose} /></div>
+          <div className="sheet-grab" aria-hidden="true" {...grip} />
+          <div className="modal-header" {...grip}><h5 className="modal-title fw-bold">{title}</h5><button type="button" className="btn-close" aria-label="Close" onClick={onClose} /></div>
           {children}
         </div>
       </div>
@@ -363,14 +406,25 @@ export function useDropdown() {
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
   }, [open]);
-  return { open, setOpen, ref };
+  // on phones and small tablets the menu is a sheet too
+  const { sheet, grip } = useSheetDrag(() => setOpen(false), '(max-width: 991.98px)');
+  return { open, setOpen, ref, sheet, grip };
 }
 
 export type NotificationItem = { id: number; text: string; link: string; read: boolean; at: Date };
-export function Bell({ items, markRead }: { items: NotificationItem[]; markRead: () => Promise<Result> }) {
-  const { open, setOpen, ref } = useDropdown();
+export function Bell({ items: saved, markRead }: { items: NotificationItem[]; markRead: (id?: number) => Promise<Result> }) {
+  const { open, setOpen, ref, sheet, grip } = useDropdown();
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [, start] = useTransition();
+  // ids opened just now: the count drops at once, without waiting for the server
+  const [opened, setOpened] = useState<number[]>([]);
+  const items = saved.map(n => (opened.includes(n.id) ? { ...n, read: true } : n));
+  const openItem = (n: NotificationItem) => {
+    setOpen(false);
+    if (n.read) return;
+    setOpened(v => [...v, n.id]);
+    start(async () => { const r = await send(() => markRead(n.id)); if (r?.error) setOpened(v => v.filter(id => id !== n.id)); });
+  };
   const unread = items.filter(n => !n.read).length;
   const list = tab === 'all' ? items : items.filter(n => !n.read);
   const icon = (t: string) => (/emergency/i.test(t) ? ['bi-exclamation-octagon', 'var(--danger)'] : /complete|closed|rated/i.test(t) ? ['bi-check2-circle', 'var(--teal)'] : /assign|accepted|on the way|arrived/i.test(t) ? ['bi-person-check', 'var(--primary)'] : ['bi-bell', 'var(--warning)']);
@@ -379,19 +433,20 @@ export function Bell({ items, markRead }: { items: NotificationItem[]; markRead:
       <button type="button" className="icon-btn" title="Notifications" aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'} aria-expanded={open} onClick={() => setOpen(!open)}><i className="bi bi-bell" />{unread > 0 && <span className="dot">{unread}</span>}</button>
       {open && <div className="sheet-back" onClick={() => setOpen(false)} />}
       {open && (
-        <div className="dropdown-menu notif-menu">
-          <div className="notif-head">
+        <div className="dropdown-menu notif-menu" ref={sheet}>
+          <div className="notif-head" {...grip}>
+            <div className="sheet-grab" aria-hidden="true" />
             <div className="d-flex justify-content-between align-items-center"><h6 className="m-0 text-white">Notifications</h6><span className="badge bg-light text-dark">{unread} New</span></div>
             <div className="notif-tabs"><button type="button" className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>All ({items.length})</button><button type="button" className={tab === 'unread' ? 'on' : ''} onClick={() => setTab('unread')}>Unread ({unread})</button></div>
           </div>
           <div className="notif-list">
             {list.length ? list.map(n => { const [ic, col] = icon(n.text); return (
-              <Link key={n.id} href={n.link} className={`dropdown-item d-flex gap-3 ${n.read ? '' : 'unread'}`} onClick={() => setOpen(false)}>
+              <Link key={n.id} href={n.link} className={`dropdown-item d-flex gap-3 ${n.read ? '' : 'unread'}`} onClick={() => openItem(n)}>
                 <span className="notif-ic" style={{ color: col, background: `color-mix(in srgb, ${col} 14%, transparent)` }}><i className={`bi ${ic}`} /></span>
                 <span><span className="d-block text-dark">{n.text}</span><span className="small text-muted"><i className="bi bi-clock me-1" />{ago(n.at)}</span></span>
               </Link>); }) : <div className="p-4 text-center text-muted small"><i className="bi bi-bell-slash d-block fs-3 mb-2" />You&apos;re all caught up.</div>}
           </div>
-          {unread > 0 && <div className="p-2 border-top text-center"><button type="button" className="btn btn-sm btn-light w-100" onClick={() => start(async () => { await markRead(); })}><i className="bi bi-check2-all me-1" />Mark all as read</button></div>}
+          {unread > 0 && <div className="p-2 border-top text-center"><button type="button" className="btn btn-sm btn-light w-100" onClick={() => { setOpen(false); start(async () => { await markRead(); }); }}><i className="bi bi-check2-all me-1" />Mark all as read</button></div>}
         </div>
       )}
     </div>
@@ -610,10 +665,10 @@ export function LoginForm({ role, needsPassword, passwordOptional, demo, demoPas
     <>
       <form action={action} noValidate>
         <input type="hidden" name="role" value={role} />
-        <div className="mb-3"><label className="form-label fw-semibold" htmlFor="email">Email address</label>
+        <div className="mb-3"><label className="form-label fw-semibold" htmlFor="email">Email address<Req /></label>
           <div className="auth-input"><i className="bi bi-envelope" /><input type="email" className="form-control" id="email" name="email" placeholder="you@company.com" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></div></div>
         {showPassword && <>
-          <div className="mb-2"><div className="d-flex justify-content-between"><label className="form-label fw-semibold" htmlFor="pw">Password{passwordOptional ? <span className="text-muted fw-normal"> (if issued)</span> : null}</label><span className="small vx-forgot" title="Ask the system owner to reset it">Forgot password?</span></div>
+          <div className="mb-2"><div className="d-flex justify-content-between"><label className="form-label fw-semibold" htmlFor="pw">Password{passwordOptional ? <span className="text-muted fw-normal"> (if issued)</span> : <Req />}</label><span className="small vx-forgot" title="Ask the system owner to reset it">Forgot password?</span></div>
             <div className="auth-input"><i className="bi bi-lock" /><input type={show ? 'text' : 'password'} className="form-control" id="pw" name="password" placeholder={passwordOptional ? 'Optional for demo accounts' : 'Enter your password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required={needsPassword && !passwordOptional} />
               <button type="button" className="auth-eye" onClick={() => setShow(!show)} title={show ? 'Hide password' : 'Show password'}><i className={`bi ${show ? 'bi-eye-slash' : 'bi-eye'}`} /></button></div></div>
           {needsPassword && !passwordOptional && <div className="form-check mb-3 mt-3"><input className="form-check-input" type="checkbox" id="remember" defaultChecked /><label className="form-check-label" htmlFor="remember">Remember me</label></div>}

@@ -2,7 +2,7 @@
 /* Admin UI to approve/reject new-client signup requests. */
 import { approveClientApplication, rejectClientApplication, reissueSecurePasswordLink } from '@/actions/signup';
 import { ModalForm } from './interactive';
-import { ClientCell, ReceivedCell } from './ui';
+import { ClientCell, ReceivedCell, Req } from './ui';
 
 type App = {
   id: number;
@@ -67,11 +67,11 @@ export function ClientApplications({ items }: { items: App[] }) {
                         Set a password for <b>{a.companyName}</b>. We email <b>{a.email}</b> a secure link — they verify by code, then see the password once.
                       </p>
                       <div className="mb-3">
-                        <label className="form-label fw-semibold">Password</label>
+                        <label className="form-label fw-semibold">Password<Req /></label>
                         <input className="form-control" type="text" name="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" />
                       </div>
                       <div className="mb-0">
-                        <label className="form-label fw-semibold">Confirm password</label>
+                        <label className="form-label fw-semibold">Confirm password<Req /></label>
                         <input className="form-control" type="text" name="passwordConfirm" required minLength={8} autoComplete="new-password" placeholder="Type the same password again" />
                       </div>
                     </ModalForm>
@@ -83,7 +83,7 @@ export function ClientApplications({ items }: { items: App[] }) {
                       submitLabel="Reject"
                       submitClass="btn-danger"
                     >
-                      <label className="form-label">Reason (sent by email)</label>
+                      <label className="form-label">Reason (sent by email)<Req /></label>
                       <textarea className="form-control" name="reason" rows={3} required placeholder="e.g. Please contact sales first" />
                     </ModalForm>
                   </div>
@@ -101,11 +101,11 @@ export function ClientApplications({ items }: { items: App[] }) {
                       Sets a new password for <b>{a.companyName}</b> and emails <b>{a.email}</b> a fresh one-time link. Old links stop working.
                     </p>
                     <div className="mb-3">
-                      <label className="form-label fw-semibold">New password</label>
+                      <label className="form-label fw-semibold">New password<Req /></label>
                       <input className="form-control" type="text" name="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" />
                     </div>
                     <div className="mb-0">
-                      <label className="form-label fw-semibold">Confirm password</label>
+                      <label className="form-label fw-semibold">Confirm password<Req /></label>
                       <input className="form-control" type="text" name="passwordConfirm" required minLength={8} autoComplete="new-password" placeholder="Type the same password again" />
                     </div>
                   </ModalForm>

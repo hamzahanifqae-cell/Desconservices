@@ -195,3 +195,7 @@ export const Brand = () => (
     <span className="brand-text">Descon<b>services</b></span>
   </>
 );
+
+/* ---------- form labels: every field says whether it must be filled in ---------- */
+export const Req = () => <span className="lbl-req" title="Required" aria-hidden="true"> *</span>;
+export const Opt = () => <span className="lbl-opt"> (optional)</span>;
