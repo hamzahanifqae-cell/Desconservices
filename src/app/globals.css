@@ -1964,6 +1964,11 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
 [data-bs-theme=dark] .text-success { color: var(--teal) !important; }
 [data-bs-theme=dark] .text-danger { color: var(--danger) !important; }
 [data-bs-theme=dark] .text-warning { color: var(--warning) !important; }
+[data-bs-theme=dark] .text-info { color: var(--info) !important; }
+[data-bs-theme=dark] .cr-team .avatar { box-shadow: 0 0 0 2px var(--d-surface); }
+/* the company name: the real red on the white sign-in label, a lighter red on dark cards */
+[data-bs-theme=dark] :is(.vx-auth, .vx-misc) > .vx-auth-logo.brand span b { color: var(--logo-red); }
+[data-bs-theme=dark] .vx-auth-title b { color: #ff6b6f; }
 [data-bs-theme=dark] .alert-danger, [data-bs-theme=dark] .alert-danger :is(b, strong) { color: #ffb3b5; }
 [data-bs-theme=dark] .alert-danger { background: var(--danger-soft); }
 [data-bs-theme=dark] :is(.alert-warning, .wf-alert, .wf-alert:hover, .signoff-strip, .cr-signoff) { background: var(--warning-soft); border-color: #5c4527; color: #ffd09a; }
@@ -2374,6 +2379,62 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
 .app-item-line .rv-text { max-width: none; }
 @media (min-width: 992px) and (max-width: 1199.98px) { .rv-text { max-width: 150px; } }
 [data-bs-theme=dark] .review-score > b { color: var(--d-heading); }
+
+/* ---------- SCREEN-SIZE FIXES: long names, small phones and small laptops ---------- */
+.file-chips .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } .ff-modal .modal-body p { overflow-wrap: anywhere; }
+.cr-signoff > span { min-width: 0; } .cr-signoff .btn { flex-shrink: 0; }
+.rq-code { display: none; }
+.ff-sidebar nav a .nav-label { white-space: normal; line-height: 1.25; }   /* a long menu name takes two lines */
+/* tick boxes and circles: easy to see, with space before the text */
+.form-check:not(.form-switch) .form-check-input:not(:checked) { border-color: #7d7a8a; }
+[data-bs-theme=dark] .form-check:not(.form-switch) .form-check-input:not(:checked) { border-color: #a5a2b8; }
+.check-row { display: flex; align-items: flex-start; gap: 10px; min-height: 0; cursor: pointer; }
+.check-row .form-check-input { float: none; flex-shrink: 0; margin: 0; } .check-row .form-check-label { flex: 1; min-width: 0; }
+
+@media (max-width: 991.98px) {
+  /* signup requests: everything wraps inside the card, with one coloured edge per company */
+  .table-stack :is(.client-name, .client-sub, .cl-links a) { max-width: none; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .table-stack > tbody > .req-row > td:first-child { box-shadow: none !important; }
+  .table-stack > tbody > .req-row { box-shadow: inset 3px 0 0 #d6d4dc; } .table-stack > tbody > .req-row.cl-row-open { box-shadow: inset 3px 0 0 var(--primary); }
+}
+@media (max-width: 767.98px) {
+  /* pop-up buttons share the width by the length of their text */
+  .ff-modal .modal-footer:not(.assign-foot) .btn { flex: 2 0 auto; min-width: 0; padding-inline: 12px !important; } .ff-modal .modal-footer:not(.assign-foot) .btn-light { flex: 1 0 auto; }
+  .amc-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; } .amc-head > .chip { grid-column: 2; justify-self: start; margin: 0; }
+  .plant-chip { border-radius: .5rem; line-height: 1.35; } .amc-next .client-name { white-space: normal; }
+  .card-header > a { flex-shrink: 0; white-space: nowrap; }
+}
+@media (max-width: 374.98px) {
+  .app-title.brand, .app-title.brand:hover { font-size: .86rem; gap: 6px; } .app-title .brand-mark { width: 24px; height: 24px; }
+  .app-top-extra { margin-right: 0; } .app-top-extra .btn { padding: 0 9px; font-size: .75rem; }
+  .ff-modal .urg-opt { padding: 10px 8px; } .ff-modal .urg-name { font-size: .8rem; }
+  .team-row .chip { white-space: normal; }
+  .new-job-acts > .btn { padding-inline: 8px; }
+  .ff-modal .modal-footer:not(.assign-foot) .btn { padding-inline: 8px !important; font-size: .9rem; }
+  .ff-topbar:has(.app-top-extra > .btn) .app-title h1 { font-size: 1rem; } .ff-topbar:has(.app-top-extra > .btn) .icon-btn { width: 40px; }
+  .app-actions > .card-body > .btn { padding-inline: 8px; font-size: .92rem; white-space: nowrap; }
+  .ff-content .card .btn-sm { padding-inline: 10px; white-space: nowrap; }
+  .wk-totals { font-size: .75rem; white-space: nowrap; } .wk-totals li { gap: 5px; padding: 2px 7px; }
+}
+@media (max-width: 343.98px) { .app-title.brand:has(.brand-text) .brand-mark { display: none; } .ff-topbar:has(.app-top-extra > .btn) .app-title .brand-mark { display: block; } }   /* no room for the logo and the name together */
+
+@media (min-width: 992px) and (max-width: 1399.98px) {
+  body:not(.sidebar-collapsed) .ff-sidebar nav { padding-inline: .625rem; }
+  body:not(.sidebar-collapsed) .ff-sidebar-foot { padding-inline: .5rem; } body:not(.sidebar-collapsed) .user-block { gap: 8px; padding-inline: .5rem; }
+  .user-block .ub-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+  .rq-team { gap: 0 !important; } .rq-team > .avatar + .avatar { margin-left: -8px; } .rq-team > .avatar { box-shadow: 0 0 0 2px #fff; }
+  [data-bs-theme=dark] .rq-team > .avatar { box-shadow: 0 0 0 2px var(--d-surface); }
+}
+@media (min-width: 992px) and (max-width: 1299.98px) { .rq-id { display: none; } .rq-code { display: inline; font-weight: 600; } .ff-content .table .rq-id + :is(th, td) { padding-left: 1rem; }
+  .req-row > .rq-id + td { box-shadow: inset 3px 0 0 #d6d4dc; } .req-row.urg-row-Urgent > .rq-id + td { box-shadow: inset 3px 0 0 #ff9f43; } .req-row.urg-row-Emergency > .rq-id + td { box-shadow: inset 3px 0 0 #ff4c51; } }
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .ff-content .table :is(.st, .urg) { padding: .25rem .35rem; font-size: .62rem; letter-spacing: 0; }
+  .ff-content .table .cl-rating .stars-rest { display: none; } .ff-content .table .cl-count { white-space: normal; }
+  .ff-content .table .btn .bi-arrow-right { display: none; }
+  .ff-content .table .received-date { white-space: normal; } .ff-content .table .received-at { display: inline-block; margin-left: 0; }
+  .ff-content .table :is(.plant-chip, .cr-finding) i { display: none; } .ff-content .table > :not(caption) > * > * { padding-inline: .3rem; }
+  .ff-content .table .sla-clock { min-width: 64px; } .ff-content .table .cr-progress { min-width: 76px; }
+}
 
 /* ---------- PRINTING ----------
    Paper counts as a small screen, so the phone rules restart the fade-in effects and the page would be captured while still invisible. */

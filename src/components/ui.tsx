@@ -10,7 +10,7 @@ export const Avatar = ({ name, photo, size = '' }: { name: string; photo?: strin
 );
 export const Stars = ({ value }: { value: number }) => {
   const n = Math.round(value);
-  return <span className="stars">{'★'.repeat(n)}{'☆'.repeat(5 - n)}</span>;
+  return <span className="stars">{n ? '★' : '☆'}<span className="stars-rest">{'★'.repeat(Math.max(0, n - 1))}{'☆'.repeat(n ? 5 - n : 4)}</span></span>;
 };
 export const Chip = ({ cls = '', icon, children }: { cls?: string; icon?: string; children: ReactNode }) => (
   <span className={`chip ${cls}`}>{icon && <i className={`bi ${icon}`} />}{children}</span>
@@ -155,7 +155,7 @@ export function RequestItem({ href, title, sub, serviceId, categoryId, color, st
 }
 
 /** Request title cell with trade icon. */
-export function RequestCell({ href, title, code, serviceId, categoryId, color, custom }: { href: string; title: string; code: string; serviceId?: string | null; categoryId?: string | null; icon?: string; color?: string; custom?: boolean }) {
+export function RequestCell({ href, title, code, serviceId, categoryId, color, custom }: { href: string; title: string; code: ReactNode; serviceId?: string | null; categoryId?: string | null; icon?: string; color?: string; custom?: boolean }) {
   return (
     <div className="req-cell">
       <ServiceLogo serviceId={serviceId} categoryId={categoryId} color={color ?? 'var(--primary)'} size={40} className="req-logo" />

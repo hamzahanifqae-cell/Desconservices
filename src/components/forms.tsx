@@ -60,12 +60,12 @@ export function CancelRequestButton({ requestId, code, className = 'btn btn-outl
             <div className="fw-semibold mb-2">Why are you cancelling?<Req /></div>
             <div className="d-flex flex-column gap-2">
               {CANCEL_REASONS.map(opt => (
-                <label key={opt} className="form-check border rounded p-2 ps-4 mb-0">
+                <label key={opt} className="form-check check-row border rounded p-2 mb-0">
                   <input className="form-check-input" type="radio" name="cancel-reason" value={opt} checked={reason === opt} onChange={() => setReason(opt)} />
                   <span className="form-check-label">{opt}</span>
                 </label>
               ))}
-              <label className="form-check border rounded p-2 ps-4 mb-0">
+              <label className="form-check check-row border rounded p-2 mb-0">
                 <input className="form-check-input" type="radio" name="cancel-reason" value="Other" checked={reason === 'Other'} onChange={() => setReason('Other')} />
                 <span className="form-check-label">Other</span>
               </label>

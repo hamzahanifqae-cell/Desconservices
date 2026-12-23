@@ -41,7 +41,7 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
   else if (r.status === 'on_way') next = <>
     <ModalForm trigger={<><i className="bi bi-geo-alt" /> Arrived — start work</>} triggerClass="btn btn-primary w-100" title="Safety checklist" action={safetyAction.bind(null, r.id)} submitLabel="Start work" hideCancel>
       <p className="small text-muted">Tick every item before starting work.<Req /></p>
-      {SAFETY.map((t, i) => <div className="form-check border rounded p-3 ps-5 mb-2" key={t}><input className="form-check-input" type="checkbox" name="check" value={i} required id={`sf${i}`} /><label className="form-check-label" htmlFor={`sf${i}`}>{t}</label></div>)}
+      {SAFETY.map((t, i) => <div className="form-check check-row border rounded p-3 mb-2" key={t}><input className="form-check-input" type="checkbox" name="check" value={i} required id={`sf${i}`} /><label className="form-check-label" htmlFor={`sf${i}`}>{t}</label></div>)}
     </ModalForm><div className="small text-muted mt-2">You will complete the safety checklist first.</div></>;
   else if (r.status === 'in_progress') next = <>
     <ModalForm trigger={<><i className="bi bi-clipboard-check" /> Complete job</>} triggerClass="btn btn-success w-100 mb-2" title="Job report" action={submitReport} submitLabel="Submit report" submitClass="btn-success">

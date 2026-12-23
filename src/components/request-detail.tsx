@@ -16,7 +16,7 @@ type Emp = Parameters<typeof AssignButton>[0]['employees'][number];
 
 export function FileChips({ files }: { files: RequestDetail['files'] }) {
   if (!files.length) return null;
-  return <div>{files.map(f => f.storedName
+  return <div className="file-chips">{files.map(f => f.storedName
     ? <a key={f.id} className="chip file-chip" href={`/api/files/${f.id}`} target="_blank" rel="noreferrer"><i className={`bi ${f.mime.startsWith('image/') ? 'bi-image' : 'bi-paperclip'}`} />{f.filename}</a>
     : <span key={f.id} className="chip" title="Sample file name from the demo data"><i className="bi bi-paperclip" />{f.filename}</span>)}</div>;
 }
@@ -78,8 +78,8 @@ export function TeamCard({ r }: { r: RequestDetail }) {
   return (
     <Card className="mb-3 o-team" title="Assigned team">
       {r.teamFull.length ? r.teamFull.map(e => { const c = certState(e.certs); return (
-        <div key={e.id} className="d-flex gap-2 align-items-center mb-3"><Avatar name={e.name} photo={photoUrl(e)} />
-          <div className="flex-grow-1 lh-sm"><div className="fw-semibold text-dark">{e.name}</div><div className="small text-muted">{e.trade} · {e.experience} yrs</div><div className="small"><RatingText rating={e.rating} jobs={e.jobs} /> <span className="text-muted">· {e.jobs} jobs</span></div></div>
+        <div key={e.id} className="team-row d-flex gap-2 align-items-center mb-3"><Avatar name={e.name} photo={photoUrl(e)} />
+          <div className="flex-grow-1 min-w-0 lh-sm"><div className="fw-semibold text-dark">{e.name}</div><div className="small text-muted">{e.trade} · {e.experience} yrs</div><div className="small"><RatingText rating={e.rating} jobs={e.jobs} /> <span className="text-muted">· {e.jobs} jobs</span></div></div>
           <div className="text-end"><Chip cls={c.cls} icon="bi-patch-check">{c.cls === 'good' ? 'Certified' : c.text}</Chip>
             <div className="small text-muted mt-1">{e.accepted ? (r.status === 'on_way' ? <span className="text-info"><i className="bi bi-truck" /> On the way</span> : 'Confirmed') : 'Awaiting reply'}</div></div>
         </div>); }) : <div className="text-muted small">Not assigned yet.</div>}

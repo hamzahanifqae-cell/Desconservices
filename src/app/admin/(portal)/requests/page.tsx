@@ -55,16 +55,16 @@ export default async function Requests({ searchParams }: { searchParams: Promise
         {!rows.length && <li className="empty-state"><i className="bi bi-inbox" />{none}</li>}
       </ul>
       <div className="table-responsive d-none d-lg-block"><table className="table table-clean mb-0 align-middle">
-        <thead><tr><th>ID</th><th>Request</th><th>Client / plant</th><th>Received</th><th>Urgency</th><th className={clock}>Response clock</th><th>Assigned</th><th>Status</th>{done ? <th>Client review</th> : <th />}</tr></thead>
+        <thead><tr><th className="rq-id">ID</th><th>Request</th><th>Client / plant</th><th>Received</th><th>Urgency</th><th className={clock}>Response clock</th><th>Assigned</th><th>Status</th>{done ? <th>Client review</th> : <th />}</tr></thead>
         <tbody>
           {rows.map(r => (
             <tr key={r.id} className={`req-row urg-row-${r.urgency}`}>
-              <td className="fw-semibold"><Link href={`/admin/requests/${r.id}`}>{r.code}</Link></td>
-              <td><RequestCell serviceId={r.serviceId} categoryId={r.category?.id} href={`/admin/requests/${r.id}`} title={r.title} code={r.category?.name ?? 'Custom'} icon={r.category?.icon} color={r.category?.color} custom={r.custom} /></td>
+              <td className="rq-id fw-semibold"><Link href={`/admin/requests/${r.id}`}>{r.code}</Link></td>
+              <td><RequestCell serviceId={r.serviceId} categoryId={r.category?.id} href={`/admin/requests/${r.id}`} title={r.title} code={<><span className="rq-code">{r.code} · </span>{r.category?.name ?? 'Custom'}</>} icon={r.category?.icon} color={r.category?.color} custom={r.custom} /></td>
               <td><ClientCell name={r.client.name} sub={r.plant.name} icon="bi-buildings" /></td>
               <td><ReceivedCell at={r.createdAt} by={r.requestedBy} /></td>
               <td><Urgency u={r.urgency} /></td><td className={clock}><SlaClock {...r} /></td>
-              <td>{r.team.length ? <span className="d-inline-flex align-items-center gap-1" title={r.team.map(t => t.name).join(', ')}>{r.team.slice(0, 3).map(t => <Avatar key={t.id} name={t.name} photo={photoUrl(t)} size="sm" />)}{r.team.length > 3 && <span className="small text-muted">+{r.team.length - 3}</span>}</span> : <span className="text-muted small">—</span>}</td>
+              <td>{r.team.length ? <span className="rq-team d-inline-flex align-items-center gap-1" title={r.team.map(t => t.name).join(', ')}>{r.team.slice(0, 3).map(t => <Avatar key={t.id} name={t.name} photo={photoUrl(t)} size="sm" />)}{r.team.length > 3 && <span className="small text-muted">+{r.team.length - 3}</span>}</span> : <span className="text-muted small">—</span>}</td>
               <td><StatusBadge status={r.status} /></td>
               {done ? <td><Review r={r} /></td> : <td className="text-end">{['new', 'review'].includes(r.status) && <AssignButton declined={r.declinedBy} className="btn btn-sm btn-primary" label="Assign" requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} current={r.team.map(t => t.id)} employees={E} categories={cats} />}</td>}
             </tr>

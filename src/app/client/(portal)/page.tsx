@@ -64,7 +64,7 @@ export default async function ClientDashboard() {
                 <ServiceLogo serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color ?? 'var(--primary)'} size={40} className="req-logo" />
                 <div className="job-main">
                   <div className="job-top"><b>{r.title}</b><span className="job-code">{r.code}</span><Urgency u={r.urgency} /></div>
-                  <div className="job-meta"><span className="text-nowrap"><i className="bi bi-building" />{r.plant.name}</span><span className="sep">•</span>
+                  <div className="job-meta"><span><i className="bi bi-building" />{r.plant.name}</span><span className="sep">•</span>
                     {r.team.length ? <span className="job-team">{r.team.map(t => <span key={t.id} title={t.name}><Avatar name={t.name} photo={photoUrl(t)} size="sm" /></span>)}<span className="ms-1">{r.team.map(t => t.name).join(', ')}</span></span> : <span className="text-warning-emphasis"><i className="bi bi-search" />Finding the right expert</span>}</div>
                   <div className="mt-2"><MiniProgress status={r.status} /></div>
                 </div>

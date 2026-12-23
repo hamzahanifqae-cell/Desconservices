@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Chart as ChartJS, ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend } from 'chart.js';
+import { Chart as ChartJS, ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend, type Scale } from 'chart.js';
 import { Bar, Doughnut } from 'react-chartjs-2';
 
 ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
@@ -39,10 +39,16 @@ function useChartTheme() {
   return { theme, text: theme === 'dark' ? resolve('var(--d-text)') : resolve('var(--vx-muted)'), line: theme === 'dark' ? resolve('var(--d-line)') : '#eceaef' };
 }
 
+/** Long names beside a bar are shortened to fit; the full one shows when the bar is touched. */
+function shortName(this: Scale, v: string | number) {
+  const name = this.getLabelForValue(Number(v)), max = this.chart.width < 420 ? 16 : 40;
+  return name.length > max ? `${name.slice(0, max - 1).trimEnd()}…` : name;
+}
+
 export function BarChart({ labels, data, colors, horizontal = false, label = 'Requests', height = 260 }: { labels: string[]; data: number[]; colors: string | string[]; horizontal?: boolean; label?: string; height?: number }) {
   const t = useChartTheme();
   return <div style={{ height }}><Bar key={t.theme} data={{ labels, datasets: [{ label, data, backgroundColor: res(colors), borderRadius: 6, maxBarThickness: 28 }] }}
-    options={{ maintainAspectRatio: false, indexAxis: horizontal ? 'y' : 'x', plugins: { legend: { display: false } }, scales: { [horizontal ? 'x' : 'y']: { beginAtZero: true, ticks: { precision: 0, color: t.text }, grid: { color: t.line }, border: { display: false } }, [horizontal ? 'y' : 'x']: { ticks: { color: t.text }, grid: { display: false }, border: { display: false } } } }} /></div>;
+    options={{ maintainAspectRatio: false, indexAxis: horizontal ? 'y' : 'x', plugins: { legend: { display: false } }, scales: { [horizontal ? 'x' : 'y']: { beginAtZero: true, ticks: { precision: 0, color: t.text }, grid: { color: t.line }, border: { display: false } }, [horizontal ? 'y' : 'x']: { ticks: { color: t.text, ...(horizontal && { callback: shortName }) }, grid: { display: false }, border: { display: false } } } }} /></div>;
 }
 
 export function DoughnutChart({ labels, data, colors, legend = 'bottom', height = 240 }: { labels: string[]; data: number[]; colors: string[]; legend?: 'bottom' | 'right' | 'none'; height?: number }) {
