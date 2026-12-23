@@ -133,6 +133,8 @@ export const requests = pgTable('requests', {
   ratingComment: text('rating_comment'),
   safetyAt: timestamp('safety_at', { withTimezone: true }),
   safetyBy: text('safety_by'),
+  editState: text('edit_state'), // null | asked (waiting for the office) | allowed (the client may save one edit)
+  editReason: text('edit_reason'),
 }, t => [index('requests_client_idx').on(t.clientId), index('requests_status_idx').on(t.status)]);
 
 export const assignments = pgTable('assignments', {

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { ServiceLogo } from './service-logos';
 import type { ReactNode } from 'react';
-import { OPEN, STATUS, STEP_LABELS, stepIndex, progressPct, avatarColor, initials, sla, fmtDate, daysUntil, fmtTime, ago, SLA_HOURS } from '@/lib/format';
+import { OPEN, STATUS, STEP_LABELS, stepIndex, progressPct, avatarColor, initials, sla, fmtDate, fmtDayMonth, fmtDT, stepTimes, daysUntil, fmtTime, ago, SLA_HOURS } from '@/lib/format';
 
 /** A person's picture, or their initials when there is none (they also show if the picture fails to load). */
 export const Avatar = ({ name, photo, size = '' }: { name: string; photo?: string | null; size?: '' | 'sm' | 'lg' }) => (
@@ -91,16 +91,18 @@ export function AuthBackground() {
   );
 }
 
-export function Stepper({ status }: { status: string }) {
+export function Stepper({ status, createdAt, history }: { status: string; createdAt: Date | string; history: Parameters<typeof stepTimes>[1] }) {
   if (status === 'cancelled') return <div className="alert alert-danger py-2 mb-0">This request was cancelled.</div>;
   const idx = stepIndex(status);
   const closed = status === 'closed';
+  const times = stepTimes(createdAt, history);
   return (
     <>
       <div className="stepper">
         {STEP_LABELS.map((l, i) => {
           const done = i < idx || closed;
-          return <div key={l} className={`s ${done ? 'done' : i === idx ? 'now' : ''}`}><div className="b">{done ? <i className="bi bi-check" /> : i + 1}</div><span className="l">{l}</span></div>;
+          const at = i <= idx ? times[i] : undefined;
+          return <div key={l} className={`s ${done ? 'done' : i === idx ? 'now' : ''}`}><div className="b">{done ? <i className="bi bi-check" /> : i + 1}</div><span className="l">{l}</span>{at && <time className="t" dateTime={new Date(at).toISOString()} title={`${l}: ${fmtDT(at)}`}><span>{fmtDayMonth(at)}</span> <span>{fmtTime(at)}</span></time>}</div>;
         })}
       </div>
       {status === 'on_hold' && <div className="alert alert-warning py-2 mt-3 mb-0 small"><i className="bi bi-pause-circle" /> Job is on hold. See the activity log for the reason.</div>}

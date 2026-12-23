@@ -7,7 +7,7 @@ import { db, schema as s } from '@/db';
 import { currentAdmin } from '@/lib/auth';
 import { encryptSecret, hashToken, newClaimToken } from '@/lib/crypto-secret';
 import { credentialsEmail, rejectionEmail, signupRequestEmail } from '@/lib/email-templates';
-import { adminInbox, sendMail } from '@/lib/mail';
+import { adminInbox, appUrl, sendMail } from '@/lib/mail';
 import { notify, str } from '@/lib/mutate';
 import { emailError, nameError, phoneError } from '@/lib/validate';
 import { countAttempt, tooMany, visitorIp } from '@/lib/throttle';
@@ -15,10 +15,6 @@ import { countAttempt, tooMany, visitorIp } from '@/lib/throttle';
 export type Result = { ok?: boolean; error?: string; message?: string };
 const done = (r: Result = { ok: true }): Result => { revalidatePath('/', 'layout'); return { ok: true, ...r }; };
 const fail = (error: string): Result => ({ error });
-
-function appUrl() {
-  return (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
-}
 
 export async function requestClientAccess(fd: FormData): Promise<Result> {
   const companyName = str(fd, 'companyName');

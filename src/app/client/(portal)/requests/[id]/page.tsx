@@ -15,5 +15,5 @@ export default async function ClientRequest({ params }: { params: Promise<{ id: 
   const r = await getRequestDetail(Number(id));
   if (!r || r.clientId !== c.id) notFound();
   const catalog = await getCatalog();
-  return <RequestDetailView r={r} viewer={viewerOf('client', { id: c.id, name: c.contactName })} categories={catalog.map(k => ({ id: k.id, name: k.name }))} />;
+  return <RequestDetailView r={r} viewer={viewerOf('client', { id: c.id, name: c.contactName })} categories={catalog.map(k => ({ id: k.id, name: k.name }))} plants={c.plants.map(p => ({ id: p.id, name: p.name }))} />;
 }

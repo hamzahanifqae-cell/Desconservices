@@ -69,7 +69,7 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
         badges={<><StatusBadge status={r.status} /><Urgency u={r.urgency} /></>} back={{ href: '/employee', label: 'My jobs' }} />
       <div className="row g-3 job-cols">
         <div className="col-xl-8">
-          <div className="card mb-3 o-steps"><div className="card-body"><Stepper status={r.status} /></div></div>
+          <div className="card mb-3 o-steps"><div className="card-body"><Stepper status={r.status} createdAt={r.createdAt} history={r.history} /></div></div>
           <Card className="mb-3 o-details" title="What to do">
             <p className="fs-6">{r.description}</p>
             <ServiceScope s={r.scope} staff />

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { desc } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { getCatalog, getEmployees, getRequests } from '@/lib/queries';
-import { OPEN, SLA_HOURS, STATUS, code, ago, avg, certState, responseHours } from '@/lib/format';
+import { OPEN, SLA_HOURS, EVENTS, code, ago, avg, certState, responseHours } from '@/lib/format';
 import { Card, ClientCell, RadialGauge, SlaClock, Urgency, EmptyRow, ReceivedCell, RequestCell, RequestItem, SlaChip } from '@/components/ui';
 import { VxCarousel } from '@/components/interactive';
 import { DoughnutChart } from '@/components/charts';
@@ -104,7 +104,7 @@ export default async function Dashboard() {
           </div>
         </div></div>
         <div className="col-xl-8"><Card className="h-100" title="Recent activity">
-          <ul className="tl tl-cols">{recent.map(h => <li key={h.id}><Link href={`/admin/requests/${h.requestId}`} className="text-dark"><b>{code(h.requestId)}</b></Link> {(STATUS[h.status] ?? h.status).toLowerCase()} · {h.by}<div className="text-muted small">{ago(h.at)}</div></li>)}</ul>
+          <ul className="tl tl-cols">{recent.map(h => <li key={h.id}><Link href={`/admin/requests/${h.requestId}`} className="text-dark"><b>{code(h.requestId)}</b></Link> {(EVENTS[h.status] ?? h.status).toLowerCase()} · {h.by}<div className="text-muted small">{ago(h.at)}</div></li>)}</ul>
         </Card></div>
       </div>
     </div>

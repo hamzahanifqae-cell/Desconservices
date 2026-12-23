@@ -226,6 +226,7 @@ html { scroll-behavior: smooth; }
 .stepper .s .b { width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 2px solid #ced4da; color: var(--muted); display: grid; place-items: center; margin: 0 auto 8px; position: relative; z-index: 1; font-size: .75rem; font-weight: 600; }
 .stepper .s.done .b { background: var(--teal); border-color: var(--teal); color: #fff; }
 .stepper .s.now .b { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 0 0 4px var(--primary-soft); }
+.stepper .s .t { display: block; margin-top: 2px; font-size: .7rem; font-weight: 400; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; } .stepper .s .t span { white-space: nowrap; }
 .stepper .s.done, .stepper .s.now { color: var(--dark); font-weight: 500; }
 .mini-progress { height: 5px; border-radius: 3px; background: #eff2f7; overflow: hidden; }
 .mini-progress > div { height: 100%; background: var(--teal-fill); }
@@ -698,13 +699,17 @@ a.card:hover, .card.hoverable:hover { box-shadow: 0 6px 16px -6px rgba(30, 32, 3
   .signoff-strip .btn { width: 100%; }
   .emergency-strip .btn { width: 100%; }
 }
-/* phones: seven labels can't fit, so only the current step is named */
+/* phones: seven steps can't fit side by side, so they are listed top to bottom with the time on the right */
 @media (max-width: 575px) {
-  .stepper .s .b { width: 26px; height: 26px; font-size: .68rem; margin-bottom: 6px; }
-  .stepper::before { top: 12px; }
-  .stepper .s .l { display: none; }
-  .stepper .s.now .l { display: block; white-space: nowrap; font-weight: 600; color: var(--primary-text); }
-  .stepper .s:last-child.done .l { display: block; white-space: nowrap; }
+  .stepper { display: block; margin: 0; }
+  .stepper::before { display: none; }
+  .stepper .s { display: flex; align-items: center; gap: 12px; padding: 5px 0; text-align: left; font-size: .875rem; }
+  .stepper .s:not(:last-child)::after { content: ''; position: absolute; left: 12px; top: 31px; width: 2px; height: 10px; background: var(--border); }
+  .stepper .s.done:not(:last-child)::after { background: var(--teal); }
+  .stepper .s .b { flex: none; width: 26px; height: 26px; margin: 0; font-size: .68rem; }
+  .stepper .s .l { flex: 1; min-width: 0; }
+  .stepper .s.now .l { font-weight: 600; color: var(--primary-text); }
+  .stepper .s .t { margin: 0; font-size: .8125rem; }
 }
 
 /* ---------- workforce page: trade availability + certificate alerts ---------- */
@@ -1211,9 +1216,13 @@ tr:hover .req-ic, .job-row:hover .req-ic, .trade-tile:hover .trade-ic, .plant-ro
 
 /* ---------- sign-in background: band, rings, drifting icons, dots ---------- */
 .vx-auth > :not(.vx-auth-bg) { position: relative; z-index: 2; }
-.vx-auth > .vx-auth-logo { position: absolute; z-index: 3; color: #fff !important; }
-.vx-auth > .vx-auth-logo .brand span b { color: #fff; }
-.vx-auth > .vx-auth-logo span b { color: rgba(255, 255, 255, .8) !important; }
+/* on the blue band the logo and name sit on a white plate, so the name keeps the sidebar's dark and red */
+.vx-auth > .vx-auth-logo, .vx-misc > .vx-auth-logo { position: absolute; z-index: 3; color: #2b3646 !important; background: #fff; padding: .3rem 1rem .3rem .4rem; border-radius: .5rem; box-shadow: 0 .375rem 1rem -.25rem rgba(0, 0, 0, .3); }
+.vx-auth > .vx-auth-logo .brand-mark, .vx-misc > .vx-auth-logo .brand-mark { width: 48px; height: 48px; padding: 2px; }
+/* the name inside a sentence or heading */
+.brand-name { text-transform: uppercase; font-weight: 700; font-size: .84em; white-space: nowrap; } /* capitals look bigger, so they are set a little smaller */
+@media (max-width: 359px) { .vx-auth-title { font-size: 1.2rem; } }
+.brand-name b { color: var(--logo-red); font-weight: inherit; }
 .vx-auth-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .vx-bg-band { position: absolute; left: -10%; right: -10%; top: 0; height: 54%;
   background: linear-gradient(72.47deg, var(--primary) 22.16%, var(--primary-light) 76.47%);
@@ -1245,8 +1254,7 @@ tr:hover .req-ic, .job-row:hover .req-ic, .trade-tile:hover .trade-ic, .plant-ro
 @media (prefers-reduced-motion: reduce) { .vx-auth-bg *, .vx-auth-bg *::before, .vx-auth-bg *::after { animation: none !important; } }
 /* the same background on the 404 and claim pages */
 .vx-misc > :not(.vx-auth-bg), .vx-basic > :not(.vx-auth-bg) { position: relative; z-index: 2; }
-.vx-misc > .vx-auth-logo { position: absolute; z-index: 3; color: #fff !important; }
-.vx-misc > .vx-auth-logo span b { color: rgba(255, 255, 255, .8) !important; }
+.vx-misc > .vx-auth-logo { position: absolute; z-index: 3; }
 .vx-misc::before, .vx-basic::before, .vx-basic::after { z-index: 1; }
 .vx-misc-wave { display: none; }
 /* 404 text sits on the blue band: white heading and copy */
@@ -1972,6 +1980,7 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
 [data-bs-theme=dark] .vx-ic { color: color-mix(in srgb, var(--c) 60%, #fff); background: color-mix(in srgb, var(--c) 24%, transparent); }
 [data-bs-theme=dark] .stepper .s .b { background: var(--d-raised); border-color: var(--d-line-strong); }
 [data-bs-theme=dark] .stepper .s.done .b { background: var(--d-success-fill); border-color: var(--d-success-fill); }
+[data-bs-theme=dark] .stepper .s.done::after { background: var(--d-success-fill) !important; }
 [data-bs-theme=dark] .stepper .s.now .b { background: var(--primary); border-color: var(--primary-text); }
 [data-bs-theme=dark] .tl li::before { background: var(--d-surface); border-color: var(--primary-text); }
 

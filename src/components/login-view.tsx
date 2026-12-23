@@ -48,7 +48,7 @@ export function LoginView({ role, demo, demoPassword }: { role: Role; demo: [str
     <main className="vx-auth-panel">
       <div className="vx-auth-inner">
         <span className="auth-badge"><i className={`bi ${p.icon}`} /> {p.title}</span>
-        <h4 className="vx-auth-title">Welcome to Desconservices! <span className="vx-wave-hand">👋</span></h4>
+        <h4 className="vx-auth-title">Welcome to <span className="brand-name">Descon<b>services</b></span>! <span className="vx-wave-hand">👋</span></h4>
         <p className="auth-lead">{p.lead}</p>
         <LoginForm
           role={role}

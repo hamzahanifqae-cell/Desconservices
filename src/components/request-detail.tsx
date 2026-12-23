@@ -2,12 +2,12 @@
 import { Fragment } from 'react';
 import Link from 'next/link';
 import { saveService } from '@/actions/catalog';
-import { adminSetStatus, cancelRequest, rateRequest } from '@/actions/portal';
-import { STATUS, OPEN, ago, fmtDate, fmtDT, certState, photoUrl, type Viewer } from '@/lib/format';
+import { adminSetStatus, answerEdit, askToEdit, cancelRequest, editRequest, rateRequest } from '@/actions/portal';
+import { canEdit, dateInput, EVENTS, OPEN, ago, fmtDate, fmtDT, certState, photoUrl, type Viewer } from '@/lib/format';
 import type { RequestDetail } from '@/lib/queries';
 import { Avatar, Card, Chip, JobHero, SlaChip, Stars, StatusBadge, Stepper, Urgency, RatingText, Opt, Req } from './ui';
 import { ActionButton, ModalForm } from './interactive';
-import { ServiceScope } from './request-fields';
+import { RequestFields, ServiceScope } from './request-fields';
 import { Chat } from './chat';
 import { AssignButton, CancelRequestButton } from './forms';
 import { Select } from './select';
@@ -90,16 +90,17 @@ export function TeamCard({ r }: { r: RequestDetail }) {
 export function ActivityLog({ r }: { r: RequestDetail }) {
   return (
     <Card className="o-log" title="Activity log">
-      <ul className="tl">{r.history.map(h => <li key={h.id}><b>{STATUS[h.status] ?? h.status}</b> · {h.by}{h.note && <div className="text-muted">{h.note}</div>}<div className="text-muted small">{fmtDT(h.at)}</div></li>)}</ul>
+      <ul className="tl">{r.history.map(h => <li key={h.id}><b>{EVENTS[h.status] ?? h.status}</b> · {h.by}{h.note && <div className="text-muted">{h.note}</div>}<div className="text-muted small">{fmtDT(h.at)}</div></li>)}</ul>
     </Card>
   );
 }
 
-export function RequestDetailView({ r, viewer, employees, categories }: {
-  r: RequestDetail; viewer: Viewer; employees?: Emp[]; categories: { id: string; name: string }[];
+export function RequestDetailView({ r, viewer, employees, categories, plants = [] }: {
+  r: RequestDetail; viewer: Viewer; employees?: Emp[]; categories: { id: string; name: string }[]; plants?: { id: string; name: string }[];
 }) {
   const { role } = viewer;
   const actions: React.ReactNode[] = [];
+  const open = canEdit(r.status, r.team), editing = open ? r.editState : null;
   if (role === 'client') {
     if (r.status === 'completed') actions.push(
       <ModalForm key="rate" trigger={<><i className="bi bi-check2-circle" /> Confirm job done & rate</>} triggerClass="btn btn-success w-100 mb-2" title="Confirm & rate the work" action={rateRequest} submitLabel="Confirm & close job" submitClass="btn-success">
@@ -110,8 +111,29 @@ export function RequestDetailView({ r, viewer, employees, categories }: {
         <label className="form-label" htmlFor="rate-comment">Comments for the team<Opt /></label>
         <textarea className="form-control" id="rate-comment" name="comment" rows={2} placeholder="e.g. Quick and tidy work" />
       </ModalForm>);
+    if (editing === 'allowed') actions.push(
+      <Fragment key="edit">
+        <div className="alert alert-success small py-2 mb-2"><i className="bi bi-unlock me-1" />You can edit this request now, until an engineer is assigned. You can save it once.</div>
+        <ModalForm trigger={<><i className="bi bi-pencil-square" /> Edit request</>} triggerClass="btn btn-primary w-100 mb-2" title={`Edit ${r.code}`} action={editRequest.bind(null, r.id)} submitLabel="Save changes">
+          <RequestFields plants={plants} urgency={r.urgency} edit={{ plantId: r.plantId, day: dateInput(r.preferredDate), description: r.description, people: r.people }} />
+        </ModalForm>
+      </Fragment>);
+    else if (editing === 'asked') actions.push(<div key="edit" className="alert alert-info small py-2 mb-2"><i className="bi bi-hourglass-split me-1" />You asked to edit this request. We will tell you as soon as you can.</div>);
+    else if (open) actions.push(
+      <ModalForm key="edit" trigger={<><i className="bi bi-pencil-square" /> Ask to edit</>} triggerClass="btn btn-outline-primary w-100 mb-2" title="Ask to edit this request" action={askToEdit.bind(null, r.id)} submitLabel="Send">
+        <p className="small text-muted">Made a mistake? Tell us what to correct. Once we allow it, you can edit the request until an engineer is assigned.</p>
+        <label className="form-label fw-semibold" htmlFor="edit-reason">What needs to be corrected?<Req /></label>
+        <textarea className="form-control" id="edit-reason" name="reason" rows={3} minLength={3} maxLength={300} required placeholder="e.g. I need 1 engineer, not 10" />
+      </ModalForm>);
     if (['new', 'review'].includes(r.status)) actions.push(<CancelRequestButton key="cancel" requestId={r.id} code={r.code} />);
   } else {
+    if (editing === 'asked') actions.push(
+      <div key="edit" className="alert alert-warning small mb-3">
+        <div className="fw-semibold"><i className="bi bi-pencil-square me-1" />The client asks to edit this request</div>
+        <div className="mt-1 text-break">{r.editReason}</div>
+        <div className="d-flex gap-2 mt-2"><ActionButton className="btn btn-success flex-fill" action={answerEdit.bind(null, r.id, true)}>Allow</ActionButton><ActionButton className="btn btn-outline-danger flex-fill" action={answerEdit.bind(null, r.id, false)}>Refuse</ActionButton></div>
+      </div>);
+    if (editing === 'allowed') actions.push(<div key="edit" className="alert alert-info small py-2 mb-3"><i className="bi bi-unlock me-1" />You allowed the client to edit this request. Waiting for their changes. If you assign someone now, they can no longer edit it.</div>);
     if (r.custom && r.status === 'new') actions.push(<ActionButton key="rev" className="btn btn-outline-secondary w-100 mb-2" action={adminSetStatus.bind(null, r.id, 'review')}><i className="bi bi-eye" /> Mark as under review</ActionButton>);
     if (['new', 'review', 'assigned'].includes(r.status) && employees) actions.push(
       <AssignButton declined={r.declinedBy} key="assign" className="btn btn-primary w-100 mb-2" label={r.team.length ? 'Reassign' : 'Assign employee'} requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people}
@@ -136,7 +158,7 @@ export function RequestDetailView({ r, viewer, employees, categories }: {
         back={{ href: base, label: 'All requests' }} />
       <div className="row g-3 job-cols">
         <div className="col-xl-8">
-          <div className="card mb-3 o-steps"><div className="card-body"><Stepper status={r.status} /></div></div>
+          <div className="card mb-3 o-steps"><div className="card-body"><Stepper status={r.status} createdAt={r.createdAt} history={r.history} /></div></div>
           <Card className="mb-3 o-details" title="Request details">
             {/* every row uses the same three columns, so the fields line up */}
             <div className="row g-3 small rd-grid">
@@ -156,7 +178,7 @@ export function RequestDetailView({ r, viewer, employees, categories }: {
           <Messages r={r} viewer={viewer} />
         </div>
         <div className="col-xl-4">
-          {actions.length > 0 && <Card className={`mb-3 ${role === 'client' ? (r.status === 'completed' ? 'app-actions' : 'o-last') : 'o-actions'}`} title="Actions">{actions}</Card>}
+          {actions.length > 0 && <Card className={`mb-3 ${role === 'client' ? (r.status === 'completed' ? 'app-actions' : editing ? 'o-actions' : 'o-last') : 'o-actions'}`} title="Actions">{actions}</Card>}
           <TeamCard r={r} />
           <ActivityLog r={r} />
         </div>

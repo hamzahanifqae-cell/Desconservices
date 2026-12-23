@@ -45,6 +45,11 @@ export function parseCode(v: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/** Activity log entries that are not a job status. */
+export const EVENTS: Record<string, string> = { ...STATUS, edit_asked: 'Asked to edit', edit_allowed: 'Edit allowed', edit_refused: 'Edit refused', edited: 'Request edited' };
+/** A client can change a request (with the office's permission) only while nobody is assigned to it. */
+export const canEdit = (status: string, team: unknown[]) => ['new', 'review'].includes(status) && !team.length;
+
 export function stepIndex(s: string) {
   if (s === 'review') return 0;
   if (s === 'on_hold') return 4;
@@ -62,6 +67,7 @@ const timeZone = 'Asia/Karachi';
 export const fmtDate = (v: Date | string) => d(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone });
 export const fmtTime = (v: Date | string) => d(v).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone });
 export const fmtDT = (v: Date | string) => d(v).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone });
+export const fmtDayMonth = (v: Date | string) => d(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone });
 /** YYYY-MM-DD for a date field. */
 export const dateInput = (v: Date) => v.toLocaleDateString('en-CA', { timeZone });
 /** The day the promised hours run out: an emergency (4 h) is today, but tomorrow when it is asked for after 8 pm. */
@@ -112,6 +118,18 @@ export function sla(r: { urgency: string; status: string; createdAt: Date | stri
 }
 export function responseHours(r: { createdAt: Date | string; assignedAt?: Date | string | null }) {
   return r.assignedAt ? (d(r.assignedAt).getTime() - d(r.createdAt).getTime()) / 36e5 : null;
+}
+
+/** When each step was reached, by step number. A job sent back (declined, reassigned) loses the times of the steps it has to repeat. */
+export function stepTimes(createdAt: Date | string, history: { id: number; status: string; at: Date | string }[]) {
+  const times: (Date | string | undefined)[] = [createdAt];
+  for (const e of [...history].sort((a, b) => +d(a.at) - +d(b.at) || a.id - b.id)) {
+    const i = stepIndex(e.status);
+    if (i < 0) continue;
+    times.length = Math.min(times.length, i + 1);
+    times[i] ??= e.at; // resuming after a hold, or a second engineer accepting, keeps the first time
+  }
+  return times;
 }
 
 /** Ranks an employee for a request: skill, city, availability, rating, certificates. */

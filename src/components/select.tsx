@@ -91,8 +91,8 @@ export function Select({ name, options, value, defaultValue, onChange, size, cla
 }
 
 /** Plant chooser for the request form: the client's plants, or a new site in any industrial city. */
-export function PlantPicker({ plants }: { plants: { id: string; name: string }[] }) {
-  const [v, setV] = useState(plants[0]?.id ?? '__new');
+export function PlantPicker({ plants, current }: { plants: { id: string; name: string }[]; current?: string }) {
+  const [v, setV] = useState(current ?? plants[0]?.id ?? '__new');
   return (
     <>
       <Select name="plantId" value={v} onChange={setV} ariaLabel="Plant"

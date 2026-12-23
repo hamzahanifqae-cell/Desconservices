@@ -32,7 +32,7 @@ export const PhoneInput = (p: Props) => <CheckedInput type="tel" inputMode="nume
 export const GmailInput = (p: Props) => <CheckedInput type="email" maxLength={200} placeholder="name@gmail.com" check={emailError} {...p} />;
 
 /** The preferred date of a request. It follows the "How urgent?" choice in the same form; the client can still pick a later or earlier day. */
-export function PreferredDate({ urgency }: { urgency: string }) {
+export function PreferredDate({ urgency, day }: { urgency: string; day?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const el = ref.current, form = el?.form;
@@ -46,7 +46,7 @@ export function PreferredDate({ urgency }: { urgency: string }) {
     form.addEventListener('change', h);
     return () => form.removeEventListener('change', h);
   }, []);
-  return <input ref={ref} type="date" className="form-control" name="date" min={dateInput(new Date())} defaultValue={dueDay(urgency)} required />;
+  return <input ref={ref} type="date" className="form-control" name="date" min={[dateInput(new Date()), day ?? '9'].sort()[0]} defaultValue={day ?? dueDay(urgency)} required />;
 }
 
 const fileSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);

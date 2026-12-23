@@ -280,3 +280,74 @@ export function rejectionEmail(data: { contactName: string; companyName: string;
 
   return { text, html };
 }
+
+/** To the admin: a client wants to correct a request that has no engineer yet. */
+export function editAskedEmail(data: { number: string; service: string; companyName: string; contactName: string; reason: string; url: string }) {
+  const text = [
+    `${data.companyName} asks to edit request ${data.number}.`,
+    '',
+    `Service: ${data.service}`,
+    `Client: ${data.contactName}, ${data.companyName}`,
+    `What to correct: ${data.reason}`,
+    '',
+    `Allow or refuse: ${data.url}`,
+  ].join('\n');
+
+  const html = layout({
+    preheader: `${data.companyName}: ${data.reason}`,
+    title: `Edit request for ${data.number}`,
+    footerNote: 'Once an engineer is assigned, the client can no longer edit the request.',
+    body: [
+      badge('Needs your answer', BRAND_SOFT, BRAND),
+      heading(`${data.companyName} asks to edit ${data.number}`),
+      para('Open the request to allow or refuse the change. If you allow it, the client can edit the request once.'),
+      detailRows([
+        ['Request', esc(data.number)],
+        ['Service', esc(data.service)],
+        ['Client', `${esc(data.contactName)} · ${esc(data.companyName)}`],
+        ['What to correct', esc(data.reason)],
+      ]),
+      button(data.url, 'Open the request'),
+    ].join(''),
+  });
+
+  return { text, html };
+}
+
+/** To the client: the admin's answer. */
+export function editAnsweredEmail(data: { allowed: boolean; number: string; service: string; contactName: string; reason: string; url: string }) {
+  const message = data.allowed
+    ? `you can now edit request ${data.number}. You can save your changes once, and only until an engineer is assigned.`
+    : `we could not allow changes to request ${data.number}. The request stays as it is. If you need help, open it and send us a message.`;
+  const action = data.allowed ? 'Edit the request' : 'Open the request';
+  const text = [
+    `Hi ${data.contactName},`,
+    '',
+    message[0].toUpperCase() + message.slice(1),
+    '',
+    `Service: ${data.service}`,
+    `You asked to correct: ${data.reason}`,
+    '',
+    `${action}: ${data.url}`,
+    '',
+    '— Desconservices',
+  ].join('\n');
+
+  const html = layout({
+    preheader: data.allowed ? `You can now edit ${data.number}` : `${data.number} cannot be edited`,
+    title: data.allowed ? `You can now edit ${data.number}` : `${data.number} cannot be edited`,
+    body: [
+      data.allowed ? badge('Allowed', TEAL_SOFT, TEAL) : badge('Not allowed', DANGER_SOFT, DANGER),
+      heading(data.allowed ? `You can now edit ${data.number}` : `${data.number} cannot be edited`),
+      para(`Hi ${data.contactName}, ${message}`),
+      detailRows([
+        ['Request', esc(data.number)],
+        ['Service', esc(data.service)],
+        ['You asked to correct', esc(data.reason)],
+      ]),
+      button(data.url, action),
+    ].join(''),
+  });
+
+  return { text, html };
+}

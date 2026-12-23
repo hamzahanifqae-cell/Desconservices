@@ -58,6 +58,11 @@ export async function sendMail(payload: MailPayload): Promise<{ ok: boolean; ski
   }
 }
 
+/** Address of the site, for links in emails. */
+export function appUrl() {
+  return (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+}
+
 export function adminInbox() {
   return process.env.ADMIN_NOTIFY_EMAIL || process.env.SMTP_USER || process.env.SEED_ADMIN_EMAIL || 'admin@desconservices.demo';
 }
