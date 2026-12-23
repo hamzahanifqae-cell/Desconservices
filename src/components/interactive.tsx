@@ -668,9 +668,11 @@ export function LoginForm({ role, needsPassword, passwordOptional, demo, demoPas
         <div className="mb-3"><label className="form-label fw-semibold" htmlFor="email">Email address<Req /></label>
           <div className="auth-input"><i className="bi bi-envelope" /><input type="email" className="form-control" id="email" name="email" placeholder="you@company.com" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></div></div>
         {showPassword && <>
-          <div className="mb-2"><div className="d-flex justify-content-between"><label className="form-label fw-semibold" htmlFor="pw">Password{passwordOptional ? <span className="text-muted fw-normal"> (if issued)</span> : <Req />}</label><span className="small vx-forgot" title="Ask the system owner to reset it">Forgot password?</span></div>
+          <div className="mb-2 position-relative"><label className="form-label fw-semibold" htmlFor="pw">Password{passwordOptional ? <span className="text-muted fw-normal"> (if issued)</span> : <Req />}</label>
             <div className="auth-input"><i className="bi bi-lock" /><input type={show ? 'text' : 'password'} className="form-control" id="pw" name="password" placeholder={passwordOptional ? 'Optional for demo accounts' : 'Enter your password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required={needsPassword && !passwordOptional} />
-              <button type="button" className="auth-eye" onClick={() => setShow(!show)} title={show ? 'Hide password' : 'Show password'}><i className={`bi ${show ? 'bi-eye-slash' : 'bi-eye'}`} /></button></div></div>
+              <button type="button" className="auth-eye" onClick={() => setShow(!show)} title={show ? 'Hide password' : 'Show password'}><i className={`bi ${show ? 'bi-eye-slash' : 'bi-eye'}`} /></button></div>
+            {/* After the password box, so Tab goes from the email straight to the password. */}
+            <Link href={`/${role}/forgot`} className="small vx-forgot vx-forgot-top">Forgot password?</Link></div>
           {needsPassword && !passwordOptional && <div className="form-check mb-3 mt-3"><input className="form-check-input" type="checkbox" id="remember" defaultChecked /><label className="form-check-label" htmlFor="remember">Remember me</label></div>}
         </>}
         {state.error && <div className="alert alert-danger py-2 small">{state.error}</div>}

@@ -351,3 +351,33 @@ export function editAnsweredEmail(data: { allowed: boolean; number: string; serv
 
   return { text, html };
 }
+
+/** "Forgot password?": the code that lets the person choose a new password. */
+export function resetCodeEmail(data: { name: string; account: string; code: string }) {
+  const text = [
+    `Hi ${data.name},`,
+    '',
+    `Your code to choose a new Desconservices password is: ${data.code}`,
+    `Account: ${data.account}`,
+    '',
+    'It works for 10 minutes. Do not share it with anyone.',
+    'If you did not ask for this, ignore this email. Your password stays the same.',
+    '',
+    '— Desconservices',
+  ].join('\n');
+
+  const html = layout({
+    preheader: 'Your code to choose a new password. It works for 10 minutes.',
+    title: 'Your password reset code',
+    footerNote: 'Desconservices will never ask you for this code by phone or message.',
+    body: [
+      badge('Password reset', BRAND_SOFT, BRAND),
+      heading('Choose a new password'),
+      para(`Hi ${data.name}, enter this code on the Desconservices page to choose a new password for ${data.account}. It works for 10 minutes.`),
+      otpBoxes(data.code),
+      para('If you did not ask for this, ignore this email. Your password stays the same.'),
+    ].join(''),
+  });
+
+  return { text, html };
+}

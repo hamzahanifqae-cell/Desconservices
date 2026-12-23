@@ -1,6 +1,6 @@
 'use server';
 /* All data-changing actions for the three portals. Every action re-checks the signed-in user. */
-import { emailError, nameError, phoneError } from '@/lib/validate';
+import { checkNewPassword, emailError, nameError, phoneError } from '@/lib/validate';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { and, eq, inArray, isNull, lte, not } from 'drizzle-orm';
@@ -320,14 +320,6 @@ export async function addEmployee(fd: FormData): Promise<Result> {
   if (cert) await db.insert(s.certificates).values({ employeeId: id, name: cert, expiresAt: str(fd, 'certExp') ? new Date(str(fd, 'certExp')) : new Date(Date.now() + 365 * 864e5) });
   if (photo) await setPhoto(id, photo);
   return done({ message: `${name} added — they can sign in with ${email}` });
-}
-
-/** Password typed by the admin (Add employee / Reset password): at least 8 characters, typed twice. */
-function checkNewPassword(fd: FormData): { password: string } | { error: string } {
-  const password = String(fd.get('password') ?? '');
-  if (password.length < 8) return { error: 'The password must be at least 8 characters.' };
-  if (password !== String(fd.get('passwordConfirm') ?? '')) return { error: 'The two passwords do not match.' };
-  return { password };
 }
 
 /** Admin sets a new password for an engineer and signs them out everywhere. */

@@ -14,3 +14,14 @@ export const fileError = (f: { name: string; size: number }) =>
   f.size > MAX_FILE ? `${f.name} is larger than 10 MB.` : !FILE_TYPES.test(f.name) ? `${f.name} cannot be sent. Use photos, PDF, Word or Excel files.` : '';
 export const filesError = (files: { name: string; size: number }[]) =>
   files.length > MAX_FILES ? `Please send up to ${MAX_FILES} files at a time.` : files.map(fileError).find(Boolean) ?? '';
+
+/** A new password: at least 8 characters, typed twice. */
+export function checkNewPassword(fd: FormData): { password: string } | { error: string } {
+  const password = String(fd.get('password') ?? '');
+  if (password.length < 8) return { error: 'The password must be at least 8 characters.' };
+  if (password !== String(fd.get('passwordConfirm') ?? '')) return { error: 'The two passwords do not match.' };
+  return { password };
+}
+
+/** Made-up sign-in addresses (…@desconservices.demo) that no email can reach. */
+export const noInbox = (email: string) => /\.demo$/i.test(email.trim());

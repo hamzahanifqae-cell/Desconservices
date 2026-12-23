@@ -1109,7 +1109,9 @@ tr:hover .req-ic, .job-row:hover .req-ic, .trade-tile:hover .trade-ic, .plant-ro
 @keyframes vxHand { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(14deg); } 20% { transform: rotate(-8deg); } 40% { transform: rotate(-4deg); } 50% { transform: rotate(10deg); } }
 .vx-auth-inner .auth-lead { color: var(--vx-text); margin-bottom: 1.5rem; font-size: .9375rem; }
 .vx-auth-inner .form-label { font-weight: 500 !important; font-size: .8125rem; color: var(--vx-heading); }
-.vx-forgot { color: var(--primary-text); cursor: help; }
+.vx-forgot { color: var(--primary-text); text-decoration: none; } .vx-forgot:hover { text-decoration: underline; }
+.vx-forgot.d-block { width: fit-content; } .vx-forgot-top { position: absolute; top: 0; right: 0; }
+.vx-forgot:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 3px; box-shadow: none; }
 .vx-auth-inner .form-check-input:checked { background-color: var(--primary); border-color: var(--primary); }
 .vx-auth-inner .auth-submit { height: 42px; }
 .vx-auth-inner .auth-or { margin: 1.25rem 0 .9rem; }
@@ -2386,3 +2388,5 @@ tr.row-link:hover .btn-outline-primary { background: var(--primary); color: #fff
   .card canvas { max-width: 100% !important; margin: 0 auto; }
   .card-header a { display: none; }   /* links do nothing on paper */
 }
+/* the 6-digit code when choosing a new password */
+.vx-code { letter-spacing: .25em; font-size: 1.25rem; }

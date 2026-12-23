@@ -2,7 +2,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { validId } from '@/lib/format';
 import type { Role } from './format';
@@ -10,6 +10,20 @@ import type { Role } from './format';
 const COOKIE = (role: Role) => `ff_${role}`;
 const DAYS = 30;
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+
+/** The account behind a sign-in email (`email` in lower case). */
+export async function findAccount(role: Role, email: string): Promise<{ id: string; name: string; hash: string | null } | null> {
+  if (role === 'admin') {
+    const [a] = await db.select().from(s.admins).where(eq(sql`lower(${s.admins.email})`, email));
+    return a ? { id: String(a.id), name: a.name, hash: a.passwordHash } : null;
+  }
+  if (role === 'client') {
+    const [c] = await db.select().from(s.clients).where(eq(sql`lower(${s.clients.email})`, email));
+    return c ? { id: c.id, name: c.contactName, hash: c.passwordHash } : null;
+  }
+  const [e] = await db.select().from(s.employees).where(eq(sql`lower(${s.employees.email})`, email));
+  return e ? { id: e.id, name: e.name, hash: e.passwordHash } : null;
+}
 
 export async function createSession(role: Role, userId: string) {
   const token = randomBytes(32).toString('base64url');

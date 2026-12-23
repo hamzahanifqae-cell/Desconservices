@@ -227,3 +227,12 @@ export const sessions = pgTable('sessions', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** "Forgot password?" codes: the newest one per account, deleted once used. */
+export const passwordResets = pgTable('password_resets', {
+  role: text('role').notNull(), // admin | client | employee
+  userId: text('user_id').notNull(),
+  codeHash: text('code_hash').notNull(),
+  tries: integer('tries').notNull().default(0),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+}, t => [primaryKey({ columns: [t.role, t.userId] })]);
