@@ -5,11 +5,11 @@ import { notFound } from 'next/navigation';
 import { acceptJob, completeSafety, holdJob, jobStep, submitReport } from '@/actions/portal';
 import { requireEmployee } from '@/lib/auth';
 import { getRequestDetail } from '@/lib/queries';
-import { ago, fmtDate, fmtDT } from '@/lib/format';
+import { ago, fmtDate, fmtDT, isAmc } from '@/lib/format';
 import { Card, Chip, JobHero, StatusBadge, Stepper, Urgency, Opt, Req } from '@/components/ui';
 import { ActionButton, ModalForm, SignaturePad } from '@/components/interactive';
 import { ServiceScope } from '@/components/request-fields';
-import { FileChips, Messages, ReportCard, ReviewCard, TeamCard } from '@/components/request-detail';
+import { ContractPeriod, FileChips, Messages, ReportCard, ReviewCard, TeamCard } from '@/components/request-detail';
 import { DeclineButton } from '@/components/employee';
 import { Select } from '@/components/select';
 
@@ -73,7 +73,7 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
           <Card className="mb-3 o-details" title="What to do">
             <p className="fs-6">{r.description}</p>
             <ServiceScope s={r.scope} staff />
-            <div className="row g-3 small"><div className="col-sm-4"><span className="text-muted">Trade</span><br /><b>{r.category?.name ?? 'Not set'}</b></div><div className="col-sm-4"><span className="text-muted">Date</span><br /><b>{fmtDate(r.preferredDate)}</b></div><div className="col-sm-4"><span className="text-muted">Team size</span><br /><b>{r.people}</b></div>{r.scope?.duration && <div className="col-sm-4"><span className="text-muted">Usual duration</span><br /><b>{r.scope.duration}</b></div>}</div>
+            <div className="row g-3 small"><div className="col-sm-4"><span className="text-muted">Trade</span><br /><b>{r.category?.name ?? 'Not set'}</b></div><div className="col-sm-4"><span className="text-muted">{isAmc(r) ? 'Start date' : 'Date'}</span><br /><b>{fmtDate(r.preferredDate)}</b></div><ContractPeriod r={r} /><div className="col-sm-4"><span className="text-muted">Team size</span><br /><b>{r.people}</b></div>{r.scope?.duration && <div className="col-sm-4"><span className="text-muted">Usual duration</span><br /><b>{r.scope.duration}</b></div>}</div>
             <div className="mt-3"><FileChips files={r.files.filter(f => f.kind === 'request')} /></div>
             {r.safetyAt && <div className="mt-2"><Chip cls="good" icon="bi-cone-striped">Safety checklist done {fmtDT(r.safetyAt)}</Chip></div>}
           </Card>

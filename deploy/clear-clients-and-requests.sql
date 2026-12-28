@@ -1,0 +1,11 @@
+-- Desconservices: removes every client account, account request and job. Keeps the admin, engineers, certificates and service catalogue.
+-- Engineers' ratings and job counts come from those jobs, so they start again. The next request is DS-1001. All or nothing.
+BEGIN;
+SET LOCAL search_path = desconservices;
+TRUNCATE notifications, chat_blocks, message_reads, messages, reports, attachments, events, assignments, requests, contracts, credential_claims, client_applications, plants, clients;
+DELETE FROM sessions WHERE role = 'client';
+DELETE FROM password_resets WHERE role = 'client';
+UPDATE employees SET rating = 4.5, jobs = 0, status = CASE WHEN status = 'on_job' THEN 'available' ELSE status END;
+SELECT setval(pg_get_serial_sequence('desconservices.requests', 'id'), 1000, true);
+SELECT (SELECT count(*) FROM clients) AS clients, (SELECT count(*) FROM requests) AS requests, (SELECT count(*) FROM employees) AS engineers, (SELECT count(*) FROM services) AS services, (SELECT count(*) FROM admins) AS admins;
+COMMIT;

@@ -1,14 +1,18 @@
+import { requireAdmin } from '@/lib/auth';
 import Link from 'next/link';
 import { asc, desc } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { getRequests } from '@/lib/queries';
 import { OPEN, ago, avatarColor, avg, fmtDate, initials } from '@/lib/format';
-import { Chip, ClientCell, EmptyRow, Stars } from '@/components/ui';
+import { Chip, ClientCell, EmptyRow, FoundIn, Hit, Stars } from '@/components/ui';
+import { LiveSearch } from '@/components/interactive';
+import { blockButton, blockedChip } from '@/components/blocking';
 import { ClientApplications } from '@/components/client-applications';
 
 export const metadata = { title: 'Clients' };
 
 export default async function Clients({ searchParams }: { searchParams: Promise<{ tab?: string; id?: string; q?: string }> }) {
+  await requireAdmin(); // here too, not only in the layout: a page can be asked for without its layout
   const { tab = 'companies', id, q = '' } = await searchParams;
   const [clients, plants, contracts, R, applications] = await Promise.all([
     db.select().from(s.clients).orderBy(asc(s.clients.name)),
@@ -19,7 +23,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   ]);
   const pending = applications.filter(a => a.status === 'pending').length;
   const showApps = tab === 'applications';
-  const needle = q.toLowerCase();
+  const needle = q.trim().toLowerCase();
   const rows = clients.map(c => {
     const rs = R.filter(r => r.clientId === c.id);
     const open = rs.filter(r => OPEN.includes(r.status));
@@ -36,7 +40,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
           <li className="nav-item"><Link className={`nav-link py-1 ${showApps ? 'active' : 'text-dark'}`} href="/admin/clients?tab=applications">Signup requests <span className={`badge ${pending ? 'bg-danger text-white' : 'bg-light text-dark'}`}>{pending || applications.length}</span></Link></li>
         </ul>
         {id && showApps ? <span className="small text-muted ms-2"><i className="bi bi-bell me-1" />Opened from notification · #{id}</span> : null}
-        {!showApps && <form className="ms-auto" action="/admin/clients"><input className="form-control form-control-sm" style={{ maxWidth: 260 }} name="q" defaultValue={q} placeholder="Search company, contact, plant" /></form>}
+        {!showApps && <LiveSearch className="ms-auto" action="/admin/clients" q={q}><input className="form-control form-control-sm" style={{ maxWidth: 260 }} name="q" defaultValue={q} placeholder="Search company, contact, plant" autoComplete="off" /></LiveSearch>}
       </div>
       {showApps ? (
         <ClientApplications items={applications} />
@@ -46,11 +50,12 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
             <li key={c.id} className={`app-item ${emergency ? 'urg-row-Emergency' : ''}`}>
               <span className="client-tile" style={{ ['--c' as string]: avatarColor(c.name) }}>{initials(c.name)}</span>
               <div className="app-item-main">
-                <Link href={`/admin/requests?client=${encodeURIComponent(c.id)}`} className="app-item-title">{c.name}</Link>
-                <div className="app-item-sub">{c.contactName}, {c.contactRole}</div>
-                <div className="app-item-tags">{emergency && <Chip cls="bad" icon="bi-exclamation-octagon-fill">Emergency</Chip>}<Chip cls={open.length ? 'info' : ''}>{open.length} open · {rs.length} total</Chip>{ct.length > 0 && <Chip cls="good" icon="bi-shield-check">{ct.length} AMC</Chip>}</div>
-                <div className="app-item-line"><i className="bi bi-buildings" />{ps.map(p => p.name).join(', ') || 'No plants yet'}</div>
-                <div className="app-item-acts"><a className="btn btn-outline-primary" href={`tel:${c.phone}`}><i className="bi bi-telephone" /> Call</a><a className="btn btn-outline-primary" href={`mailto:${c.email}`}><i className="bi bi-envelope" /> Email</a></div>
+                <Link href={`/admin/requests?client=${encodeURIComponent(c.id)}`} className="app-item-title"><Hit text={c.name} q={q} /></Link>
+                <div className="app-item-sub"><Hit text={c.contactName} q={q} />, {c.contactRole}</div>
+                <FoundIn icon="bi-briefcase" label="Industry" text={c.industry} q={q} /><FoundIn icon="bi-envelope" text={c.email} q={q} />
+                <div className="app-item-tags">{c.blockedAt && blockedChip(c.blockedAt)}{emergency && <Chip cls="bad" icon="bi-exclamation-octagon-fill">Emergency</Chip>}<Chip cls={open.length ? 'info' : ''}>{open.length} open · {rs.length} total</Chip>{ct.length > 0 && <Chip cls="good" icon="bi-shield-check">{ct.length} AMC</Chip>}</div>
+                <div className="app-item-line"><i className="bi bi-buildings" /><span>{ps.length ? <Hit text={ps.map(p => needle && p.city.toLowerCase().includes(needle) ? `${p.name} (${p.city})` : p.name).join(', ')} q={q} /> : 'No plants yet'}</span></div>
+                <div className="app-item-acts"><a className="btn btn-outline-primary" href={`tel:${c.phone}`}><i className="bi bi-telephone" /> Call</a><a className="btn btn-outline-primary" href={`mailto:${c.email}`}><i className="bi bi-envelope" /> Email</a>{blockButton(c, 'btn')}</div>
               </div>
               <i className="bi bi-chevron-right app-item-go" />
             </li>
@@ -61,13 +66,13 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
           <thead><tr><th>Company</th><th>Contact</th><th>Plants</th><th>Requests</th><th>Last request</th><th>Avg rating</th><th>Contract</th><th /></tr></thead>
           <tbody>{rows.map(({ c, rs, open, ps, last, emergency, rated, ct }) => (
             <tr key={c.id} className={`req-row ${emergency ? 'urg-row-Emergency' : open.length ? 'cl-row-open' : 'cl-row-idle'}`}>
-              <td><ClientCell name={c.name} sub={c.industry} icon="bi-briefcase" /></td>
+              <td><ClientCell name={c.name} sub={c.industry} icon="bi-briefcase" q={q} />{c.blockedAt && <div className="mt-1">{blockedChip(c.blockedAt)}</div>}</td>
               <td>
-                <div className="client-name">{c.contactName}</div>
+                <div className="client-name"><Hit text={c.contactName} q={q} /></div>
                 <div className="client-sub">{c.contactRole}</div>
-                <div className="cl-links"><a href={`mailto:${c.email}`} title={c.email}><i className="bi bi-envelope" />{c.email}</a><a href={`tel:${c.phone}`}><i className="bi bi-telephone" />{c.phone}</a></div>
+                <div className="cl-links"><a href={`mailto:${c.email}`} title={c.email}><i className="bi bi-envelope" /><span><Hit text={c.email} q={q} /></span></a><a href={`tel:${c.phone}`}><i className="bi bi-telephone" />{c.phone}</a></div>
               </td>
-              <td><div className="plant-chips">{ps.map(p => <span key={p.id} className="plant-chip" title={p.address ?? p.city}><i className="bi bi-buildings" />{p.name}</span>)}</div></td>
+              <td><div className="plant-chips">{ps.map(p => <span key={p.id} className="plant-chip" title={p.address ?? p.city}><i className="bi bi-buildings" /><span><Hit text={needle && p.city.toLowerCase().includes(needle) ? `${p.name} (${p.city})` : p.name} q={q} /></span></span>)}</div></td>
               <td>
                 <div className="cl-count"><b>{open.length}</b> open{emergency && <span className="urg urg-Emergency ms-2"><i className="bi bi-exclamation-octagon-fill me-1" />SOS</span>}</div>
                 <div className="client-sub">{rs.length} in total</div>
@@ -75,7 +80,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               <td>{last ? <><div className="received-date">{fmtDate(last)}</div><div className="client-sub">{ago(last)}</div></> : <span className="text-muted small">—</span>}</td>
               <td>{rated.length ? <div className="cl-rating"><Stars value={avg(rated)} /><span>{avg(rated).toFixed(1)}</span><div className="client-sub">{rated.length} rated {rated.length === 1 ? 'job' : 'jobs'}</div></div> : <span className="text-muted small">Not rated yet</span>}</td>
               <td>{ct.length ? <Chip cls="good" icon="bi-shield-check">{ct.length} AMC</Chip> : <Chip icon="bi-dash-circle">None</Chip>}</td>
-              <td className="text-end"><Link href={`/admin/requests?client=${encodeURIComponent(c.id)}`} className="btn btn-sm btn-outline-primary text-nowrap">Requests <i className="bi bi-arrow-right" /></Link></td>
+              <td className="cl-acts"><Link href={`/admin/requests?client=${encodeURIComponent(c.id)}`} className="btn btn-sm btn-outline-primary text-nowrap">Requests <i className="bi bi-arrow-right" /></Link>{blockButton(c, 'btn btn-sm mt-1 text-nowrap')}</td>
             </tr>
           ))}
           {!rows.length && <EmptyRow cols={8} text="No clients match." />}

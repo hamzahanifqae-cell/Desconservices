@@ -48,6 +48,10 @@ export function CategoryFields({ category, all, engineers, deletable = false }: 
   );
 }
 
+/** Why a service must stay, or undefined when it can be deleted. The action checks the same again. */
+export const keepReason = (id: string, requests: number) => CORE_SERVICES[id] ? `Used by ${CORE_SERVICES[id]}, so it can’t be deleted. Switch it off to hide it.`
+  : requests ? `Used in ${requests} ${requests === 1 ? 'request' : 'requests'}, so it can’t be deleted. Switch it off to hide it.` : undefined;
+
 export function ServiceFields({ service, categoryId, all, requests = 0 }: { service?: Category['services'][number]; categoryId?: string; all: Category[]; requests?: number }) {
   return (
     <>
@@ -61,8 +65,7 @@ export function ServiceFields({ service, categoryId, all, requests = 0 }: { serv
         <div className="col-12"><label className="form-label" htmlFor="sv-prep">What the client should have ready<Opt /></label><textarea id="sv-prep" className="form-control" name="prepare" rows={2} maxLength={400} defaultValue={service?.prepare} placeholder="e.g. Shutdown window, work permit and lifting equipment" /></div>
         <div className="col-12"><PhotoField label="Picture" square icon="bi-image" current={service ? serviceImage(service.id, service.image) : null} hint="Without a picture, the category’s picture is shown." /></div>
       </div>
-      {service && <Footer item={service} what="service" canDelete={!requests && !CORE_SERVICES[service.id]} remove={deleteService.bind(null, service.id)}
-        reason={CORE_SERVICES[service.id] ? `Used by ${CORE_SERVICES[service.id]}, so it can’t be deleted.` : `Used in ${requests} ${requests === 1 ? 'request' : 'requests'}, so it can’t be deleted. Switch it off to hide it.`} />}
+      {service && <Footer item={service} what="service" canDelete={!keepReason(service.id, requests)} remove={deleteService.bind(null, service.id)} reason={keepReason(service.id, requests) ?? ''} />}
     </>
   );
 }

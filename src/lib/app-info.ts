@@ -15,7 +15,7 @@ export function portalManifest(role: Role): MetadataRoute.Manifest {
     id: `/${role}`, name: a.name, short_name: a.short, description: a.description,
     start_url: `/${role}`,
     scope: `/${role}`, // files open outside the scope, so the phone shows them with its own "Done" button
-    display: 'standalone', orientation: 'any', lang: 'en', categories: ['business', 'productivity'],
+    display: 'standalone', orientation: 'portrait', lang: 'en', categories: ['business', 'productivity'],
     background_color: '#f8f7fa', theme_color: '#ffffff',
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },

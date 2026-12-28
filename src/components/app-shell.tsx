@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { code, initials } from '@/lib/format';
-import { Modal, useTheme, type NavItem } from './interactive';
-import { isOnline, watchOnline } from './online';
+import { Modal, useLayoutChange, useTheme, type NavItem } from './interactive';
+import { isInstalled, isOnline, isOutdated, watchOnline, watchOutdated } from './online';
+import { BackLink, useKeepPlace } from './back';
 import { Brand } from './ui';
 
 const isActive = (path: string, href: string, home: string) => path === href || (href !== home && path.startsWith(href + '/'));
@@ -20,7 +21,7 @@ export function AppTitle({ nav }: { nav: NavItem[] }) {
   const back = hit && path !== hit.href ? hit.href : home;
   return (
     <div className="app-title d-lg-none">
-      {(id || !hit) && <Link href={back} className="icon-btn app-back" aria-label="Back"><i className="bi bi-chevron-left" /></Link>}
+      {(id || !hit) && <BackLink href={back} className="icon-btn app-back" label="Back"><i className="bi bi-chevron-left" /></BackLink>}
       <h1>{id ? code(Number(id)) : hit?.short ?? hit?.label ?? nav[0].label}</h1>
     </div>
   );
@@ -33,6 +34,14 @@ export function AppTabs({ nav, quick, account }: { nav: NavItem[]; quick?: React
   const [sheet, setSheet] = useState<'more' | 'quick' | null>(null);
   const close = useCallback(() => setSheet(null), []);
   useEffect(close, [path, close]);
+  // These menus are for phones only. A form opened from one keeps what was typed: the menu then closes after the form.
+  const closeAlone = useCallback(() => { if (document.querySelectorAll('.ff-modal').length <= 1) close(); }, [close]);
+  useLayoutChange(!!sheet, laptop => { if (laptop) closeAlone(); });
+  useEffect(() => {
+    const h = () => { if (matchMedia('(min-width: 992px)').matches) closeAlone(); };
+    window.addEventListener('ff-modal-closed', h);
+    return () => window.removeEventListener('ff-modal-closed', h);
+  }, [closeAlone]);
   const home = nav[0].href, tabs = nav.filter(n => n.tab), rest = nav.filter(n => !n.tab);
   const inMore = rest.some(n => isActive(path, n.href, home));
   const tab = (n: NavItem) => {
@@ -64,7 +73,7 @@ function More({ nav, path, home, account, close }: { nav: NavItem[]; path: strin
   return (
     <div className="modal-body app-more">
       <div className="app-me">
-        <span className="ub-avatar">{initials(account.name)}{account.photo && <img src={account.photo} alt="" />}</span>
+        <span className="ub-avatar">{initials(account.name)}{account.photo && <img src={account.photo} alt="" />}<span className="ub-status" title="Online" /></span>
         <div className="min-w-0"><b>{account.name}</b><span>{account.sub}</span></div>
       </div>
       <div className="app-list">
@@ -93,7 +102,7 @@ const watchInstall = (cb: () => void) => {
 };
 type How = 'button' | 'ios' | 'menu' | 'none';
 const installWay = (): How => {
-  if (matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone) return 'none';
+  if (isInstalled()) return 'none';
   if (window.ffInstall) return 'button';
   if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return 'ios';
   return /Android/.test(navigator.userAgent) ? 'menu' : 'none';
@@ -103,6 +112,7 @@ function useInstall() {
   const way = useSyncExternalStore<How>(watchInstall, installWay, () => 'none');
   const [steps, setSteps] = useState(false);
   const closeSteps = useCallback(() => setSteps(false), []);
+  useLayoutChange(steps, closeSteps);
   const install = async () => {
     const e = window.ffInstall;
     if (!e) return setSteps(true);
@@ -147,11 +157,50 @@ export function InstallCard({ home }: { home: string }) {
   );
 }
 
+/* ---------- a newer version of the site is live ---------- */
+/** Only in the installed app, on pages opened before an update (<AutoRefresh> does the checking, and updates browser tabs by itself). Closing it hides it for ten minutes. */
+export function UpdateBanner() {
+  const outdated = useSyncExternalStore(watchOutdated, () => isOutdated() && isInstalled(), () => false);
+  const [hidden, setHidden] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!hidden) return;
+    const t = setTimeout(() => setHidden(false), 10 * 60_000);
+    return () => clearTimeout(t);
+  }, [hidden]);
+  return (
+    <div role="status">
+      {outdated && !hidden && (
+        <div className="app-update">
+          <i className="bi bi-arrow-repeat" aria-hidden="true" />
+          <div><b>A new version is ready</b><span>Finish typing, then tap Update.</span></div>
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => { setBusy(true); location.reload(); }}>{busy ? 'Updating…' : 'Update'}</button>
+          <button type="button" className="app-install-x" aria-label="Later" onClick={() => setHidden(true)}><i className="bi bi-x-lg" /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ---------- once per page load ---------- */
 export function AppSetup() {
   const path = usePathname();
   const online = useSyncExternalStore(watchOnline, isOnline, () => true);
   useEffect(() => { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => {}); }, []);
+  useKeepPlace();
+  // The installed app stays upright on phones; tablets may still turn. Browsers and iPhones refuse this, so there .turn-back covers a turned page.
+  useEffect(() => {
+    const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+    if (isInstalled()) o?.lock?.(Math.min(screen.width, screen.height) < 600 ? 'portrait' : 'any').catch(() => {});
+  }, []);
+  // someone moving around with a keyboard sees which button they are on; a tap ends it
+  useEffect(() => {
+    const root = document.documentElement;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) root.dataset.keys = ''; };
+    const tap = () => { delete root.dataset.keys; };
+    window.addEventListener('keydown', key, true); window.addEventListener('pointerdown', tap, true);
+    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('pointerdown', tap, true); };
+  }, []);
   // the phone's status bar takes the colour of the title bar
   useEffect(() => {
     const paint = () => document.querySelectorAll('meta[name=theme-color]').forEach(m => m.setAttribute('content', document.documentElement.getAttribute('data-bs-theme') === 'dark' ? '#172331' : '#ffffff'));

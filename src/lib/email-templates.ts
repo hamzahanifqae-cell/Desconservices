@@ -381,3 +381,75 @@ export function resetCodeEmail(data: { name: string; account: string; code: stri
 
   return { text, html };
 }
+
+/** To the client: the admin blocked or unblocked the account. */
+export function accountBlockedEmail(data: { blocked: boolean; contactName: string; companyName: string; email: string; loginUrl: string }) {
+  const title = `Your account has been ${data.blocked ? 'blocked' : 'unblocked'}`;
+  const message = data.blocked
+    ? `your Desconservices client account for ${data.companyName} has been blocked. You cannot sign in for now. Your requests and history are kept.`
+    : `your Desconservices client account for ${data.companyName} has been unblocked. You can sign in again with the same email and password.`;
+  const help = data.blocked ? 'If you think this is a mistake or need help, reply to this email.' : 'If you forgot your password, use "Forgot password?" on the sign-in page.';
+  const text = [
+    `Hi ${data.contactName},`,
+    '',
+    message[0].toUpperCase() + message.slice(1),
+    '',
+    `Account: ${data.email}`,
+    ...(data.blocked ? [] : [`Sign in: ${data.loginUrl}`]),
+    '',
+    help,
+    '',
+    '— Desconservices',
+  ].join('\n');
+
+  const html = layout({
+    preheader: data.blocked ? 'You cannot sign in for now. Reply to this email if you need help.' : 'You can sign in again.',
+    title,
+    footerNote: 'You are receiving this because you have a client account with Desconservices.',
+    body: [
+      data.blocked ? badge('Blocked', DANGER_SOFT, DANGER) : badge('Unblocked', TEAL_SOFT, TEAL),
+      heading(title),
+      para(`Hi ${data.contactName}, ${message}`),
+      detailRows([['Company', esc(data.companyName)], ['Account', esc(data.email)]]),
+      data.blocked ? '' : button(data.loginUrl, 'Sign in'),
+      para(help),
+    ].join(''),
+  });
+
+  return { text, html };
+}
+
+/** To the client or engineer: the admin blocked or unblocked them in one request's chat. */
+export function chatBlockedEmail(data: { blocked: boolean; name: string; code: string; service: string; url: string }) {
+  const title = `You have been ${data.blocked ? 'blocked' : 'unblocked'} in a chat`;
+  const message = data.blocked
+    ? `our office has blocked you in the chat of request ${data.code}. You cannot send messages or see new ones there. Your account and your other chats work as before.`
+    : `our office has unblocked you in the chat of request ${data.code}. You can send messages again and see the ones you missed.`;
+  const help = 'If you think this is a mistake, or something is urgent, reply to this email.';
+  const text = [
+    `Hi ${data.name},`,
+    '',
+    message[0].toUpperCase() + message.slice(1),
+    '',
+    `Request: ${data.code}`,
+    `Service: ${data.service}`,
+    ...(data.blocked ? ['', help] : [`Open the chat: ${data.url}`]),
+    '',
+    '— Desconservices',
+  ].join('\n');
+
+  const html = layout({
+    preheader: data.blocked ? `You cannot send messages or see new ones in the chat of ${data.code}.` : `You can use the chat of ${data.code} again.`,
+    title,
+    footerNote: 'You are receiving this because you are part of this request with Desconservices.',
+    body: [
+      data.blocked ? badge('Blocked', DANGER_SOFT, DANGER) : badge('Unblocked', TEAL_SOFT, TEAL),
+      heading(title),
+      para(`Hi ${data.name}, ${message}`),
+      detailRows([['Request', esc(data.code)], ['Service', esc(data.service)]]),
+      data.blocked ? para(help) : button(data.url, 'Open the chat'),
+    ].join(''),
+  });
+
+  return { text, html };
+}

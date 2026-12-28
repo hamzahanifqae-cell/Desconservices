@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import Link from 'next/link';
 import { saveService } from '@/actions/catalog';
 import { adminSetStatus, answerEdit, askToEdit, cancelRequest, editRequest, rateRequest } from '@/actions/portal';
-import { canEdit, dateInput, EVENTS, OPEN, ago, fmtDate, fmtDT, certState, photoUrl, type Viewer } from '@/lib/format';
+import { isAmc, canEdit, contractEnd, contractPeriod, dateInput, EVENTS, OPEN, ago, fmtDate, fmtDT, certState, photoUrl, type Viewer } from '@/lib/format';
 import type { RequestDetail } from '@/lib/queries';
 import { Avatar, Card, Chip, JobHero, SlaChip, Stars, StatusBadge, Stepper, Urgency, RatingText, Opt, Req } from './ui';
 import { ActionButton, ModalForm } from './interactive';
@@ -19,6 +19,12 @@ export function FileChips({ files }: { files: RequestDetail['files'] }) {
   return <div className="file-chips">{files.map(f => f.storedName
     ? <a key={f.id} className="chip file-chip" href={`/api/files/${f.id}`} target="_blank" rel="noreferrer"><i className={`bi ${f.mime.startsWith('image/') ? 'bi-image' : 'bi-paperclip'}`} />{f.filename}</a>
     : <span key={f.id} className="chip" title="Sample file name from the demo data"><i className="bi bi-paperclip" />{f.filename}</span>)}</div>;
+}
+
+/** How long a yearly contract should run. Shows nothing for other work. */
+export function ContractPeriod({ r }: { r: RequestDetail }) {
+  if (!isAmc(r)) return null;
+  return <div className="col-sm-4"><span className="text-muted">Contract period</span><br /><b>{r.contractMonths ? contractPeriod(r.contractMonths) : 'Not given'}</b>{r.contractMonths && <><br />Until {fmtDate(contractEnd(r.preferredDate, r.contractMonths))}</>}</div>;
 }
 
 export function ReportCard({ r }: { r: RequestDetail }) {
@@ -61,15 +67,20 @@ export function ReviewCard({ r, role }: { r: RequestDetail; role: Viewer['role']
 }
 
 export function Messages({ r, viewer }: { r: RequestDetail; viewer: Viewer }) {
-  const messages = r.messages.map(m => {
+  const blockedAt = r.chatBlocked.find(b => b.person === viewer.key)?.at;
+  const messages = r.messages.filter(m => !blockedAt || m.at < blockedAt).map(m => {
     const mine = m.role === viewer.role && (m.role !== 'employee' || m.fromName === viewer.name);
     const engineer = m.role === 'employee' ? r.teamFull.find(e => e.name === m.fromName) : undefined;
     return { id: m.id, name: m.fromName, role: m.role, photo: engineer ? photoUrl(engineer) : null, text: m.text, at: m.at, mine,
       unread: !mine && !m.reads.some(x => x.reader === viewer.key), reads: mine ? m.reads.map(({ name, at }) => ({ name, at })) : [] };
   });
+  const people = viewer.role !== 'admin' ? undefined : [
+    { key: `client:${r.clientId}`, name: r.clientFull.contactName, role: 'client' as const, photo: null },
+    ...r.teamFull.map(e => ({ key: `emp:${e.id}`, name: e.name, role: 'employee' as const, photo: photoUrl(e) })),
+  ].map(p => ({ ...p, blocked: r.chatBlocked.some(b => b.person === p.key) }));
   return (
     <div id="messages" className="o-chat">
-      <Card title="Messages"><Chat role={viewer.role} requestId={r.id} messages={messages} closed={['closed', 'cancelled'].includes(r.status)} /></Card>
+      <Card title="Messages"><Chat role={viewer.role} requestId={r.id} messages={messages} closed={['closed', 'cancelled'].includes(r.status)} blocked={!!blockedAt} people={people} /></Card>
     </div>
   );
 }
@@ -115,7 +126,7 @@ export function RequestDetailView({ r, viewer, employees, categories, plants = [
       <Fragment key="edit">
         <div className="alert alert-success small py-2 mb-2"><i className="bi bi-unlock me-1" />You can edit this request now, until an engineer is assigned. You can save it once.</div>
         <ModalForm trigger={<><i className="bi bi-pencil-square" /> Edit request</>} triggerClass="btn btn-primary w-100 mb-2" title={`Edit ${r.code}`} action={editRequest.bind(null, r.id)} submitLabel="Save changes">
-          <RequestFields plants={plants} urgency={r.urgency} edit={{ plantId: r.plantId, day: dateInput(r.preferredDate), description: r.description, people: r.people }} />
+          <RequestFields plants={plants} urgency={r.urgency} amc={isAmc(r)} edit={{ plantId: r.plantId, day: dateInput(r.preferredDate), description: r.description, people: r.people, contractMonths: r.contractMonths }} />
         </ModalForm>
       </Fragment>);
     else if (editing === 'asked') actions.push(<div key="edit" className="alert alert-info small py-2 mb-2"><i className="bi bi-hourglass-split me-1" />You asked to edit this request. We will tell you as soon as you can.</div>);
@@ -165,7 +176,8 @@ export function RequestDetailView({ r, viewer, employees, categories, plants = [
               <div className="col-sm-4"><span className="text-muted">Client</span><br /><b>{r.client.name}</b><br />{r.clientFull.contactName} · <a href={`tel:${r.clientFull.phone}`}>{r.clientFull.phone}</a></div>
               <div className="col-sm-4"><span className="text-muted">Plant</span><br /><b>{r.plant.name}</b><br />{r.plant.address}</div>
               <div className="col-sm-4"><span className="text-muted">Trade</span><br /><b>{r.category?.name ?? 'Not set'}</b></div>
-              <div className="col-sm-4"><span className="text-muted">Preferred date</span><br /><b>{fmtDate(r.preferredDate)}</b></div>
+              <div className="col-sm-4"><span className="text-muted">{isAmc(r) ? 'Preferred start date' : 'Preferred date'}</span><br /><b>{fmtDate(r.preferredDate)}</b></div>
+              <ContractPeriod r={r} />
               <div className="col-sm-4"><span className="text-muted">People needed</span><br /><b>{r.people}</b></div>
               <div className="col-sm-4"><span className="text-muted">Received</span><br /><b>{fmtDate(r.createdAt)}</b><br />{ago(r.createdAt)}</div>
               <div className="col-12"><span className="text-muted">Description</span><p className="mb-0 fs-6">{r.description}</p></div>

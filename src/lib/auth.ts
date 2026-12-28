@@ -12,14 +12,14 @@ const DAYS = 30;
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** The account behind a sign-in email (`email` in lower case). */
-export async function findAccount(role: Role, email: string): Promise<{ id: string; name: string; hash: string | null } | null> {
+export async function findAccount(role: Role, email: string): Promise<{ id: string; name: string; hash: string | null; blocked?: boolean } | null> {
   if (role === 'admin') {
     const [a] = await db.select().from(s.admins).where(eq(sql`lower(${s.admins.email})`, email));
     return a ? { id: String(a.id), name: a.name, hash: a.passwordHash } : null;
   }
   if (role === 'client') {
     const [c] = await db.select().from(s.clients).where(eq(sql`lower(${s.clients.email})`, email));
-    return c ? { id: c.id, name: c.contactName, hash: c.passwordHash } : null;
+    return c ? { id: c.id, name: c.contactName, hash: c.passwordHash, blocked: !!c.blockedAt } : null;
   }
   const [e] = await db.select().from(s.employees).where(eq(sql`lower(${s.employees.email})`, email));
   return e ? { id: e.id, name: e.name, hash: e.passwordHash } : null;
@@ -60,7 +60,7 @@ export async function currentClient() {
   const ses = await getSession('client');
   if (!ses) return null;
   const [c] = await db.select().from(s.clients).where(eq(s.clients.id, ses.userId));
-  if (!c) return null;
+  if (!c || c.blockedAt) return null; // every client page, action and file asks here, so a block works at once
   const plants = await db.select().from(s.plants).where(eq(s.plants.clientId, c.id));
   return { ...c, plants };
 }

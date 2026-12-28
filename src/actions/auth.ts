@@ -31,6 +31,7 @@ export async function login(_prev: LoginState, fd: FormData): Promise<LoginState
     return { error: WRONG, email }; // the same answer for an unknown email, so nobody can find out who has an account
   }
   if (mine) await clearAttempts(mine);
+  if (user.blocked) return { error: 'Your account has been blocked. Please contact Desconservices.', email }; // only after the right password, so nobody else can find this out
   await createSession(role, user.id);
   redirect(`/${role}`);
 }

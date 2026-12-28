@@ -17,6 +17,7 @@ export const clients = pgTable('clients', {
   email: text('email').notNull().unique(),
   phone: text('phone').notNull(),
   passwordHash: text('password_hash'), // set when admin issues credentials
+  blockedAt: timestamp('blocked_at', { withTimezone: true }), // set while the admin has blocked the account
 });
 
 /** One-time secure password reveal after email OTP verification. */
@@ -135,6 +136,7 @@ export const requests = pgTable('requests', {
   safetyBy: text('safety_by'),
   editState: text('edit_state'), // null | asked (waiting for the office) | allowed (the client may save one edit)
   editReason: text('edit_reason'),
+  contractMonths: integer('contract_months'), // only for a yearly contract (AMC): how long it should run, from the preferred date
 }, t => [index('requests_client_idx').on(t.clientId), index('requests_status_idx').on(t.status)]);
 
 export const assignments = pgTable('assignments', {
@@ -168,6 +170,13 @@ export const messageReads = pgTable('message_reads', {
   reader: text('reader').notNull(), // admin | client:<id> | emp:<id>
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.messageId, t.reader] })]);
+
+/** People the admin has blocked in a job's chat. They cannot write, and see only the messages sent before the block. */
+export const chatBlocks = pgTable('chat_blocks', {
+  requestId: integer('request_id').notNull().references(() => requests.id, { onDelete: 'cascade' }),
+  person: text('person').notNull(), // client:<id> | emp:<id>
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.requestId, t.person] })]);
 
 export const reports = pgTable('reports', {
   requestId: integer('request_id').primaryKey().references(() => requests.id, { onDelete: 'cascade' }),

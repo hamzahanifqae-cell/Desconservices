@@ -2,6 +2,7 @@
 import { Opt, Req } from './ui';
 import { FilesInput, PreferredDate } from './fields';
 import type { FormService } from '@/lib/queries';
+import { AMC_SERVICE, CONTRACT_MONTHS, contractPeriod } from '@/lib/format';
 import { PlantPicker, Select } from './select';
 import { ServiceLogo } from './service-logos';
 
@@ -23,12 +24,14 @@ export function ServiceScope({ s, staff }: { s: Scope | null; staff?: boolean })
   );
 }
 
-export function RequestFields({ plants, service, custom, defaultTitle, categories, urgency = 'Normal', edit }: {
+export function RequestFields({ plants, service, custom, defaultTitle, categories, urgency = 'Normal', edit, amc = service?.id === AMC_SERVICE }: {
   plants: { id: string; name: string }[];
   service?: FormService;
   custom?: boolean; defaultTitle?: string; categories?: { id: string; name: string }[]; urgency?: string;
   /** The saved values, when a request is being corrected. */
-  edit?: { plantId: string; day: string; description: string; people: number };
+  edit?: { plantId: string; day: string; description: string; people: number; contractMonths: number | null };
+  /** A yearly contract: also asks how long it should run. */
+  amc?: boolean;
 }) {
   return (
     <>
@@ -46,8 +49,9 @@ export function RequestFields({ plants, service, custom, defaultTitle, categorie
         {categories && <div className="mb-3"><label className="form-label fw-semibold">Closest trade<Opt /></label><Select name="category" options={[{ value: '', label: 'Not sure', icon: 'bi-question-circle' }, ...categories.map(c => ({ value: c.id, label: c.name, cat: c.id }))]} /></div>}
       </>}
       <div className="row g-3 mb-3">
-        <div className="col-sm-7"><label className="form-label fw-semibold">Plant<Req /></label><PlantPicker plants={plants} current={edit?.plantId} /></div>
-        <div className="col-sm-5"><label className="form-label fw-semibold">Preferred date<Req /></label><PreferredDate urgency={urgency} day={edit?.day} /></div>
+        <div className={amc ? 'col-12' : 'col-sm-7'}><label className="form-label fw-semibold">Plant<Req /></label><PlantPicker plants={plants} current={edit?.plantId} /></div>
+        {amc && <div className="col-sm-7"><label className="form-label fw-semibold">Contract period<Req /></label><Select name="contractMonths" ariaLabel="Contract period" defaultValue={String(edit?.contractMonths ?? CONTRACT_MONTHS[0])} options={CONTRACT_MONTHS.map(m => ({ value: String(m), label: contractPeriod(m), icon: 'bi-calendar-range' }))} /></div>}
+        <div className="col-sm-5"><label className="form-label fw-semibold">{amc ? 'Preferred start date' : 'Preferred date'}<Req /></label><PreferredDate urgency={urgency} day={edit?.day} /></div>
       </div>
       <label className="form-label fw-semibold">How urgent?<Req /></label>
       <div className="row g-2 mb-3">
@@ -56,7 +60,7 @@ export function RequestFields({ plants, service, custom, defaultTitle, categorie
             <label className={`urg-opt urg-${c}`} htmlFor={`u${u}`}><i className={`bi ${ic} urg-ic`} /><span className="urg-name">{u}</span><span className="urg-time">Assigned {d.toLowerCase()}</span><i className="bi bi-check-circle-fill urg-ok" /></label></div>
         ))}
       </div>
-      <div className="mb-3"><label className="form-label fw-semibold">Describe the problem or work<Req /></label><textarea className="form-control" name="description" rows={3} defaultValue={edit?.description} required placeholder="What happened, which machine, anything the engineer should know" /></div>
+      <div className="mb-3"><label className="form-label fw-semibold">{amc ? 'What should the contract cover?' : 'Describe the problem or work'}<Req /></label><textarea className="form-control" name="description" rows={3} defaultValue={edit?.description} required placeholder={amc ? 'Which machines, and how often we should visit' : 'What happened, which machine, anything the engineer should know'} /></div>
       <div className="row g-3">
         <div className="col-sm-4"><label className="form-label fw-semibold">People needed<Req /></label><input type="number" className="form-control" name="people" min={1} max={200} defaultValue={edit?.people ?? service?.team ?? 1} required /></div>
         {!edit && <div className="col-sm-8"><label className="form-label fw-semibold">Photos or documents<Opt /></label><FilesInput name="files" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" /></div>}

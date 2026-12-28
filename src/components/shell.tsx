@@ -4,7 +4,7 @@ import { logout } from '@/actions/auth';
 import { markNotificationsRead } from '@/actions/portal';
 import type { Role } from '@/lib/format';
 import { getCatalogLooks, type ChatRow } from '@/lib/queries';
-import { AppTabs, AppTitle, InstallCard } from './app-shell';
+import { AppTabs, AppTitle, InstallCard, UpdateBanner } from './app-shell';
 import { MessagesMenu } from './chat';
 import { LooksProvider } from './service-logos';
 import { AutoRefresh, Bell, FullscreenToggle, PageTitle, QuickSearch, Sidebar, SidebarToggle, type NavItem, type NotificationItem } from './interactive';
@@ -33,6 +33,7 @@ export async function PortalShell({ role, nav, name, photo, sub, notifications, 
       </div>
       <AppTabs nav={nav} quick={quick} account={{ name, sub, photo, logoutAction: logout.bind(null, role), findJob: role === 'employee' }} />
       <AutoRefresh />
+      <UpdateBanner />
     </LooksProvider>
   );
 }

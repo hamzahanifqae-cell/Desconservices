@@ -18,7 +18,7 @@ export default async function Contracts() {
   const next = list.find(k => +k.endsAt > Date.now());
   const quote = (cls: string) => (
     <ModalForm trigger={<><i className="bi bi-file-earmark-text" /> Ask for an AMC quote</>} triggerClass={cls} title="Ask for an AMC quote" action={createRequest} submitLabel="Send request" redirectTo="/client/requests/:id">
-      <RequestFields plants={c.plants} service={amc} custom={!amc} defaultTitle="Annual maintenance contract (AMC) quote" />
+      <RequestFields amc plants={c.plants} service={amc} custom={!amc} defaultTitle="Annual maintenance contract (AMC) quote" />
     </ModalForm>
   );
 

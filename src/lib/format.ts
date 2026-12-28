@@ -39,7 +39,8 @@ export const CITIES = [
 export const CODE_PREFIX = 'DS';
 export const code = (id: number) => `${CODE_PREFIX}-${id}`;
 /** Text to search request codes in: the current code plus the old FactoryFix one (FF-1004). */
-export const codeSearchText = (id: number) => `${code(id)} ${CODE_PREFIX}${id} FF-${id} FF${id}`;
+// the other ways to write a number count only once a digit is typed, otherwise the letter F alone would find everything
+export const codeSearchText = (id: number, q: string) => (/\d/.test(q) ? `${code(id)} ${CODE_PREFIX}${id} FF-${id} FF${id}` : code(id));
 export function parseCode(v: string): number | null {
   const m = v.trim().toUpperCase().match(/^(?:(?:DS|FF)-?)?(\d{1,7})$/);
   return m ? Number(m[1]) : null;
@@ -68,6 +69,18 @@ export const fmtDate = (v: Date | string) => d(v).toLocaleDateString('en-GB', { 
 export const fmtTime = (v: Date | string) => d(v).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone });
 export const fmtDT = (v: Date | string) => d(v).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone });
 export const fmtDayMonth = (v: Date | string) => d(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone });
+/** The service behind “Ask for an AMC quote”: its form also asks how long the contract should run. */
+export const AMC_SERVICE = 'maint-amc';
+export const isAmc = (r: { serviceId: string | null; contractMonths: number | null }) => r.serviceId === AMC_SERVICE || r.contractMonths !== null;
+export const CONTRACT_MONTHS = [12, 24, 36, 60];
+export const contractPeriod = (months: number) => `${months / 12} ${months === 12 ? 'year' : 'years'}`;
+/** The contract's last day, e.g. 1 Jan 2027 for one year ends on 31 Dec 2027. */
+export function contractEnd(start: Date | string, months: number) {
+  const end = new Date(`${dateInput(d(start))}T00:00:00Z`);
+  end.setUTCMonth(end.getUTCMonth() + months);
+  end.setUTCDate(end.getUTCDate() - 1);
+  return end;
+}
 /** YYYY-MM-DD for a date field. */
 export const dateInput = (v: Date) => v.toLocaleDateString('en-CA', { timeZone });
 /** The day the promised hours run out: an emergency (4 h) is today, but tomorrow when it is asked for after 8 pm. */

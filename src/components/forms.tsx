@@ -4,12 +4,12 @@ import { useCallback, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { assignRequest, cancelRequest, removeEmployeePhoto, resetEmployeePassword, setEmployeePhoto, type Result } from '@/actions/portal';
 import { certState, EMP_STATUS, fmtDate, matchScore, daysUntil, photoUrl, type Role } from '@/lib/format';
-import { Avatar, Chip, Stars, RatingText, Req } from './ui';
+import { Avatar, Chip, FoundIn, Hit, Stars, RatingText, Req } from './ui';
 import { Modal, ModalForm, useToast } from './interactive';
 import { PhotoEditor } from './photo';
 import { RequestFields, ScopeFacts } from './request-fields';
 import type { FormService } from '@/lib/queries';
-import { CategoryLogo, ServiceLogo } from './service-logos';
+import { CategoryLogo, ServiceLogo, useLogosReady } from './service-logos';
 import { Select } from './select';
 
 const CANCEL_REASONS = [
@@ -146,7 +146,7 @@ export function AssignButton({ requestId, title, catId, city, people, current, e
                   <span className="match-tick" aria-hidden="true"><i className="bi bi-check-lg" /></span>
                   <span className="match-avatar"><Avatar name={e.name} photo={photoUrl(e)} /></span>
                   <div className="match-info">
-                    <div className="match-name">{e.name}{on && <span className="match-selected"><i className="bi bi-check2" />Selected</span>}{blocked && <span className="match-blocked">Unavailable</span>}</div>
+                    <div className="match-name"><Hit text={e.name} q={words} />{on && <span className="match-selected"><i className="bi bi-check2" />Selected</span>}{blocked && <span className="match-blocked">Unavailable</span>}</div>
                     <div className="match-sub">{e.trade} <span className="sep">•</span> <i className="bi bi-geo-alt" />{e.city} <span className="sep">•</span> <RatingText rating={e.rating} jobs={e.jobs} /> <span className="sep">•</span> {e.jobs} jobs</div>
                     <div className="match-chips">{why.map(([c, t]) => <Chip key={t} cls={c}>{t}</Chip>)}</div>
                   </div>
@@ -179,6 +179,7 @@ type Cat = { id: string; name: string; description: string; color: string; servi
 export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'all' }: { catalog: Cat[]; plants: { id: string; name: string }[]; createAction: (fd: FormData) => Promise<Result>; initialCat?: string }) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState(catalog.some(c => c.id === initialCat) ? initialCat : 'all');
+  useLogosReady(catalog.flatMap(c => c.services.map(s => ({ serviceId: s.id, categoryId: c.id }))));
   const needle = q.trim().toLowerCase();
   const groups = catalog
     .filter(c => cat === 'all' || c.id === cat)
@@ -205,9 +206,9 @@ export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'al
       {groups.map(({ c, services }) => (
         <section key={c.id} className="svc-group mb-4">
           <div className="svc-group-head">
-            <ServiceLogo categoryId={c.id} color={c.color} size={52} variant="image" />
+            <ServiceLogo categoryId={c.id} color={c.color} size={52} variant="image" eager={cat !== 'all'} />
             <div>
-              <h5 className="fw-bold mb-0">{c.name}</h5>
+              <h5 className="fw-bold mb-0"><Hit text={c.name} q={q} /></h5>
               <div className="small text-muted">{c.description ? `${c.description} · ` : ''}{services.length} service{services.length === 1 ? '' : 's'}</div>
             </div>
           </div>
@@ -215,9 +216,10 @@ export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'al
             {services.map(s => (
               <div className="col-sm-6 col-lg-4 col-xxl-3" key={s.id}>
                 <div className="svc-card">
-                  <div className="mb-2"><ServiceLogo serviceId={s.id} categoryId={c.id} color={c.color} size={56} /></div>
-                  <h6 className="fw-bold">{s.name}</h6>
-                  <p className="small text-muted flex-grow-1 mb-2">{s.description}</p>
+                  <div className="mb-2"><ServiceLogo serviceId={s.id} categoryId={c.id} color={c.color} size={56} eager={cat !== 'all'} /></div>
+                  <h6 className="fw-bold"><Hit text={s.name} q={q} /></h6>
+                  <p className="small text-muted flex-grow-1 mb-2"><Hit text={s.description} q={q} /></p>
+                  {s.includes.map(l => <FoundIn key={l} icon="bi-check2" label="Included" text={l} q={q} />)}
                   <ScopeFacts s={s} />
                   <ModalForm trigger={<span>Request<span className="svc-long"> this service</span></span>} triggerClass="btn btn-sm btn-outline-primary" title="Request a service" action={createAction} submitLabel="Submit request" redirectTo="/client/requests/:id">
                     <RequestFields plants={plants} service={s} />
@@ -250,7 +252,7 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
   const view = employees.find(e => e.id === viewId); // read from the live list, so a new photo shows at once
   const router = useRouter();
   const trades = [...new Set(employees.map(e => e.trade))].sort(), cities = [...new Set(employees.map(e => e.city))].sort();
-  const rows = employees.filter(e => (!q || `${e.name} ${e.trade} ${e.city}`.toLowerCase().includes(q.toLowerCase())) && (!trade || e.trade === trade) && (!city || e.city === city) && (!status || e.status === status));
+  const rows = employees.filter(e => (!q || `${e.name} ${e.trade} ${e.city}`.toLowerCase().includes(q.trim().toLowerCase())) && (!trade || e.trade === trade) && (!city || e.city === city) && (!status || e.status === status));
   const catName = (id: string) => categories.find(c => c.id === id)?.name ?? id;
   return (
     <>
@@ -274,8 +276,8 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
           <li key={e.id} className="app-item">
             <span className="wf-av"><Avatar name={e.name} photo={photoUrl(e)} /><i className={`wf-dot wf-dot-${e.status}`} /></span>
             <div className="app-item-main">
-              <button type="button" className="app-item-title" onClick={() => setViewId(e.id)}>{e.name}</button>
-              <div className="app-item-sub">{e.trade} · {e.city}</div>
+              <button type="button" className="app-item-title" onClick={() => setViewId(e.id)}><Hit text={e.name} q={q} /></button>
+              <div className="app-item-sub"><Hit text={e.trade} q={q} /> · <Hit text={e.city} q={q} /></div>
               <div className="app-item-tags"><Chip cls={sc}>{sl}</Chip>{c.cls !== 'good' && <Chip cls={c.cls} icon="bi-exclamation-triangle">{c.text}</Chip>}{e.jobs > 0 && <span className="app-item-note"><i className="bi bi-briefcase" /> {e.jobs} {e.jobs === 1 ? 'job' : 'jobs'} done</span>}</div>
             </div>
             <i className="bi bi-chevron-right app-item-go" />
@@ -288,9 +290,9 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
           const next = [...e.certs].sort((a, b) => +new Date(a.expiresAt) - +new Date(b.expiresAt))[0];
           return (
           <tr key={e.id} className={`row-link req-row wf-row-${e.status}`} onClick={() => setViewId(e.id)}>
-            <td><div className="d-flex align-items-center gap-2"><span className="wf-av"><Avatar name={e.name} photo={photoUrl(e)} size="sm" /><i className={`wf-dot wf-dot-${e.status}`} /></span><div><div className="client-name">{e.name}</div><div className="client-sub">{e.id.toUpperCase()}</div></div></div></td>
-            <td><div className="d-flex align-items-center gap-2">{e.skills[0] && <ServiceLogo categoryId={e.skills[0]} size={34} color="var(--primary)" variant="image" className="req-logo" />}<div className="min-w-0"><div className="client-name">{e.trade}</div><div className="client-sub">{e.skills.map(catName).join(' · ')}</div></div></div></td>
-            <td><span className="client-sub"><i className="bi bi-geo-alt" />{e.city}</span></td>
+            <td><div className="d-flex align-items-center gap-2"><span className="wf-av"><Avatar name={e.name} photo={photoUrl(e)} size="sm" /><i className={`wf-dot wf-dot-${e.status}`} /></span><div><div className="client-name"><Hit text={e.name} q={q} /></div><div className="client-sub">{e.id.toUpperCase()}</div></div></div></td>
+            <td><div className="d-flex align-items-center gap-2">{e.skills[0] && <ServiceLogo categoryId={e.skills[0]} size={34} color="var(--primary)" variant="image" className="req-logo" />}<div className="min-w-0"><div className="client-name"><Hit text={e.trade} q={q} /></div><div className="client-sub">{e.skills.map(catName).join(' · ')}</div></div></div></td>
+            <td><span className="client-sub"><i className="bi bi-geo-alt" /><Hit text={e.city} q={q} /></span></td>
             <td><Chip cls={sc} icon={e.status === 'available' ? 'bi-check-circle' : e.status === 'on_job' ? 'bi-tools' : 'bi-moon'}>{sl}</Chip></td>
             <td><span className="cl-count"><b>{e.jobs}</b></span></td>
             <td><Chip cls={c.cls} icon={c.cls === 'good' ? 'bi-patch-check' : 'bi-exclamation-triangle'}>{c.text}</Chip>{next && <div className="client-sub mt-1">{next.name} · {fmtDate(next.expiresAt)}</div>}</td>

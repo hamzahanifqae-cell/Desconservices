@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/auth';
 import Link from 'next/link';
 import { desc } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
@@ -11,6 +12,7 @@ import { AssignButton } from '@/components/forms';
 export const metadata = { title: 'Admin dashboard' };
 
 export default async function Dashboard() {
+  await requireAdmin(); // here too, not only in the layout: a page can be asked for without its layout
   const [R, E, catalog] = await Promise.all([getRequests(), getEmployees(), getCatalog()]);
   const open = R.filter(r => OPEN.includes(r.status));
   const unassigned = R.filter(r => ['new', 'review'].includes(r.status)).sort((a, b) => SLA_HOURS[a.urgency] - SLA_HOURS[b.urgency]);

@@ -7,11 +7,13 @@ import { usePathname, useRouter } from 'next/navigation';
 import { login, type LoginState } from '@/actions/auth';
 import type { Result } from '@/actions/portal';
 import { CITIES, ago, initials, parseCode, type Role } from '@/lib/format';
+import type { Matches } from '@/lib/search';
 import { shrinkImages } from '@/lib/shrink-images';
 import { GmailInput, NameInput, PhoneInput } from './fields';
-import { reachable, send } from './online';
+import { isOutdated, reachable, send, updateTab, watchForms } from './online';
 import { Select } from './select';
-import { Avatar, Brand, Opt, Req } from './ui';
+import { ServiceLogo } from './service-logos';
+import { Avatar, Brand, FoundIn, Hit, HitCode, leadOf, Opt, Req, StatusBadge } from './ui';
 
 /* ---------- toasts ---------- */
 type Toast = { id: number; text: string; error?: boolean };
@@ -239,18 +241,51 @@ function useSheetDrag(onClose: () => void, phone = '(max-width: 767.98px)') {
   return { sheet, grip };
 }
 
+/** Runs `cb` when the screen changes between the phone and the laptop layout (window resized, tablet turned) while `active`. */
+export function useLayoutChange(active: boolean, cb: (laptop: boolean) => void) {
+  const saved = useRef(cb);
+  useEffect(() => { saved.current = cb; });
+  useEffect(() => {
+    if (!active) return;
+    const mq = matchMedia('(min-width: 992px)');
+    const h = () => saved.current(mq.matches);
+    mq.addEventListener('change', h);
+    return () => mq.removeEventListener('change', h);
+  }, [active]);
+}
+
+/** Calls `close` for the Escape key, and on Android for the phone's Back button, which then doesn't leave the page. Returns the clean-up. */
+function onBack(close: () => void) {
+  const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
+  const Watcher = matchMedia('(pointer: coarse)').matches ? (window as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void } }).CloseWatcher : undefined;
+  const back = Watcher && new Watcher();
+  if (back) back.onclose = close; else window.addEventListener('keydown', esc);
+  return () => { window.removeEventListener('keydown', esc); back?.destroy(); };
+}
+
+/** For cards in the top bar, which stays while pages change: Back closes them, and so does going to another page (iPhones have no Back button to catch). */
+function useCloseOnBack(open: boolean, close: () => void) {
+  const saved = useRef(close);
+  useEffect(() => { saved.current = close; });
+  const path = usePathname();
+  useEffect(() => saved.current(), [path]);
+  useEffect(() => {
+    if (!open) return;
+    const h = () => saved.current();
+    const stop = onBack(h);
+    window.addEventListener('popstate', h);
+    return () => { stop(); window.removeEventListener('popstate', h); };
+  }, [open]);
+}
+
 let openModals = 0;
 export function Modal({ title, onClose, size = '', children }: { title: ReactNode; onClose: () => void; size?: string; children: ReactNode }) {
   const { sheet, grip } = useSheetDrag(onClose);
   useEffect(() => {
     openModals++;
     document.body.style.overflow = 'hidden';
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    // on Android the phone's Back button closes the pop-up instead of leaving the page
-    const Watcher = matchMedia('(pointer: coarse)').matches ? (window as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void } }).CloseWatcher : undefined;
-    const back = Watcher && new Watcher();
-    if (back) back.onclose = onClose; else window.addEventListener('keydown', esc);
-    return () => { openModals--; if (!openModals) document.body.style.overflow = ''; window.removeEventListener('keydown', esc); back?.destroy(); };
+    const stop = onBack(onClose);
+    return () => { openModals--; if (!openModals) document.body.style.overflow = ''; stop(); window.dispatchEvent(new Event('ff-modal-closed')); };
   }, [onClose]);
   // Rendered into <body> so a transformed ancestor (e.g. a card's hover lift) can never trap the fixed overlay.
   return createPortal(
@@ -324,9 +359,9 @@ function ConfirmBox({ text, danger, onYes, onNo }: { text: string; danger?: bool
   );
 }
 
-/** A button that runs a Server Action straight away (optionally after a confirm). */
-export function ActionButton({ action, children, className = 'btn btn-primary', confirmText, redirectTo }: {
-  action: () => Promise<Result>; children: ReactNode; className?: string; confirmText?: string; redirectTo?: string;
+/** A button that runs a Server Action straight away (optionally after a confirm). With `blocked` it only tells why it can't be used. */
+export function ActionButton({ action, children, className = 'btn btn-primary', confirmText, redirectTo, blocked, title }: {
+  action: () => Promise<Result>; children: ReactNode; className?: string; confirmText?: string; redirectTo?: string; blocked?: string; title?: string;
 }) {
   const [pending, start] = useTransition();
   const [asking, setAsking] = useState(false);
@@ -338,10 +373,10 @@ export function ActionButton({ action, children, className = 'btn btn-primary', 
     if (r?.error) toast(r.error, true); else if ('message' in r && r.message) toast(r.message);
     if (!r?.error && redirectTo) router.push(redirectTo);
   });
-  const danger = /cancel|delete|remove|decline/i.test(confirmText ?? '');
+  const danger = /cancel|delete|remove|decline|\bblock\b/i.test(confirmText ?? '');
   return (
     <>
-      <button type="button" className={className} disabled={pending} onClick={() => (confirmText ? setAsking(true) : run())}>
+      <button type="button" className={`${className} ${blocked ? 'is-blocked' : ''}`} title={title} disabled={pending} onClick={() => (blocked ? toast(blocked, true) : confirmText ? setAsking(true) : run())}>
         {pending ? <span className="spinner-border spinner-border-sm" /> : children}
       </button>
       {asking && <ConfirmBox text={confirmText!} danger={danger} onNo={closeAsk} onYes={() => { setAsking(false); run(); }} />}
@@ -387,11 +422,13 @@ export function ScrollToCurrent({ className, label, current, children }: { class
 export function AutoRefresh({ seconds = 10 }: { seconds?: number }) {
   const router = useRouter();
   useEffect(() => {
-    // checks the connection first: refreshing without one would replace the page with an error
-    const refresh = async () => { if (document.visibilityState === 'visible' && !openModals && await reachable() && !openModals) router.refresh(); };
+    // checks the connection first: refreshing without one would replace the page with an error.
+    // Not on an outdated page: that would reload it and lose typed text, so the app offers it in <UpdateBanner> and a browser tab waits for a safe moment.
+    const refresh = async () => { if (document.visibilityState === 'visible' && !openModals && await reachable() && !openModals) { if (isOutdated()) updateTab(); else router.refresh(); } };
+    const stop = watchForms();
     const t = setInterval(refresh, seconds * 1000);
     document.addEventListener('visibilitychange', refresh); // straight away when the app is opened again
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', refresh); };
+    return () => { clearInterval(t); stop(); document.removeEventListener('visibilitychange', refresh); };
   }, [router, seconds]);
   return null;
 }
@@ -406,6 +443,8 @@ export function useDropdown() {
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
   }, [open]);
+  useLayoutChange(open, () => setOpen(false));
+  useCloseOnBack(open, () => setOpen(false));
   // on phones and small tablets the menu is a sheet too
   const { sheet, grip } = useSheetDrag(() => setOpen(false), '(max-width: 991.98px)');
   return { open, setOpen, ref, sheet, grip };
@@ -559,41 +598,119 @@ export function PageTitle({ nav }: { nav: NavItem[] }) {
 const SEARCH_HINT: Record<Role, string> = {
   admin: 'Search requests by number, client, city or employee',
   client: 'Search your requests by number, service or plant',
-  employee: 'Open a job by its number, e.g. DS-1004',
+  employee: 'Search your jobs by number, service or city',
 };
-/** Top-bar search: a request number opens that request; other words search the requests list. On phones it opens from an icon. */
+const SEARCH_HINT_PHONE: Record<Role, string> = { admin: 'Number, client or city', client: 'Number, service or plant', employee: 'Number, service or city' };
+/** Top-bar search: matches appear while typing. Enter opens a request number, or shows every match in the requests list. On phones it opens from an icon. */
 export function QuickSearch({ role }: { role: Role }) {
   const router = useRouter();
   const toast = useToast();
   const ref = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const [open, setOpen] = useState(false); // phones only
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState<Matches & { q: string } | null>(null);
+  const text = q.trim();
+  const close = () => { setOpen(false); setQ(''); };
+  useCloseOnBack(open || !!text, close);
   const [keys, setKeys] = useState('⌘K');
   useEffect(() => {
     if (!/Mac|iPhone|iPad/.test(navigator.userAgent)) setKeys('Ctrl K');
-    const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen(true); ref.current?.focus(); } };
+    const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen(matchMedia('(max-width: 767.98px)').matches); ref.current?.focus(); } };
     const show = () => setOpen(true); // from the phone's "More" sheet
     window.addEventListener('keydown', k); window.addEventListener('ff-search', show);
     return () => { window.removeEventListener('keydown', k); window.removeEventListener('ff-search', show); };
   }, []);
   useEffect(() => { if (open) ref.current?.focus(); }, [open]);
+  useEffect(() => {
+    if (!text) return setFound(null);
+    const stop = new AbortController(); // a slower, older answer never replaces a newer one
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/search?${new URLSearchParams({ role, q: text })}`, { signal: stop.signal });
+        setFound(r.ok ? { ...await r.json() as Matches, q: text } : null);
+      } catch { if (!stop.signal.aborted) { setFound(null); void reachable(); } }
+    }, 200);
+    return () => { clearTimeout(t); stop.abort(); };
+  }, [text, role]);
+  useEffect(() => {
+    if (!text) return;
+    const away = (e: PointerEvent) => { if (!form.current?.contains(e.target as Node)) setQ(''); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [text]);
+  const page = `/${role}/${role === 'employee' ? 'jobs' : 'requests'}`;
+  const go = (href: string) => { ref.current?.blur(); close(); router.push(href); };
+  const all = `${page}?q=${encodeURIComponent(text)}`;
   return (
     <>
-      <button type="button" className={`icon-btn d-md-none ${role === 'employee' ? 'd-none' : ''}`} aria-label="Search" title="Search" onClick={() => setOpen(true)}><i className="bi bi-search fs-6" /></button>
-      <form className={`ff-search ${open ? 'is-open' : ''}`} role="search" onKeyDown={e => { if (e.key === 'Escape') { setOpen(false); ref.current?.blur(); } }} onSubmit={e => {
-        e.preventDefault();
-        const input = ref.current!;
-        const text = input.value.trim();
-        const n = parseCode(text);
-        if (!n && (!text || role === 'employee')) return toast(role === 'employee' ? 'Type a job number, e.g. DS-1004' : 'Type a request number or a word to search for', true);
-        input.value = '';
-        input.blur();
-        setOpen(false);
-        router.push(n ? `/${role}/${role === 'employee' ? 'jobs' : 'requests'}/${n}` : `/${role}/requests?q=${encodeURIComponent(text)}`);
-      }}>
-        <i className="bi bi-search" /><input ref={ref} name="q" aria-label={SEARCH_HINT[role]} placeholder={SEARCH_HINT[role]} autoComplete="off" enterKeyHint="search" /><kbd>{keys}</kbd>
-        <button type="button" className="ff-search-close" aria-label="Close search" onClick={() => setOpen(false)}><i className="bi bi-x-lg" /></button>
+      <button type="button" className={`icon-btn ff-search-open d-md-none ${role === 'employee' ? 'd-none' : ''}`} aria-label="Search" title="Search" onClick={() => setOpen(true)}><i className="bi bi-search" /></button>
+      <form ref={form} className={`ff-search ${open ? 'is-open' : ''}`} role="search"
+        onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setQ(''); }}
+        onKeyDown={e => {
+          if (e.key === 'Escape') { close(); ref.current?.blur(); }
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+          const stops: HTMLElement[] = [ref.current!, ...e.currentTarget.querySelectorAll<HTMLElement>('.ff-found a')];
+          if (stops.length < 2) return;
+          e.preventDefault();
+          stops[(stops.indexOf(document.activeElement as HTMLElement) + (e.key === 'ArrowDown' ? 1 : -1) + stops.length) % stops.length].focus();
+        }}
+        onSubmit={e => {
+          e.preventDefault();
+          const n = parseCode(text);
+          if (n) return go(`${page}/${n}`);
+          if (!text) return toast(role === 'employee' ? 'Type a job number, e.g. DS-1004' : 'Type a request number or a word to search for', true);
+          if (role !== 'employee') return go(all);
+          if (found?.q === text && found.items[0]) go(`${page}/${found.items[0].id}`); // engineers have no list page of their own to show
+        }}>
+        <i className="bi bi-search" /><input ref={ref} name="q" value={q} onChange={e => setQ(e.target.value)} aria-label={SEARCH_HINT[role]} placeholder={(open ? SEARCH_HINT_PHONE : SEARCH_HINT)[role]} autoComplete="off" enterKeyHint="search" /><kbd>{keys}</kbd>
+        <button type="button" className="ff-search-close" aria-label="Close search" onClick={close}><i className="bi bi-x-lg" /></button>
+        {text && found && (
+          <div className="ff-found">
+            <div className="visually-hidden" role="status">{found.total === 1 ? '1 match' : `${found.total} matches`}</div>
+            {found.items.map(m => (
+              <Link key={m.id} href={`${page}/${m.id}`} prefetch={false} onClick={close}>
+                <ServiceLogo serviceId={m.serviceId} categoryId={m.categoryId} color={m.color ?? 'var(--primary)'} size={36} className="req-logo" />
+                <span className="ff-found-main">
+                  <b><Hit text={m.title} q={found.q} /></b>
+                  <small><HitCode id={m.id} q={found.q} />{m.client && <>{' · '}<Hit text={m.client} q={found.q} /></>}{' · '}<Hit text={m.place} q={found.q} /></small>
+                  <FoundIn icon="bi-grid" label="Category" text={m.category} q={found.q} />
+                  {m.team.length > 0 && <FoundIn icon="bi-person" label="Engineer" text={leadOf(m.team.map(name => ({ name })), found.q).name} q={found.q} />}
+                </span>
+                <StatusBadge status={m.status} />
+              </Link>
+            ))}
+            {!found.total && <p>No matches for “{found.q}”</p>}
+            {role !== 'employee' && found.total > found.items.length && <Link href={all} className="ff-found-all" onClick={close}>Show all {found.total} matches</Link>}
+          </div>
+        )}
       </form>
     </>
+  );
+}
+
+/** The search box of a list: the list follows while typing. `q` is what the list shows now. */
+export function LiveSearch({ action, q, className, children }: { action: string; q: string; className?: string; children: ReactNode }) {
+  const router = useRouter();
+  const form = useRef<HTMLFormElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const sent = useRef(q.trim());
+  const box = () => form.current!.elements.namedItem('q') as HTMLInputElement;
+  // a search that came from somewhere else (a link, the top bar) shows in the box too, but never while someone types in it
+  useEffect(() => { if (document.activeElement !== box()) { box().value = q; sent.current = q.trim(); } }, [q]);
+  const run = () => {
+    clearTimeout(timer.current);
+    const text = box().value.trim();
+    if (text === sent.current) return;
+    sent.current = text;
+    const p = new URLSearchParams();
+    new FormData(form.current!).forEach((v, k) => { const t = String(v).trim(); if (t) p.set(k, t); });
+    router.replace(p.size ? `${action}?${p}` : action, { scroll: false });
+  };
+  useEffect(() => { if (document.activeElement === box()) run(); return () => clearTimeout(timer.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- letters typed before the page had finished loading
+  return (
+    <form ref={form} className={className} action={action} onSubmit={e => { e.preventDefault(); run(); }} onBlur={run}
+      onInput={() => { clearTimeout(timer.current); timer.current = setTimeout(run, 250); }}>{children}</form>
   );
 }
 

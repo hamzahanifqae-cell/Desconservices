@@ -2,10 +2,11 @@
 /* Messages: the top-bar menu (one line per job) and the chat on a job's page. */
 import { Fragment, useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { markChatRead, sendMessage } from '@/actions/portal';
+import { markChatRead, sendMessage, setChatBlocked } from '@/actions/portal';
 import { ROLE_LABEL, fmtDT, fmtDay, fmtTime, type Role } from '@/lib/format';
 import type { ChatRow } from '@/lib/queries';
-import { AutoRefresh, useDropdown, useToast } from './interactive';
+import { ActionButton, AutoRefresh, useDropdown, useToast } from './interactive';
+import { isOutdated } from './online';
 import { Avatar } from './ui';
 
 /** One tick: sent. Two blue ticks: read. */
@@ -45,7 +46,20 @@ export function MessagesMenu({ role, chats }: { role: Role; chats: ChatRow[] }) 
 
 export type ChatMessage = { id: number; name: string; role: string; photo: string | null; text: string; at: Date; mine: boolean; unread: boolean; reads: { name: string; at: Date }[] };
 
-export function Chat({ role, requestId, messages, closed }: { role: Role; requestId: number; messages: ChatMessage[]; closed: boolean }) {
+export type ChatPerson = { key: string; name: string; role: Role; photo: string | null; blocked: boolean };
+
+/** Block or unblock one person in one chat (admin only; the action checks it again). */
+export function ChatBlockButton({ requestId, person, name, blocked, className = '' }: { requestId: number; person: string; name: string; blocked: boolean; className?: string }) {
+  return (
+    <ActionButton action={setChatBlocked.bind(null, requestId, person, !blocked)} className={`btn btn-sm text-nowrap ${blocked ? 'btn-outline-success' : 'btn-outline-danger'} ${className}`}
+      confirmText={blocked ? `Unblock ${name}? ${name} can write in this chat again, and will also see the messages sent while blocked. An email is sent.` : `Block ${name} in this chat? ${name} cannot write or see new messages. Older messages stay visible. An email is sent.`}>
+      {blocked ? <><i className="bi bi-unlock" /> Unblock</> : <><i className="bi bi-slash-circle" /> Block</>}
+    </ActionButton>
+  );
+}
+
+/** `blocked`: the viewer cannot write, and `messages` stops at the block. `people`: the others in the chat, given to the admin only. */
+export function Chat({ role, requestId, messages, closed, blocked, people = [] }: { role: Role; requestId: number; messages: ChatMessage[]; closed: boolean; blocked: boolean; people?: ChatPerson[] }) {
   const box = useRef<HTMLDivElement>(null), form = useRef<HTMLFormElement>(null);
   const [visible, setVisible] = useState(false);
   const [pending, start] = useTransition();
@@ -62,7 +76,8 @@ export function Chat({ role, requestId, messages, closed }: { role: Role; reques
     document.addEventListener('visibilitychange', update);
     return () => { seen.disconnect(); document.removeEventListener('visibilitychange', update); };
   }, []);
-  useEffect(() => { if (visible && unread && last) markChatRead(role, requestId, last.id).catch(() => {}); }, [visible, unread, last?.id, role, requestId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (not on a page from before an update: the answer would reload it and lose typed text)
+  useEffect(() => { if (visible && unread && last && !isOutdated()) markChatRead(role, requestId, last.id).catch(() => {}); }, [visible, unread, last?.id, role, requestId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { box.current!.scrollTop = box.current!.scrollHeight; }, [last?.id]); // newest message in view
   useEffect(() => { if (location.hash === '#messages') box.current!.closest('#messages')?.scrollIntoView(); }, []); // also when the link opens in a new tab
 
@@ -89,7 +104,7 @@ export function Chat({ role, requestId, messages, closed }: { role: Role; reques
           );
         }) : <div className="chat-empty"><i className="bi bi-chat-dots" />No messages yet.</div>}
       </div>
-      {closed ? <div className="small text-muted mt-3"><i className="bi bi-lock" /> This job is finished, so the chat is closed.</div> : (
+      {closed ? <div className="small text-muted mt-3"><i className="bi bi-lock" /> This job is finished, so the chat is closed.</div> : blocked ? <div className="small text-danger mt-3" role="status"><i className="bi bi-slash-circle" /> The office has blocked you in this chat. You cannot send messages or see new ones.</div> : (
         <form ref={form} className="d-flex gap-2 mt-3" onSubmit={e => {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
@@ -102,6 +117,18 @@ export function Chat({ role, requestId, messages, closed }: { role: Role; reques
           <input className="form-control" name="text" placeholder="Write a message…" aria-label="Write a message" maxLength={2000} required autoComplete="off" readOnly={pending} />
           <button className="btn btn-primary" disabled={pending} aria-label="Send">{pending ? <span className="spinner-border spinner-border-sm" /> : <i className="bi bi-send" />}</button>
         </form>
+      )}
+      {!closed && people.length > 0 && (
+        <div className="chat-people">
+          <div className="chat-people-head">People in this chat</div>
+          {people.map(p => (
+            <div key={p.key} className="chat-person">
+              <Avatar name={p.name} photo={p.photo} size="sm" />
+              <div className="chat-person-name"><b>{p.name}</b><span className={p.blocked ? 'text-danger' : ''}>{ROLE_LABEL[p.role]}{p.blocked && ' · Blocked'}</span></div>
+              <ChatBlockButton requestId={requestId} person={p.key} name={p.name} blocked={p.blocked} />
+            </div>
+          ))}
+        </div>
       )}
       {visible && !closed && <AutoRefresh seconds={4} />}
     </>

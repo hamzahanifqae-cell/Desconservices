@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/auth';
 import { addEmployee } from '@/actions/portal';
 import { getCatalog, getEmployees } from '@/lib/queries';
 import { CITIES, TRADES, certState, daysUntil, photoUrl } from '@/lib/format';
@@ -12,6 +13,7 @@ import { Select } from '@/components/select';
 export const metadata = { title: 'Workforce' };
 
 export default async function Workforce() {
+  await requireAdmin(); // here too, not only in the layout: a page can be asked for without its layout
   const [E, catalog] = await Promise.all([getEmployees(), getCatalog()]);
   const trades = [...new Set(E.map(e => e.trade))].sort();
   const byTrade = trades.map(trade => {

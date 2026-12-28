@@ -1,6 +1,6 @@
 import { validId } from '@/lib/format';
 /* Read-side database queries used by server components. */
-import { and, asc, count, desc, eq, inArray, not, notExists, notLike, type SQL, like, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, not, notExists, notLike, type SQL, like, sql, lte } from 'drizzle-orm';
 import { cache } from 'react';
 import { db, schema as s } from '@/db';
 import { code, ROLE_LABEL, type Viewer } from './format';
@@ -91,6 +91,7 @@ export async function getRequestDetail(rawId: number | string) {
     .innerJoin(s.messages, eq(s.messageReads.messageId, s.messages.id))
     .leftJoin(s.employees, eq(s.messageReads.reader, sql`'emp:' || ${s.employees.id}`))
     .where(eq(s.messages.requestId, id)).orderBy(asc(s.messageReads.at));
+  const chatBlocked = await db.select({ person: s.chatBlocks.person, at: s.chatBlocks.at }).from(s.chatBlocks).where(eq(s.chatBlocks.requestId, id));
   const files = await db.select().from(s.attachments).where(eq(s.attachments.requestId, id)).orderBy(asc(s.attachments.id));
   const [scope] = r.serviceId ? await db.select({ includes: s.services.includes, prepare: s.services.prepare, duration: s.services.duration, team: s.services.team }).from(s.services).where(eq(s.services.id, r.serviceId)) : [];
   const [report] = await db.select().from(s.reports).where(eq(s.reports.requestId, id));
@@ -98,7 +99,7 @@ export async function getRequestDetail(rawId: number | string) {
   const teamFull = teamIds.length ? await db.select().from(s.employees).where(inArray(s.employees.id, teamIds)) : [];
   const certs = teamIds.length ? await db.select().from(s.certificates).where(inArray(s.certificates.employeeId, teamIds)) : [];
   return {
-    ...r, clientFull, history, files, scope: scope ?? null,
+    ...r, clientFull, history, files, chatBlocked, scope: scope ?? null,
     messages: msgs.map(m => ({ ...m, reads: reads.filter(x => x.messageId === m.id).map(x => ({ reader: x.reader, at: x.at, name: x.reader === 'admin' ? ROLE_LABEL.admin : x.employee ?? clientFull.contactName })) })),
     report: report ?? null,
     teamFull: teamFull.map(e => ({ ...e, accepted: r.team.find(t => t.id === e.id)?.accepted ?? false, certs: certs.filter(c => c.employeeId === e.id) })),
@@ -114,12 +115,32 @@ export async function getEmployees() {
 }
 export type EmployeeRow = Awaited<ReturnType<typeof getEmployees>>[number];
 
+/** Leaves out the messages sent after this person was blocked in that chat. */
+export const beforeBlock = (key: string) => notExists(db.select({ x: sql`1` }).from(s.chatBlocks)
+  .where(and(eq(s.chatBlocks.requestId, s.messages.requestId), eq(s.chatBlocks.person, key), lte(s.chatBlocks.at, s.messages.at))));
+
+/** Everyone blocked in a chat, newest first (admin page). */
+export async function getChatBlocks() {
+  const b = s.chatBlocks;
+  const rows = await db.select({
+    requestId: b.requestId, person: b.person, at: b.at, status: s.requests.status, company: s.clients.name,
+    title: sql<string>`coalesce(${s.requests.title}, ${s.services.name}, 'Service')`,
+    contact: s.clients.contactName, employee: s.employees.name, trade: s.employees.trade,
+  }).from(b)
+    .innerJoin(s.requests, eq(b.requestId, s.requests.id)).innerJoin(s.clients, eq(s.requests.clientId, s.clients.id))
+    .leftJoin(s.services, eq(s.requests.serviceId, s.services.id))
+    .leftJoin(s.employees, eq(b.person, sql`'emp:' || ${s.employees.id}`))
+    .orderBy(desc(b.at));
+  return rows.map(({ contact, employee, trade, ...r }) => ({ ...r, code: code(r.requestId), role: r.person.startsWith('emp:') ? 'employee' as const : 'client' as const, name: employee ?? contact, sub: trade ?? r.company }));
+}
+
 /** Conversations (one per job) for the Messages menu, newest first, with the number of unread messages in each. */
 export async function getChats({ role, key, name }: Viewer) {
   const m = s.messages;
-  const scope = role === 'client' ? inArray(m.requestId, db.select({ id: s.requests.id }).from(s.requests).where(eq(s.requests.clientId, key.slice(7))))
+  const jobs = role === 'client' ? inArray(m.requestId, db.select({ id: s.requests.id }).from(s.requests).where(eq(s.requests.clientId, key.slice(7))))
     : role === 'employee' ? inArray(m.requestId, db.select({ id: s.assignments.requestId }).from(s.assignments).where(eq(s.assignments.employeeId, key.slice(4))))
     : undefined;
+  const scope = and(jobs, beforeBlock(key));
   const mine = and(eq(m.role, role), role === 'employee' ? eq(m.fromName, name) : undefined)!;
   const unread = await db.select({ requestId: m.requestId, n: count() }).from(m)
     .where(and(scope, not(mine), notExists(db.select({ x: sql`1` }).from(s.messageReads).where(and(eq(s.messageReads.messageId, m.id), eq(s.messageReads.reader, key))))))

@@ -1,6 +1,11 @@
 import type { NextConfig } from 'next';
 
+// A new value for every build, written into the pages and into /api/ping: when they differ, the page is from an older version.
+// Kept in process.env so the build's worker processes all use the same one.
+process.env.APP_BUILD ??= process.env.NODE_ENV === 'production' ? Date.now().toString(36) : 'dev';
+
 const nextConfig: NextConfig = {
+  env: { APP_BUILD: process.env.APP_BUILD },
   // self-contained build in .next/standalone for cPanel (Setup Node.js App) hosting
   output: 'standalone',
   // keep the server bundle lean: design screenshots, the old static demo, source files and the
@@ -20,6 +25,8 @@ const nextConfig: NextConfig = {
         // browsers only obey this on https, so it has no effect on localhost
         ...(process.env.NODE_ENV === 'production' ? [{ key: 'Strict-Transport-Security', value: 'max-age=15552000' }] : []),
       ] },
+      // kept on the phone for a day, then renewed quietly in the background
+      { source: '/logos/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=2592000' }] },
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
     ];
   },

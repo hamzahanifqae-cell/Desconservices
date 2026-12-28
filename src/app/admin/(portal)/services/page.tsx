@@ -1,19 +1,22 @@
+import { requireAdmin } from '@/lib/auth';
 import Link from 'next/link';
 import { asc } from 'drizzle-orm';
-import { saveCategory, saveService, setCategoryActive, setServiceActive } from '@/actions/catalog';
+import { deleteService, saveCategory, saveService, setCategoryActive, setServiceActive } from '@/actions/catalog';
 import { db, schema as s } from '@/db';
 import { OPEN } from '@/lib/format';
 import { getCatalog, type Catalog } from '@/lib/queries';
-import { CategoryFields, ServiceFields } from '@/components/catalog-fields';
-import { ActionSwitch, ModalForm, ScrollToCurrent } from '@/components/interactive';
+import { CategoryFields, ServiceFields, keepReason } from '@/components/catalog-fields';
+import { ActionButton, ActionSwitch, LiveSearch, ModalForm, ScrollToCurrent } from '@/components/interactive';
 import { ScopeFacts } from '@/components/request-fields';
 import { ServiceLogo } from '@/components/service-logos';
+import { FoundIn, Hit } from '@/components/ui';
 
 export const metadata = { title: 'Service catalog' };
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export default async function Services({ searchParams }: { searchParams: Promise<{ q?: string; show?: string; cat?: string }> }) {
+  await requireAdmin(); // here too, not only in the layout: a page can be asked for without its layout
   const { q = '', show = 'all', cat } = await searchParams;
   const [catalog, requests, engineers] = await Promise.all([
     getCatalog(),
@@ -77,9 +80,9 @@ export default async function Services({ searchParams }: { searchParams: Promise
                 <li className="nav-item" key={k}><Link className={`nav-link py-1 ${show === k ? 'active' : 'text-dark'}`} href={href(k)} scroll={false}>{k !== 'all' && <span className={`wf-dot ${k === 'live' ? 'wf-dot-available' : ''}`} />}{l} <span className="badge bg-light text-dark">{n}</span></Link></li>
               ))}
             </ul>
-            <form className="ms-auto" action="/admin/services">{show !== 'all' && <input type="hidden" name="show" value={show} />}
-              <div className="wf-search"><i className="bi bi-search" /><input name="q" defaultValue={q} placeholder="Search all services" aria-label="Search all services" /></div>
-            </form>
+            <LiveSearch className="ms-auto" action="/admin/services" q={q}>{show !== 'all' && <input type="hidden" name="show" value={show} />}
+              <div className="wf-search"><i className="bi bi-search" /><input name="q" defaultValue={q} placeholder="Search all services" aria-label="Search all services" autoComplete="off" /></div>
+            </LiveSearch>
           </div></div>
 
           {groups.map(({ c, shown }) => {
@@ -89,7 +92,7 @@ export default async function Services({ searchParams }: { searchParams: Promise
                 <div className="svc-cat-head">
                   <ServiceLogo categoryId={c.id} color={c.color} size={48} className="req-logo" />
                   <div className="min-w-0 flex-grow-1">
-                    <h5 className="client-name mb-0">{c.name}</h5>
+                    <h5 className="client-name mb-0"><Hit text={c.name} q={q} /></h5>
                     {c.description && <div className="client-sub text-wrap">{c.description}</div>}
                     <div className="svc-facts"><span className={staff ? '' : 'text-danger'}><i className="bi bi-person-gear" />{staff ? plural(staff, 'engineer') : 'No engineers yet'}</span><span><i className="bi bi-briefcase" />{plural(jobs, 'open job')}</span></div>
                   </div>
@@ -105,11 +108,13 @@ export default async function Services({ searchParams }: { searchParams: Promise
                     <li key={sv.id} className={sv.active ? '' : 'is-off'}>
                       <ServiceLogo serviceId={sv.id} categoryId={c.id} color={c.color} size={42} className="req-logo" />
                       <div className="min-w-0 flex-grow-1">
-                        <div className="svc-name">{sv.name}{!sv.active && <span className="svc-hidden">Hidden</span>}</div>
-                        <div className="client-sub svc-desc" title={sv.description}>{sv.description}</div>
+                        <div className="svc-name"><Hit text={sv.name} q={q} />{!sv.active && <span className="svc-hidden">Hidden</span>}</div>
+                        <div className="client-sub svc-desc" title={sv.description}><Hit text={sv.description} q={q} /></div>
+                        {sv.includes.map(l => <FoundIn key={l} icon="bi-check2" label="Included" text={l} q={q} />)}
                         <div className="svc-meta"><ScopeFacts s={sv} /><div className="svc-facts"><span><i className="bi bi-clipboard-check" />{plural(n, 'request')}</span>{!sv.includes.length && <span className="svc-todo"><i className="bi bi-info-circle" />Scope not added</span>}</div></div>
                       </div>
                       <ModalForm trigger={<><i className="bi bi-pencil" /><span className="visually-hidden">Edit {sv.name}</span></>} triggerClass="btn btn-sm btn-light svc-edit" title="Edit service" size="modal-lg" action={saveService.bind(null, sv.id)} submitLabel="Save"><ServiceFields service={sv} all={catalog} requests={n} /></ModalForm>
+                      <ActionButton className="btn btn-sm btn-light svc-edit svc-del" title="Delete" blocked={keepReason(sv.id, n)} confirmText={`Delete “${sv.name}”? Clients will no longer see it. This cannot be undone.`} action={deleteService.bind(null, sv.id)}><i className="bi bi-trash" /><span className="visually-hidden">Delete {sv.name}</span></ActionButton>
                       <ActionSwitch checked={sv.active} label={`Show ${sv.name} to clients`} action={setServiceActive.bind(null, sv.id)} />
                     </li>
                   );

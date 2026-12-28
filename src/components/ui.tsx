@@ -1,13 +1,30 @@
 /* Presentational building blocks (no hooks — usable in server and client components). */
 import Link from 'next/link';
+import { BackLink } from './back';
 import { ServiceLogo } from './service-logos';
 import type { ReactNode } from 'react';
-import { OPEN, STATUS, STEP_LABELS, stepIndex, progressPct, avatarColor, initials, sla, fmtDate, fmtDayMonth, fmtDT, stepTimes, daysUntil, fmtTime, ago, SLA_HOURS } from '@/lib/format';
+import { code, codeSearchText, OPEN, STATUS, STEP_LABELS, stepIndex, progressPct, avatarColor, initials, sla, fmtDate, fmtDayMonth, fmtDT, stepTimes, daysUntil, fmtTime, ago, SLA_HOURS } from '@/lib/format';
 
 /** A person's picture, or their initials when there is none (they also show if the picture fails to load). */
 export const Avatar = ({ name, photo, size = '' }: { name: string; photo?: string | null; size?: '' | 'sm' | 'lg' }) => (
   <span className={`avatar ${size}`} style={{ ['--c' as string]: avatarColor(name) }}>{initials(name)}{photo && <img src={photo} alt="" />}</span>
 );
+const holds = (text: string, q: string) => !!q.trim() && text.toLowerCase().includes(q.trim().toLowerCase());
+/** Text with the searched words marked, so it is clear why a result was found. */
+export function Hit({ text, q }: { text: string; q: string | string[] }) {
+  const words = [q].flat().map(w => w.trim()).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!words.length) return text;
+  // odd pieces are the matches; one <span> around them keeps the spaces inside flex rows
+  return <span>{text.split(new RegExp(`(${words.join('|')})`, 'gi')).map((t, i) => (i % 2 ? <mark key={i} className="hit">{t}</mark> : t))}</span>;
+}
+/** A request number; marked whole when it was typed another way, e.g. "ds1004". */
+export const HitCode = ({ id, q }: { id: number; q: string }) => <Hit text={code(id)} q={holds(code(id), q) || !holds(codeSearchText(id, q), q) ? q : code(id)} />;
+/** An extra line for a match in something the list does not normally show. */
+export const FoundIn = ({ icon, label, text, q }: { icon: string; label?: string; text: string; q: string }) => (
+  holds(text, q) ? <div className="found-in"><i className={`bi ${icon}`} /><span>{label && `${label}: `}<Hit text={text} q={q} /></span></div> : null
+);
+/** The person to name first: the one who was searched for, otherwise the first of the team. */
+export const leadOf = <T extends { name: string }>(team: T[], q: string) => team.find(t => holds(t.name, q)) ?? team[0];
 export const Stars = ({ value }: { value: number }) => {
   const n = Math.round(value);
   return <span className="stars">{n ? '★' : '☆'}<span className="stars-rest">{'★'.repeat(Math.max(0, n - 1))}{'☆'.repeat(n ? 5 - n : 4)}</span></span>;
@@ -41,11 +58,11 @@ export function SlaClock(r: Parameters<typeof sla>[0]) {
 }
 
 /** Client company with an initials tile. */
-export function ClientCell({ name, sub, icon = 'bi-geo-alt' }: { name: string; sub: string; icon?: string }) {
+export function ClientCell({ name, sub, icon = 'bi-geo-alt', q = '' }: { name: string; sub: string; icon?: string; q?: string }) {
   return (
     <div className="client-cell">
       <span className="client-tile" style={{ ['--c' as string]: avatarColor(name) }}>{initials(name)}</span>
-      <div className="min-w-0"><div className="client-name">{name}</div><div className="client-sub"><i className={`bi ${icon}`} />{sub}</div></div>
+      <div className="min-w-0"><div className="client-name"><Hit text={name} q={q} /></div><div className="client-sub"><i className={`bi ${icon}`} /><Hit text={sub} q={q} /></div></div>
     </div>
   );
 }
@@ -138,7 +155,7 @@ export function ReceivedCell({ at, by }: { at: Date | string; by?: string }) {
 
 /** One request as a phone-sized row: the whole row opens it; `children` holds extra lines and buttons. */
 export function RequestItem({ href, title, sub, serviceId, categoryId, color, status, urgency, tags, children }: {
-  href: string; title: string; sub: ReactNode; serviceId?: string | null; categoryId?: string | null; color?: string; status: string; urgency: string; tags?: ReactNode; children?: ReactNode;
+  href: string; title: ReactNode; sub: ReactNode; serviceId?: string | null; categoryId?: string | null; color?: string; status: string; urgency: string; tags?: ReactNode; children?: ReactNode;
 }) {
   return (
     <li className={`app-item ${OPEN.includes(status) ? `urg-row-${urgency}` : ''}`}>
@@ -155,7 +172,7 @@ export function RequestItem({ href, title, sub, serviceId, categoryId, color, st
 }
 
 /** Request title cell with trade icon. */
-export function RequestCell({ href, title, code, serviceId, categoryId, color, custom }: { href: string; title: string; code: ReactNode; serviceId?: string | null; categoryId?: string | null; icon?: string; color?: string; custom?: boolean }) {
+export function RequestCell({ href, title, code, serviceId, categoryId, color, custom }: { href: string; title: ReactNode; code: ReactNode; serviceId?: string | null; categoryId?: string | null; icon?: string; color?: string; custom?: boolean }) {
   return (
     <div className="req-cell">
       <ServiceLogo serviceId={serviceId} categoryId={categoryId} color={color ?? 'var(--primary)'} size={40} className="req-logo" />
@@ -177,7 +194,7 @@ export function JobHero({ title, code, serviceId, categoryId, color, meta, badge
         <div className="job-meta">{meta.map(([i, v], n) => <span key={n}><i className={`bi ${i}`} />{v}</span>)}</div>
         <div className="d-flex align-items-center gap-2 flex-wrap mt-2">{badges}</div>
       </div>
-      <div className="d-flex gap-2 align-self-start">{right}<Link href={back.href} className="btn btn-light btn-sm job-back"><i className="bi bi-arrow-left" />{back.label}</Link></div>
+      <div className="d-flex gap-2 align-self-start">{right}<BackLink href={back.href} className="btn btn-light btn-sm job-back"><i className="bi bi-arrow-left" />{back.label}</BackLink></div>
     </div></div>
   );
 }

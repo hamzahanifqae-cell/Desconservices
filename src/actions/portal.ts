@@ -1,6 +1,6 @@
 'use server';
 /* All data-changing actions for the three portals. Every action re-checks the signed-in user. */
-import { checkNewPassword, emailError, nameError, phoneError } from '@/lib/validate';
+import { checkNewPassword, emailError, nameError, noInbox, phoneError } from '@/lib/validate';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { and, eq, inArray, isNull, lte, not } from 'drizzle-orm';
@@ -8,9 +8,10 @@ import bcrypt from 'bcryptjs';
 import { db, schema as s } from '@/db';
 import { currentAdmin, currentClient, currentEmployee } from '@/lib/auth';
 import { notify, setStatus, fileProblem, freeEmployees, readPhoto, saveFiles, setPhoto, str } from '@/lib/mutate';
-import { editAnsweredEmail, editAskedEmail } from '@/lib/email-templates';
+import { accountBlockedEmail, chatBlockedEmail, editAnsweredEmail, editAskedEmail } from '@/lib/email-templates';
 import { adminInbox, appUrl, sendMail } from '@/lib/mail';
-import { canEdit, CITIES, code, dateInput, fmtDate, OPEN, SLA_HOURS, type Role, validId, viewerOf, type Viewer } from '@/lib/format';
+import { beforeBlock } from '@/lib/queries';
+import { AMC_SERVICE, canEdit, CITIES, code, CONTRACT_MONTHS, contractPeriod, dateInput, fmtDate, OPEN, SLA_HOURS, type Role, validId, viewerOf, type Viewer } from '@/lib/format';
 
 export type Result = { ok?: boolean; error?: string; message?: string; id?: number | string };
 const done = (r: Result = { ok: true }): Result => { revalidatePath('/', 'layout'); return { ok: true, ...r }; };
@@ -35,8 +36,8 @@ async function teamOf(id: number) {
 type Client = NonNullable<Awaited<ReturnType<typeof currentClient>>>;
 type Site = { city: string; name: string; address: string };
 
-/** Checks the fields that a new request and an edited one share. `keepDay`: a day that is accepted even if it has passed. */
-function readCard(c: Client, fd: FormData, keepDay?: string) {
+/** Checks the fields that a new request and an edited one share. `amc`: a yearly contract, which also has a period. `keepDay`: a day that is accepted even if it has passed. */
+function readCard(c: Client, fd: FormData, amc: boolean, keepDay?: string) {
   const plantId = str(fd, 'plantId');
   let newSite: Site | null = null;
   if (plantId === '__new') {
@@ -52,7 +53,9 @@ function readCard(c: Client, fd: FormData, keepDay?: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(preferredDate.getTime())) return { error: 'Please choose a valid date.' };
   if (day < dateInput(new Date()) && day !== keepDay) return { error: 'The preferred date cannot be before today.' };
   const people = Math.min(200, Math.max(1, Math.round(Number(fd.get('people'))) || 1));
-  return { plantId, newSite, urgency, description, day, preferredDate, people };
+  const contractMonths = amc ? Number(fd.get('contractMonths')) : null;
+  if (contractMonths !== null && !CONTRACT_MONTHS.includes(contractMonths)) return { error: 'Please choose the contract period.' };
+  return { plantId, newSite, urgency, description, day, preferredDate, people, contractMonths };
 }
 
 /** The chosen plant's id, after adding it when the client typed a new site. */
@@ -67,9 +70,10 @@ export async function createRequest(fd: FormData): Promise<Result> {
   const c = await currentClient();
   if (!c) return fail('Please sign in again.');
   const custom = fd.get('custom') === '1';
-  const card = readCard(c, fd);
+  // while the AMC service is switched off, its button sends a custom request that still carries the period
+  const card = readCard(c, fd, custom ? fd.has('contractMonths') : str(fd, 'serviceId') === AMC_SERVICE);
   if ('error' in card) return fail(card.error!);
-  const { urgency, description, preferredDate, people } = card;
+  const { urgency, description, preferredDate, people, contractMonths } = card;
   let serviceId: string | null = null, title: string | null = null, categoryId: string | null = null;
   if (custom) {
     title = str(fd, 'title');
@@ -88,11 +92,11 @@ export async function createRequest(fd: FormData): Promise<Result> {
   const problem = fileProblem(fd.getAll('files')); // checked first, so a refused file never leaves a half-made request behind
   if (problem) return fail(problem);
   const plantId = await savePlant(c.id, card);
-  const [row] = await db.insert(s.requests).values({ clientId: c.id, plantId, serviceId, custom, categoryId, title, description, urgency, preferredDate, people, status: 'new' }).returning({ id: s.requests.id });
+  const [row] = await db.insert(s.requests).values({ clientId: c.id, plantId, serviceId, custom, categoryId, title, description, urgency, preferredDate, people, contractMonths, status: 'new' }).returning({ id: s.requests.id });
   await db.insert(s.events).values({ requestId: row.id, status: 'new', by: c.contactName, note: custom ? 'Custom request' : '' });
   try { await saveFiles(row.id, 'request', fd.getAll('files')); } catch (e) { return fail((e as Error).message); }
   const r = (await loadRequest(row.id))!;
-  await notify('admin', `${urgency === 'Emergency' ? 'Emergency: ' : custom ? 'New custom request: ' : 'New request: '}${c.name} — ${await titleOf(r)}`, `/admin/requests/${row.id}`);
+  await notify('admin', `${urgency === 'Emergency' ? 'Emergency: ' : custom ? 'New custom request: ' : 'New request: '}${c.name} — ${await titleOf(r)}${contractMonths ? `, ${contractPeriod(contractMonths)}` : ''}`, `/admin/requests/${row.id}`);
   return done({ id: row.id, message: `${code(row.id)} sent. An expert will be assigned within ${SLA_HOURS[urgency]} hours.` });
 }
 
@@ -127,19 +131,20 @@ export async function editRequest(id: number, fd: FormData): Promise<Result> {
   if (!canEdit(r.status, await teamOf(id))) return fail(TOO_LATE);
   if (r.editState !== 'allowed') return fail('Please ask for permission to edit this request first.');
   const oldDay = dateInput(r.preferredDate);
-  const card = readCard(c, fd, oldDay);
+  const card = readCard(c, fd, r.serviceId === AMC_SERVICE || r.contractMonths !== null, oldDay);
   if ('error' in card) return fail(card.error!);
   const site = (pid: string) => c.plants.find(p => p.id === pid)?.name ?? 'Another site';
   const changes = [
     card.people !== r.people && `People needed: ${r.people} → ${card.people}`,
     card.day !== oldDay && `Preferred date: ${fmtDate(r.preferredDate)} → ${fmtDate(card.preferredDate)}`,
+    card.contractMonths !== r.contractMonths && `Contract period: ${r.contractMonths ? contractPeriod(r.contractMonths) : 'not given'} → ${contractPeriod(card.contractMonths!)}`,
     card.urgency !== r.urgency && `Urgency: ${r.urgency} → ${card.urgency}`,
     (card.newSite || card.plantId !== r.plantId) && `Site: ${site(r.plantId)} → ${card.newSite?.name ?? site(card.plantId)}`,
     card.description !== r.description && 'Description changed',
   ].filter(Boolean).join('. ');
   if (!changes) return fail('You have not changed anything yet.');
   // the permission is used up in the same step, and only while nobody is assigned (assigning takes the permission away)
-  const [row] = await db.update(s.requests).set({ urgency: card.urgency, description: card.description, preferredDate: card.preferredDate, people: card.people, editState: null, editReason: null })
+  const [row] = await db.update(s.requests).set({ urgency: card.urgency, description: card.description, preferredDate: card.preferredDate, people: card.people, contractMonths: card.contractMonths, editState: null, editReason: null })
     .where(and(eq(s.requests.id, id), eq(s.requests.editState, 'allowed'), eq(s.requests.status, r.status))).returning({ id: s.requests.id });
   if (!row) return fail('This request has just changed. Please check it and try again.');
   const plantId = await savePlant(c.id, card);
@@ -207,6 +212,8 @@ export async function sendMessage(role: Role, fd: FormData): Promise<Result> {
   if (!text) return fail('Write a message first.');
   const me = await chatViewer(role, id);
   if (!me) return fail('Not allowed.');
+  const [stopped] = await db.select({ at: s.chatBlocks.at }).from(s.chatBlocks).where(and(eq(s.chatBlocks.requestId, id), eq(s.chatBlocks.person, me.key)));
+  if (stopped) return fail('The office has blocked you in this chat. You cannot send messages or see new ones.');
   await db.insert(s.messages).values({ requestId: id, fromName: me.name, role: me.role, text });
   return done();
 }
@@ -217,7 +224,7 @@ export async function markChatRead(role: Role, id: number, lastId: number): Prom
   const me = await chatViewer(role, id);
   if (!me) return fail('Not allowed.');
   const mine = and(eq(s.messages.role, me.role), me.role === 'employee' ? eq(s.messages.fromName, me.name) : undefined)!;
-  const seen = await db.select({ messageId: s.messages.id }).from(s.messages).where(and(eq(s.messages.requestId, id), lte(s.messages.id, lastId), not(mine)));
+  const seen = await db.select({ messageId: s.messages.id }).from(s.messages).where(and(eq(s.messages.requestId, id), lte(s.messages.id, lastId), not(mine), beforeBlock(me.key)));
   if (seen.length) await db.insert(s.messageReads).values(seen.map(m => ({ ...m, reader: me.key }))).onConflictDoNothing(); // keeps the first reading time
   return done();
 }
@@ -235,6 +242,46 @@ export async function markNotificationsRead(role: Role, id?: number): Promise<Re
 
 /* ======================= ADMIN ======================= */
 async function admin() { return currentAdmin(); }
+
+/** Blocks or unblocks a client's account and tells the client by email. A blocked client is signed out everywhere and cannot sign in; requests and history stay. */
+export async function setClientBlocked(clientId: string, block: boolean): Promise<Result> {
+  if (!await admin()) return fail('Please sign in again.');
+  const [c] = await db.update(s.clients).set({ blockedAt: block ? new Date() : null })
+    .where(and(eq(s.clients.id, String(clientId)), block ? isNull(s.clients.blockedAt) : not(isNull(s.clients.blockedAt)))).returning();
+  if (!c) return fail(`This client is already ${block ? 'blocked' : 'unblocked'}.`); // also a second click, so only one email goes out
+  if (block) await db.delete(s.sessions).where(and(eq(s.sessions.role, 'client'), eq(s.sessions.userId, c.id)));
+  const word = block ? 'blocked' : 'unblocked';
+  const mailed = noInbox(c.email) ? { ok: false } : await sendMail({
+    to: c.email, replyTo: adminInbox(), subject: `Your Desconservices account has been ${word}`,
+    ...accountBlockedEmail({ blocked: block, contactName: c.contactName, companyName: c.name, email: c.email, loginUrl: `${appUrl()}/client/login` }),
+  });
+  return done({ message: mailed.ok ? `${c.name} is ${word}. An email was sent to ${c.email}.` : `${c.name} is ${word}, but the email to ${c.email} could not be sent. Please tell the client yourself.` });
+}
+
+/** Blocks the client or an engineer in one job's chat, or lets them back in. A blocked person cannot write or see new messages; after unblocking they see everything. They are told by email. */
+export async function setChatBlocked(id: number, person: string, block: boolean): Promise<Result> {
+  if (!await admin()) return fail('Please sign in again.');
+  const r = await loadRequest(id); if (!r) return fail('Request not found.');
+  const b = s.chatBlocks;
+  const engineer = (await teamOf(r.id)).find(t => person === `emp:${t.id}`);
+  const inChat = !!engineer || person === `client:${r.clientId}`;
+  if (block && !inChat) return fail('This person is not in this chat.');
+  const changed = block
+    ? await db.insert(b).values({ requestId: r.id, person }).onConflictDoNothing().returning()
+    : await db.delete(b).where(and(eq(b.requestId, r.id), eq(b.person, String(person)))).returning();
+  if (!changed.length) return fail(`This person is already ${block ? 'blocked' : 'unblocked'}.`); // also a second click, so only one email goes out
+  const word = block ? 'blocked' : 'unblocked';
+  if (!inChat) return done({ message: 'Unblocked. This engineer is no longer on the job, so no email was sent.' });
+  const [to] = engineer
+    ? await db.select({ name: s.employees.name, email: s.employees.email }).from(s.employees).where(eq(s.employees.id, engineer.id))
+    : await db.select({ name: s.clients.contactName, email: s.clients.email, accountBlocked: s.clients.blockedAt }).from(s.clients).where(eq(s.clients.id, r.clientId));
+  if ('accountBlocked' in to && to.accountBlocked) return done({ message: `${to.name} is ${word} in this chat. No email was sent, because the whole account is blocked.` });
+  const mailed = noInbox(to.email) ? { ok: false } : await sendMail({
+    to: to.email, replyTo: adminInbox(), subject: `You have been ${word} in the chat of ${code(r.id)}`,
+    ...chatBlockedEmail({ blocked: block, name: to.name, code: code(r.id), service: await titleOf(r), url: `${appUrl()}/${engineer ? 'employee/jobs' : 'client/requests'}/${r.id}#messages` }),
+  });
+  return done({ message: mailed.ok ? `${to.name} is ${word} in this chat. An email was sent to ${to.email}.` : `${to.name} is ${word} in this chat, but the email to ${to.email} could not be sent.` });
+}
 
 /** Answers a client who asked to edit a request. */
 export async function answerEdit(id: number, allow: boolean): Promise<Result> {

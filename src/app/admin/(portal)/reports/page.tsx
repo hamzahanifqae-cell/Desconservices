@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/auth';
 import Link from 'next/link';
 import { asc } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
@@ -13,6 +14,7 @@ export const metadata = { title: 'Reports' };
 const fmtH = (h: number) => (h < 1 ? `${Math.round(h * 60)} min` : `${h.toFixed(1)} h`);
 
 export default async function Reports() {
+  await requireAdmin(); // here too, not only in the layout: a page can be asked for without its layout
   const [R, E, clients] = await Promise.all([getRequests(), getEmployees(), db.select().from(s.clients).orderBy(asc(s.clients.name))]);
   const resp = R.map(responseHours).filter((x): x is number => x !== null);
   const withSla = R.filter(r => r.assignedAt);

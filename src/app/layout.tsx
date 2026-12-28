@@ -27,7 +27,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={publicSans.variable} suppressHydrationWarning>
       <head><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: BOOT }} /></head>
-      <body><ToastProvider>{children}</ToastProvider><Ripple /><DigitsOnly /><AppSetup /></body>
+      <body><ToastProvider>{children}</ToastProvider><Ripple /><DigitsOnly /><AppSetup /><div className="turn-back"><i className="bi bi-phone" aria-hidden="true" /><b>Please turn your phone upright</b><span>Nothing you typed is lost.</span></div></body>
     </html>
   );
 }
