@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/auth';
 import { viewerOf } from '@/lib/format';
 import { getChats, getNotifications } from '@/lib/queries';
 import { PortalShell } from '@/components/shell';
+import { EmergencyAlarm } from '@/components/emergency-alarm';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const a = await requireAdmin();
@@ -24,6 +25,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         { href: '/admin/blocked-messages', label: 'Blocked messages', icon: 'bi-chat-left-dots' },
         { href: '/admin/reports', label: 'Reports', icon: 'bi-bar-chart-line' },
       ]}>
+      <EmergencyAlarm />
       {children}
     </PortalShell>
   );

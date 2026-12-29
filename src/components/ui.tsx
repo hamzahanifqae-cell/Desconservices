@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { BackLink } from './back';
 import { ServiceLogo } from './service-logos';
 import type { ReactNode } from 'react';
-import { code, codeSearchText, OPEN, STATUS, STEP_LABELS, stepIndex, progressPct, avatarColor, initials, sla, fmtDate, fmtDayMonth, fmtDT, stepTimes, daysUntil, fmtTime, ago, SLA_HOURS } from '@/lib/format';
+import { code, codeSearchText, OPEN, STATUS, stages, progressPct, type StageOf, avatarColor, initials, sla, fmtDate, fmtDayMonth, fmtDT, daysUntil, fmtTime, ago, SLA_HOURS, clockHours, rupees } from '@/lib/format';
 
 /** A person's picture, or their initials when there is none (they also show if the picture fails to load). */
 export const Avatar = ({ name, photo, size = '' }: { name: string; photo?: string | null; size?: '' | 'sm' | 'lg' }) => (
@@ -17,6 +17,15 @@ export function Hit({ text, q }: { text: string; q: string | string[] }) {
   // odd pieces are the matches; one <span> around them keeps the spaces inside flex rows
   return <span>{text.split(new RegExp(`(${words.join('|')})`, 'gi')).map((t, i) => (i % 2 ? <mark key={i} className="hit">{t}</mark> : t))}</span>;
 }
+/** On phones clients read "Equipment Shutdown" where a laptop says "Breakdown". */
+const onPhone = (t: string) => t.replace(/emergency breakdown|\ba breakdown/gi, 'Equipment Shutdown').replace(/breakdown/gi, 'Equipment Shutdown');
+export function Breakdown({ text, q = '' }: { text: string; q?: string }) {
+  if (!/breakdown/i.test(text)) return <Hit text={text} q={q} />;
+  return <><span className="d-lg-none"><Hit text={onPhone(text)} q={q} /></span><span className="d-none d-lg-inline"><Hit text={text} q={q} /></span></>;
+}
+/** What a service costs: a starting price, or "Price on request" while the office has not set one. */
+export const Price = ({ value }: { value: number | null }) => (value
+  ? <span className="svc-price"><small>From</small> <b>{rupees(value)}</b></span> : <span className="svc-price ask">Price on request</span>);
 /** A request number; marked whole when it was typed another way, e.g. "ds1004". */
 export const HitCode = ({ id, q }: { id: number; q: string }) => <Hit text={code(id)} q={holds(code(id), q) || !holds(codeSearchText(id, q), q) ? q : code(id)} />;
 /** An extra line for a match in something the list does not normally show. */
@@ -41,34 +50,38 @@ export const Urgency = ({ u }: { u: string }) => (
 export function SlaChip(r: Parameters<typeof sla>[0]) {
   const v = sla(r);
   if (!v) return <span className="text-muted small">—</span>;
-  return <Chip cls={v.cls} icon={v.icon}>{v.text}</Chip>;
+  return <span title={v.title}><Chip cls={v.cls} icon={v.icon}>{v.text}</Chip></span>;
 }
 /** Response clock with a slim bar showing how much of the time limit is used (unassigned requests only). */
 export function SlaClock(r: Parameters<typeof sla>[0]) {
   const v = sla(r);
   if (!v) return <span className="text-muted small">—</span>;
   const target = SLA_HOURS[r.urgency] ?? 72;
-  const used = r.assignedAt ? null : Math.min(100, Math.max(0, ((Date.now() - new Date(r.createdAt).getTime()) / 36e5 / target) * 100));
+  const used = r.assignedAt ? null : Math.min(100, Math.max(0, (clockHours(r) / target) * 100));
   return (
-    <div className={`sla-clock sla-${v.cls}`}>
+    <div className={`sla-clock sla-${v.cls || 'paused'}`} title={v.title}>
       <Chip cls={v.cls} icon={v.icon}>{v.text}</Chip>
       {used !== null && <div className="sla-bar" title={`${Math.round(used)}% of the ${target} h limit used`}><span style={{ width: `${used}%` }} /></div>}
     </div>
   );
 }
 
-/** Client company with an initials tile. */
-export function ClientCell({ name, sub, icon = 'bi-geo-alt', q = '' }: { name: string; sub: string; icon?: string; q?: string }) {
+export const ClientTile = ({ name, photo }: { name: string; photo?: string | null }) => (
+  <span className="client-tile" style={{ ['--c' as string]: avatarColor(name) }}>{initials(name)}{photo && <img src={photo} alt="" />}</span>
+);
+
+/** Client company with its picture or initials. */
+export function ClientCell({ name, photo, sub, icon = 'bi-geo-alt', q = '' }: { name: string; photo?: string | null; sub: string; icon?: string; q?: string }) {
   return (
     <div className="client-cell">
-      <span className="client-tile" style={{ ['--c' as string]: avatarColor(name) }}>{initials(name)}</span>
+      <ClientTile name={name} photo={photo} />
       <div className="min-w-0"><div className="client-name"><Hit text={name} q={q} /></div><div className="client-sub"><i className={`bi ${icon}`} /><Hit text={sub} q={q} /></div></div>
     </div>
   );
 }
 
-export const MiniProgress = ({ status }: { status: string }) => (
-  <div className="mini-progress"><div style={{ width: `${progressPct(status)}%` }} /></div>
+export const MiniProgress = ({ r }: { r: StageOf }) => (
+  <div className="mini-progress"><div style={{ width: `${progressPct(r)}%` }} /></div>
 );
 
 /** Stars and score, or a "New" tag for someone with no finished jobs (their stored rating is only a starting default). */
@@ -95,7 +108,7 @@ export function RadialGauge({ value, label }: { value: number; label: string }) 
   );
 }
 
-/** Decorative page background shared by sign-in, 404 and claim pages: blue band, turning rings, drifting industrial icons, dot patches. */
+/** Decorative page background shared by the sign-in, forgot-password and 404 pages: blue band, turning rings, drifting industrial icons, dot patches. */
 const BG_ICONS: [string, string][] = [['bi-gear-wide-connected', 'i1'], ['bi-wrench-adjustable', 'i2'], ['bi-lightning-charge-fill', 'i3'], ['bi-tools', 'i4'], ['bi-cpu', 'i5'], ['bi-shield-check', 'i6'], ['bi-gear-fill', 'i7'], ['bi-plug-fill', 'i8']];
 export function AuthBackground() {
   return (
@@ -108,21 +121,17 @@ export function AuthBackground() {
   );
 }
 
-export function Stepper({ status, createdAt, history }: { status: string; createdAt: Date | string; history: Parameters<typeof stepTimes>[1] }) {
-  if (status === 'cancelled') return <div className="alert alert-danger py-2 mb-0">This request was cancelled.</div>;
-  const idx = stepIndex(status);
-  const closed = status === 'closed';
-  const times = stepTimes(createdAt, history);
+export function Stepper({ r }: { r: StageOf }) {
+  if (r.status === 'cancelled') return <div className="alert alert-danger py-2 mb-0">This request was cancelled.</div>;
   return (
     <>
       <div className="stepper">
-        {STEP_LABELS.map((l, i) => {
-          const done = i < idx || closed;
-          const at = i <= idx ? times[i] : undefined;
-          return <div key={l} className={`s ${done ? 'done' : i === idx ? 'now' : ''}`}><div className="b">{done ? <i className="bi bi-check" /> : i + 1}</div><span className="l">{l}</span>{at && <time className="t" dateTime={new Date(at).toISOString()} title={`${l}: ${fmtDT(at)}`}><span>{fmtDayMonth(at)}</span> <span>{fmtTime(at)}</span></time>}</div>;
-        })}
+        {stages(r).map(({ label, state, at, note }, i) => (
+          <div key={label} className={`s ${state}`}><div className="b">{state === 'done' ? <i className="bi bi-check" /> : state === 'skipped' ? <i className="bi bi-dash" /> : i + 1}</div><span className="l">{label}</span>
+            {at ? <time className="t" dateTime={new Date(at).toISOString()} title={`${label}: ${fmtDT(at)}`}><span>{fmtDayMonth(at)}</span> <span>{fmtTime(at)}</span></time> : note && <span className="t">{note}</span>}</div>
+        ))}
       </div>
-      {status === 'on_hold' && <div className="alert alert-warning py-2 mt-3 mb-0 small"><i className="bi bi-pause-circle" /> Job is on hold. See the activity log for the reason.</div>}
+      {r.status === 'on_hold' && <div className="alert alert-warning py-2 mt-3 mb-0 small"><i className="bi bi-pause-circle" /> Job is on hold. See the activity log for the reason.</div>}
     </>
   );
 }

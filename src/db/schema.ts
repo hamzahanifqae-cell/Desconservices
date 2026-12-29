@@ -1,4 +1,5 @@
-import { pgTable, text, serial, integer, boolean, timestamp, real, primaryKey, index } from 'drizzle-orm/pg-core';
+import { pgTable, text, serial, integer, boolean, timestamp, real, primaryKey, index, uniqueIndex, jsonb } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 /* ---------- people ---------- */
 export const admins = pgTable('admins', {
@@ -16,8 +17,11 @@ export const clients = pgTable('clients', {
   contactRole: text('contact_role').notNull(),
   email: text('email').notNull().unique(),
   phone: text('phone').notNull(),
-  passwordHash: text('password_hash'), // set when admin issues credentials
+  city: text('city').notNull().default(''), // '' when the admin added the client and it was not filled in yet
+  passwordHash: text('password_hash'), // the first one is set by the admin
   blockedAt: timestamp('blocked_at', { withTimezone: true }), // set while the admin has blocked the account
+  openedAt: timestamp('opened_at', { withTimezone: true }), // last time the client opened the app
+  photo: text('photo'), // file name in the uploads folder
 });
 
 /** One-time secure password reveal after email OTP verification. */
@@ -110,6 +114,7 @@ export const services = pgTable('services', {
   prepare: text('prepare').notNull().default(''), // what the client should have ready
   duration: text('duration').notNull().default(''),
   team: integer('team').notNull().default(1), // usual number of people
+  price: integer('price'), // starting price in rupees; null = "Price on request"
   image: text('image'), // as in categories
   updatedAt: timestamp('updated_at', { withTimezone: true }),
   updatedBy: text('updated_by'),
@@ -137,7 +142,61 @@ export const requests = pgTable('requests', {
   editState: text('edit_state'), // null | asked (waiting for the office) | allowed (the client may save one edit)
   editReason: text('edit_reason'),
   contractMonths: integer('contract_months'), // only for a yearly contract (AMC): how long it should run, from the preferred date
+  // emergency requests only
+  termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
+  termsAcceptedBy: text('terms_accepted_by'),
+  termsText: text('terms_text'), // exactly what was accepted
+  emergencyAt: timestamp('emergency_at', { withTimezone: true }), // when it became an emergency: the admin portal rings from then on
+  emergencySeenAt: timestamp('emergency_seen_at', { withTimezone: true }), // when an admin acknowledged the alarm
+  emergencySeenBy: text('emergency_seen_by'),
 }, t => [index('requests_client_idx').on(t.clientId), index('requests_status_idx').on(t.status)]);
+
+/** Prices the office sends for a request. A request has at most one that is waiting or accepted (unique index in the database). */
+export const quotations = pgTable('quotations', {
+  id: serial('id').primaryKey(), // shown as QT-<id>
+  requestId: integer('request_id').notNull().references(() => requests.id, { onDelete: 'cascade' }),
+  amount: integer('amount').notNull(), // whole rupees, before the discount
+  discount: integer('discount').notNull().default(0), // whole rupees
+  discountPercent: real('discount_percent'), // only when the discount was given as a percentage
+  note: text('note').notNull().default(''),
+  status: text('status').notNull().default('sent'), // sent | accepted | declined | replaced (by a newer one)
+  sentBy: text('sent_by').notNull(),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  answeredBy: text('answered_by'),
+  answeredAt: timestamp('answered_at', { withTimezone: true }),
+  answerNote: text('answer_note'),
+}, t => [index('quotations_request_idx').on(t.requestId), uniqueIndex('quotations_current_idx').on(t.requestId).where(sql`status IN ('sent', 'accepted')`)]);
+
+/** Money received for a request, written down by the office. */
+export const payments = pgTable('payments', {
+  id: serial('id').primaryKey(),
+  requestId: integer('request_id').notNull().references(() => requests.id, { onDelete: 'cascade' }),
+  amount: integer('amount').notNull(), // whole rupees
+  method: text('method').notNull(),
+  paidOn: text('paid_on').notNull(), // YYYY-MM-DD
+  note: text('note').notNull().default(''),
+  addedBy: text('added_by').notNull(),
+  addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [index('payments_request_idx').on(t.requestId)]);
+
+/** A request a client is filling in. Once sent it stays, without its fields, as the record of the client's steps. */
+export const drafts = pgTable('drafts', {
+  id: text('id').primaryKey(), // made by the browser, so a late save can never start a second one
+  clientId: text('client_id').notNull().references(() => clients.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(), // which form: see draftKind()
+  title: text('title').notNull(),
+  fields: jsonb('fields').$type<Record<string, string>>().notNull().default({}),
+  lastStep: text('last_step').notNull().default(''),
+  openedAt: timestamp('opened_at', { withTimezone: true }), // when the client had opened the app
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(), // last activity
+  completedAt: timestamp('completed_at', { withTimezone: true }), // every required field is filled in
+  resumedAt: timestamp('resumed_at', { withTimezone: true }),
+  submittedAt: timestamp('submitted_at', { withTimezone: true }),
+  requestId: integer('request_id').references(() => requests.id, { onDelete: 'cascade' }),
+  reminders: integer('reminders').notNull().default(0),
+  alertId: integer('alert_id'), // the office's notification about it
+}, t => [uniqueIndex('drafts_open_idx').on(t.clientId, t.kind).where(sql`submitted_at IS NULL`)]);
 
 export const assignments = pgTable('assignments', {
   requestId: integer('request_id').notNull().references(() => requests.id, { onDelete: 'cascade' }),

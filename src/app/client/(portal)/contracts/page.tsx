@@ -79,17 +79,17 @@ export default async function Contracts() {
         })}
 
         {!list.length && (
-          <div className="col-12"><div className="card"><div className="empty-state py-5"><i className="bi bi-shield-check" />No maintenance contracts yet. Ask us about an AMC to cut breakdowns.</div></div></div>
+          <div className="col-12"><div className="card"><div className="empty-state py-5"><i className="bi bi-shield-check" />No maintenance contracts yet. Ask us about an AMC to keep your machines running.</div></div></div>
         )}
 
         <div className="col-12"><div className="card amc-cta"><div className="card-body">
           <div className="amc-cta-text">
-            <h6>Want fewer breakdowns?</h6>
+            <h6><span className="d-lg-none">Want fewer equipment shutdowns?</span><span className="d-none d-lg-inline">Want fewer breakdowns?</span></h6>
             <p>An annual maintenance contract keeps your machines running with planned care.</p>
             <ul>
               <li><i className="bi bi-calendar2-check" />Scheduled visits</li>
               <li><i className="bi bi-lightning-charge" />Priority response</li>
-              <li><i className="bi bi-cash-coin" />One fixed yearly price</li>
+              <li><i className="bi bi-cash-coin" />One fixed price</li>
               <li><i className="bi bi-clipboard2-pulse" />Service report after each visit</li>
             </ul>
           </div>

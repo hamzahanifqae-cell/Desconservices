@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { asc } from 'drizzle-orm';
 import { deleteService, saveCategory, saveService, setCategoryActive, setServiceActive } from '@/actions/catalog';
 import { db, schema as s } from '@/db';
-import { OPEN } from '@/lib/format';
+import { OPEN, rupees } from '@/lib/format';
 import { getCatalog, type Catalog } from '@/lib/queries';
 import { CategoryFields, ServiceFields, keepReason } from '@/components/catalog-fields';
 import { ActionButton, ActionSwitch, LiveSearch, ModalForm, ScrollToCurrent } from '@/components/interactive';
@@ -111,7 +111,7 @@ export default async function Services({ searchParams }: { searchParams: Promise
                         <div className="svc-name"><Hit text={sv.name} q={q} />{!sv.active && <span className="svc-hidden">Hidden</span>}</div>
                         <div className="client-sub svc-desc" title={sv.description}><Hit text={sv.description} q={q} /></div>
                         {sv.includes.map(l => <FoundIn key={l} icon="bi-check2" label="Included" text={l} q={q} />)}
-                        <div className="svc-meta"><ScopeFacts s={sv} /><div className="svc-facts"><span><i className="bi bi-clipboard-check" />{plural(n, 'request')}</span>{!sv.includes.length && <span className="svc-todo"><i className="bi bi-info-circle" />Scope not added</span>}</div></div>
+                        <div className="svc-meta"><ScopeFacts s={sv} /><div className="svc-facts"><span className={sv.price ? 'svc-has-price' : ''}><i className="bi bi-tag" />{sv.price ? `From ${rupees(sv.price)}` : 'Price on request'}</span><span><i className="bi bi-clipboard-check" />{plural(n, 'request')}</span>{!sv.includes.length && <span className="svc-todo"><i className="bi bi-info-circle" />Scope not added</span>}</div></div>
                       </div>
                       <ModalForm trigger={<><i className="bi bi-pencil" /><span className="visually-hidden">Edit {sv.name}</span></>} triggerClass="btn btn-sm btn-light svc-edit" title="Edit service" size="modal-lg" action={saveService.bind(null, sv.id)} submitLabel="Save"><ServiceFields service={sv} all={catalog} requests={n} /></ModalForm>
                       <ActionButton className="btn btn-sm btn-light svc-edit svc-del" title="Delete" blocked={keepReason(sv.id, n)} confirmText={`Delete “${sv.name}”? Clients will no longer see it. This cannot be undone.`} action={deleteService.bind(null, sv.id)}><i className="bi bi-trash" /><span className="visually-hidden">Delete {sv.name}</span></ActionButton>

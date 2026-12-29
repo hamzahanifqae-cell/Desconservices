@@ -1,7 +1,7 @@
 import { requireAdmin } from '@/lib/auth';
 import Link from 'next/link';
 import { getCatalog, getEmployees, getRequests } from '@/lib/queries';
-import { ACTIVE_WORK, OPEN, ago, contractEnd, contractPeriod, fmtDate, isAmc, photoUrl } from '@/lib/format';
+import { assignHold, ACTIVE_WORK, OPEN, ago, contractEnd, contractPeriod, fmtDate, isAmc, clientPhoto, photoUrl } from '@/lib/format';
 import { Avatar, ClientCell, EmptyRow, FoundIn, Hit, HitCode, leadOf, ReceivedCell, RequestCell, RequestItem, SlaChip, SlaClock, Stars, StatusBadge, Urgency } from '@/components/ui';
 import { findRequests } from '@/lib/search';
 import { AssignButton } from '@/components/forms';
@@ -61,25 +61,25 @@ export default async function Requests({ searchParams }: { searchParams: Promise
             {r.team.length > 0 && <div className="app-item-line"><span className="cr-team">{r.team.slice(0, 3).map(t => <Avatar key={t.id} name={t.name} photo={photoUrl(t)} size="sm" />)}</span><span><Hit text={leadOf(r.team, q).name} q={q} />{r.team.length > 1 && ` +${r.team.length - 1} more`}</span></div>}
             {done && <div className="app-item-line"><Review r={r} /></div>}
             {contracts && <div className="app-item-line"><i className="bi bi-calendar-range" /><span>{r.contractMonths ? <>Ends <b>{fmtDate(contractEnd(r.preferredDate, r.contractMonths))}</b> · {contractPeriod(r.contractMonths)}</> : 'Contract end not given'}</span></div>}
-            {['new', 'review'].includes(r.status) && <div className="app-item-acts"><AssignButton declined={r.declinedBy} className="btn btn-primary" label="Assign" requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} current={r.team.map(t => t.id)} employees={E} categories={cats} /></div>}
+            {['new', 'review'].includes(r.status) && <div className="app-item-acts"><AssignButton declined={r.declinedBy} className="btn btn-primary" label="Assign" requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} hold={assignHold(r)} current={r.team.map(t => t.id)} employees={E} categories={cats} /></div>}
           </RequestItem>
         ))}
         {!rows.length && <li className="empty-state"><i className="bi bi-inbox" />{none}</li>}
       </ul>
       <div className="table-responsive d-none d-lg-block"><table className="table table-clean mb-0 align-middle">
-        <thead><tr><th className="rq-id">ID</th><th>Request</th><th>Client / plant</th><th>Received</th>{contracts && <th>Contract ends</th>}<th>Urgency</th><th className={clock}>Response clock</th><th>Assigned</th><th>Status</th>{done ? <th>Client review</th> : <th />}</tr></thead>
+        <thead><tr><th className="rq-id">ID</th><th>Request</th><th>Client / plant</th><th>Received</th>{contracts && <th>Contract ends</th>}<th>Urgency</th><th className={clock}>Response clock</th><th>Assigned</th><th>Status</th>{done ? <th>Client review</th> : <th><span className="visually-hidden">Actions</span></th>}</tr></thead>
         <tbody>
           {rows.map(r => (
             <tr key={r.id} className={`req-row urg-row-${r.urgency}`}>
               <td className="rq-id fw-semibold"><Link href={`/admin/requests/${r.id}`}><HitCode id={r.id} q={q} /></Link></td>
               <td><RequestCell serviceId={r.serviceId} categoryId={r.category?.id} href={`/admin/requests/${r.id}`} title={<Hit text={r.title} q={q} />} code={<><span className="rq-code"><HitCode id={r.id} q={q} /> · </span>{r.category?.name ?? 'Custom'}</>} icon={r.category?.icon} color={r.category?.color} custom={r.custom} /></td>
-              <td><ClientCell name={r.client.name} sub={`${r.plant.name}, ${r.plant.city}`} icon="bi-buildings" q={q} /></td>
+              <td><ClientCell name={r.client.name} photo={clientPhoto(r.client)} sub={`${r.plant.name}, ${r.plant.city}`} icon="bi-buildings" q={q} /></td>
               <td><ReceivedCell at={r.createdAt} by={r.requestedBy} /></td>
               {contracts && <td><ContractEnds r={r} /></td>}
               <td><Urgency u={r.urgency} /></td><td className={clock}><SlaClock {...r} /></td>
               <td>{r.team.length ? <span className="rq-team d-inline-flex align-items-center gap-1" title={r.team.map(t => t.name).join(', ')}>{r.team.slice(0, 3).map(t => <Avatar key={t.id} name={t.name} photo={photoUrl(t)} size="sm" />)}{r.team.length > 3 && <span className="small text-muted">+{r.team.length - 3}</span>}</span> : <span className="text-muted small">—</span>}{r.team.length > 0 && <FoundIn icon="bi-person" text={leadOf(r.team, q).name} q={q} />}</td>
               <td><StatusBadge status={r.status} /></td>
-              {done ? <td><Review r={r} /></td> : <td className="text-end">{['new', 'review'].includes(r.status) && <AssignButton declined={r.declinedBy} className="btn btn-sm btn-primary" label="Assign" requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} current={r.team.map(t => t.id)} employees={E} categories={cats} />}</td>}
+              {done ? <td><Review r={r} /></td> : <td className="text-end">{['new', 'review'].includes(r.status) && <AssignButton declined={r.declinedBy} className="btn btn-sm btn-primary" label="Assign" requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} hold={assignHold(r)} current={r.team.map(t => t.id)} employees={E} categories={cats} />}</td>}
             </tr>
           ))}
           {!rows.length && <EmptyRow cols={contracts ? 10 : 9} text={none} />}

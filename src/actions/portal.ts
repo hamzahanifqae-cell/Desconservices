@@ -3,15 +3,18 @@
 import { checkNewPassword, emailError, nameError, noInbox, phoneError } from '@/lib/validate';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
-import { and, eq, inArray, isNull, lte, not } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lte, ne, not } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { db, schema as s } from '@/db';
-import { currentAdmin, currentClient, currentEmployee } from '@/lib/auth';
-import { notify, setStatus, fileProblem, freeEmployees, readPhoto, saveFiles, setPhoto, str } from '@/lib/mutate';
-import { accountBlockedEmail, chatBlockedEmail, editAnsweredEmail, editAskedEmail } from '@/lib/email-templates';
+import { createSession, currentAdmin, currentClient, currentEmployee } from '@/lib/auth';
+import { clearAttempts, countAttempt, tooMany } from '@/lib/throttle';
+import { acceptOneJob, notify, setStatus, fileProblem, freeEmployees, readPhoto, saveFiles, setClientPhoto, setPhoto, str } from '@/lib/mutate';
+import { EMERGENCY_TERMS_VERSION, termsText } from '@/lib/emergency';
+import { accountBlockedEmail, chatBlockedEmail, editAnsweredEmail, editAskedEmail, emergencyEmail } from '@/lib/email-templates';
 import { adminInbox, appUrl, sendMail } from '@/lib/mail';
+import { finishDraft } from '@/lib/drafts';
 import { beforeBlock } from '@/lib/queries';
-import { AMC_SERVICE, canEdit, CITIES, code, CONTRACT_MONTHS, contractPeriod, dateInput, fmtDate, OPEN, SLA_HOURS, type Role, validId, viewerOf, type Viewer } from '@/lib/format';
+import { AMC_SERVICE, assignHold, canEdit, CITIES, code, CONTRACT_MONTHS, contractPeriod, dateInput, fmtDate, fmtTime, OPEN, TARGET, type Role, validId, viewerOf, type Viewer } from '@/lib/format';
 
 export type Result = { ok?: boolean; error?: string; message?: string; id?: number | string };
 const done = (r: Result = { ok: true }): Result => { revalidatePath('/', 'layout'); return { ok: true, ...r }; };
@@ -36,15 +39,22 @@ async function teamOf(id: number) {
 type Client = NonNullable<Awaited<ReturnType<typeof currentClient>>>;
 type Site = { city: string; name: string; address: string };
 
+/** A site typed by the client: city, address and an optional name. */
+function readSite(fd: FormData): Site | { error: string } {
+  const city = str(fd, 'newCity'), address = str(fd, 'newAddress');
+  if (!CITIES.includes(city)) return { error: 'Choose the city of the site.' };
+  if (address.length < 3) return { error: 'Please add the site address.' };
+  return { city, address, name: str(fd, 'newSite') || `${city} site` };
+}
+
 /** Checks the fields that a new request and an edited one share. `amc`: a yearly contract, which also has a period. `keepDay`: a day that is accepted even if it has passed. */
 function readCard(c: Client, fd: FormData, amc: boolean, keepDay?: string) {
   const plantId = str(fd, 'plantId');
   let newSite: Site | null = null;
   if (plantId === '__new') {
-    const city = str(fd, 'newCity'), address = str(fd, 'newAddress');
-    if (!CITIES.includes(city)) return { error: 'Choose the city of the site.' };
-    if (address.length < 3) return { error: 'Please add the site address.' };
-    newSite = { city, address, name: str(fd, 'newSite') || `${city} site` };
+    const site = readSite(fd);
+    if ('error' in site) return site;
+    newSite = site;
   } else if (!c.plants.some(p => p.id === plantId)) return { error: 'Choose one of your plants.' };
   const urgency = ['Normal', 'Urgent', 'Emergency'].includes(str(fd, 'urgency')) ? str(fd, 'urgency') : 'Normal';
   const description = str(fd, 'description');
@@ -54,7 +64,7 @@ function readCard(c: Client, fd: FormData, amc: boolean, keepDay?: string) {
   if (day < dateInput(new Date()) && day !== keepDay) return { error: 'The preferred date cannot be before today.' };
   const people = Math.min(200, Math.max(1, Math.round(Number(fd.get('people'))) || 1));
   const contractMonths = amc ? Number(fd.get('contractMonths')) : null;
-  if (contractMonths !== null && !CONTRACT_MONTHS.includes(contractMonths)) return { error: 'Please choose the contract period.' };
+  if (contractMonths !== null && !CONTRACT_MONTHS.includes(contractMonths)) return { error: 'Please choose the contract duration.' };
   return { plantId, newSite, urgency, description, day, preferredDate, people, contractMonths };
 }
 
@@ -66,6 +76,88 @@ async function savePlant(clientId: string, card: { plantId: string; newSite: Sit
   return id;
 }
 
+/** The client's own details, on the profile page. The email stays: it is how they sign in. */
+export async function saveMyDetails(fd: FormData): Promise<Result> {
+  const c = await currentClient();
+  if (!c) return fail('Please sign in again.');
+  const name = str(fd, 'name'), contactName = str(fd, 'contactName'), phone = str(fd, 'phone');
+  const contactRole = str(fd, 'contactRole').slice(0, 100), industry = str(fd, 'industry').slice(0, 100);
+  if (name.length < 2 || name.length > 100) return fail('Please enter the company name.');
+  const wrong = nameError(contactName) || (phone && phoneError(phone));
+  if (wrong) return fail(wrong);
+  const city = str(fd, 'city');
+  if (city && !CITIES.includes(city)) return fail('Please choose your city from the list.');
+  await db.update(s.clients).set({ name, contactName: contactName.slice(0, 100), contactRole, phone, industry, city }).where(eq(s.clients.id, c.id));
+  if (name !== c.name) await notify('admin', `${c.name} changed their company name to ${name}`, '/admin/clients');
+  return done({ message: 'Your details are saved.' });
+}
+
+export async function setMyClientPhoto(fd: FormData): Promise<Result> {
+  const c = await currentClient(); if (!c) return fail('Please sign in again.');
+  const photo = await readPhoto(fd);
+  if (!photo) return fail('Choose a picture first.');
+  if ('error' in photo) return fail(photo.error);
+  await setClientPhoto(c.id, photo);
+  return done({ message: 'Photo saved' });
+}
+export async function removeMyClientPhoto(): Promise<Result> {
+  const c = await currentClient(); if (!c) return fail('Please sign in again.');
+  await setClientPhoto(c.id, null);
+  return done({ message: 'Photo removed' });
+}
+
+export async function addMySite(fd: FormData): Promise<Result> {
+  const c = await currentClient();
+  if (!c) return fail('Please sign in again.');
+  const site = readSite(fd);
+  if ('error' in site) return fail(site.error);
+  if (c.plants.length >= 100) return fail('You have reached the most sites one account can have. Please contact Desconservices.');
+  await savePlant(c.id, { plantId: '', newSite: site });
+  return done({ message: `${site.name} added.` });
+}
+
+export async function changeMyPassword(fd: FormData): Promise<Result> {
+  const c = await currentClient();
+  if (!c) return fail('Please sign in again.');
+  const pw = checkNewPassword(fd);
+  if ('error' in pw) return fail(pw.error);
+  const tries = `pw:client:${c.id}`; // someone at an unlocked phone must not be able to guess the old password
+  if (await tooMany(tries, 6)) return fail('Too many wrong tries. Please wait 15 minutes and try again.');
+  if (!c.passwordHash || !await bcrypt.compare(String(fd.get('current') ?? ''), c.passwordHash)) {
+    await countAttempt(tries);
+    return fail('Your current password is not right.');
+  }
+  await clearAttempts(tries);
+  const passwordHash = await bcrypt.hash(pw.password, 10);
+  await db.transaction(async tx => {
+    await tx.update(s.clients).set({ passwordHash }).where(eq(s.clients.id, c.id));
+    await tx.update(s.credentialClaims).set({ passwordEnc: '', expiresAt: new Date() }).where(and(eq(s.credentialClaims.clientId, c.id), isNull(s.credentialClaims.revealedAt))); // an unopened link would show the old password
+    await tx.delete(s.sessions).where(and(eq(s.sessions.role, 'client'), eq(s.sessions.userId, c.id)));
+  });
+  await createSession('client', c.id); // this device stays signed in, all others are signed out
+  return done({ message: 'Password changed. Your other devices were signed out.' });
+}
+
+/** What to save when a request becomes an emergency: the accepted terms, and the start of the alarm in the admin portal. */
+function readEmergency(c: Client, fd: FormData) {
+  const given = str(fd, 'terms');
+  if (!given) return { error: 'Please read and accept the emergency terms first.' };
+  if (given !== EMERGENCY_TERMS_VERSION) return { error: 'The emergency terms have changed. Please close this form, reload the page and read them again.' };
+  const now = new Date();
+  return { termsAcceptedAt: now, termsAcceptedBy: c.contactName, termsText: termsText(), emergencyAt: now, emergencySeenAt: null, emergencySeenBy: null };
+}
+
+/** Tells the office's inbox about an emergency. Sent after the answer, so a slow mail server does not keep the client waiting. */
+async function mailEmergency(c: Client, id: number) {
+  const r = (await loadRequest(id))!, service = await titleOf(r);
+  const [plant] = await db.select().from(s.plants).where(eq(s.plants.id, r.plantId));
+  const mail = emergencyEmail({
+    number: code(id), service, companyName: c.name, contactName: c.contactName, phone: c.phone, site: `${plant.name}, ${plant.city}`, description: r.description,
+    submitted: `${fmtDate(r.emergencyAt!)}, ${fmtTime(r.emergencyAt!)}`, accepted: `${fmtDate(r.termsAcceptedAt!)}, ${fmtTime(r.termsAcceptedAt!)}`, acceptedBy: r.termsAcceptedBy!, url: `${appUrl()}/admin/requests/${id}`,
+  });
+  after(() => sendMail({ to: adminInbox(), subject: `EMERGENCY ${code(id)}: ${c.name}, ${service}`, ...mail, replyTo: { name: c.contactName, address: c.email } }));
+}
+
 export async function createRequest(fd: FormData): Promise<Result> {
   const c = await currentClient();
   if (!c) return fail('Please sign in again.');
@@ -74,6 +166,8 @@ export async function createRequest(fd: FormData): Promise<Result> {
   const card = readCard(c, fd, custom ? fd.has('contractMonths') : str(fd, 'serviceId') === AMC_SERVICE);
   if ('error' in card) return fail(card.error!);
   const { urgency, description, preferredDate, people, contractMonths } = card;
+  const emergency = urgency === 'Emergency' ? readEmergency(c, fd) : null;
+  if (emergency && 'error' in emergency) return fail(emergency.error!);
   let serviceId: string | null = null, title: string | null = null, categoryId: string | null = null;
   if (custom) {
     title = str(fd, 'title');
@@ -92,12 +186,14 @@ export async function createRequest(fd: FormData): Promise<Result> {
   const problem = fileProblem(fd.getAll('files')); // checked first, so a refused file never leaves a half-made request behind
   if (problem) return fail(problem);
   const plantId = await savePlant(c.id, card);
-  const [row] = await db.insert(s.requests).values({ clientId: c.id, plantId, serviceId, custom, categoryId, title, description, urgency, preferredDate, people, contractMonths, status: 'new' }).returning({ id: s.requests.id });
+  const [row] = await db.insert(s.requests).values({ clientId: c.id, plantId, serviceId, custom, categoryId, title, description, urgency, preferredDate, people, contractMonths, status: 'new', ...emergency }).returning({ id: s.requests.id });
   await db.insert(s.events).values({ requestId: row.id, status: 'new', by: c.contactName, note: custom ? 'Custom request' : '' });
   try { await saveFiles(row.id, 'request', fd.getAll('files')); } catch (e) { return fail((e as Error).message); }
   const r = (await loadRequest(row.id))!;
   await notify('admin', `${urgency === 'Emergency' ? 'Emergency: ' : custom ? 'New custom request: ' : 'New request: '}${c.name} — ${await titleOf(r)}${contractMonths ? `, ${contractPeriod(contractMonths)}` : ''}`, `/admin/requests/${row.id}`);
-  return done({ id: row.id, message: `${code(row.id)} sent. An expert will be assigned within ${SLA_HOURS[urgency]} hours.` });
+  if (emergency) await mailEmergency(c, row.id);
+  await finishDraft(c, str(fd, 'draft'), row.id, await titleOf(r));
+  return done({ id: row.id, message: `${code(row.id)} sent. An expert will be assigned ${TARGET[urgency]}.` });
 }
 
 const logEdit = (requestId: number, status: string, by: string, note = '') => db.insert(s.events).values({ requestId, status, by, note });
@@ -133,24 +229,30 @@ export async function editRequest(id: number, fd: FormData): Promise<Result> {
   const oldDay = dateInput(r.preferredDate);
   const card = readCard(c, fd, r.serviceId === AMC_SERVICE || r.contractMonths !== null, oldDay);
   if ('error' in card) return fail(card.error!);
+  // turning a request into an emergency rings the office like a new one; turning it back stops the alarm
+  const becomes = card.urgency === 'Emergency' && r.urgency !== 'Emergency';
+  const accepted = card.urgency === 'Emergency' && !r.termsAcceptedAt ? readEmergency(c, fd) : null;
+  if (accepted && 'error' in accepted) return fail(accepted.error!);
+  const alarm = card.urgency !== 'Emergency' ? { emergencyAt: null, emergencySeenAt: null, emergencySeenBy: null } : becomes ? { emergencyAt: new Date(), emergencySeenAt: null, emergencySeenBy: null } : {};
   const site = (pid: string) => c.plants.find(p => p.id === pid)?.name ?? 'Another site';
   const changes = [
     card.people !== r.people && `People needed: ${r.people} → ${card.people}`,
     card.day !== oldDay && `Preferred date: ${fmtDate(r.preferredDate)} → ${fmtDate(card.preferredDate)}`,
-    card.contractMonths !== r.contractMonths && `Contract period: ${r.contractMonths ? contractPeriod(r.contractMonths) : 'not given'} → ${contractPeriod(card.contractMonths!)}`,
+    card.contractMonths !== r.contractMonths && `Contract duration: ${r.contractMonths ? contractPeriod(r.contractMonths) : 'not given'} → ${contractPeriod(card.contractMonths!)}`,
     card.urgency !== r.urgency && `Urgency: ${r.urgency} → ${card.urgency}`,
     (card.newSite || card.plantId !== r.plantId) && `Site: ${site(r.plantId)} → ${card.newSite?.name ?? site(card.plantId)}`,
     card.description !== r.description && 'Description changed',
   ].filter(Boolean).join('. ');
   if (!changes) return fail('You have not changed anything yet.');
   // the permission is used up in the same step, and only while nobody is assigned (assigning takes the permission away)
-  const [row] = await db.update(s.requests).set({ urgency: card.urgency, description: card.description, preferredDate: card.preferredDate, people: card.people, contractMonths: card.contractMonths, editState: null, editReason: null })
+  const [row] = await db.update(s.requests).set({ urgency: card.urgency, description: card.description, preferredDate: card.preferredDate, people: card.people, contractMonths: card.contractMonths, editState: null, editReason: null, ...alarm, ...accepted })
     .where(and(eq(s.requests.id, id), eq(s.requests.editState, 'allowed'), eq(s.requests.status, r.status))).returning({ id: s.requests.id });
   if (!row) return fail('This request has just changed. Please check it and try again.');
   const plantId = await savePlant(c.id, card);
   if (plantId !== r.plantId) await db.update(s.requests).set({ plantId }).where(eq(s.requests.id, id));
   await logEdit(id, 'edited', c.contactName, changes);
   await notify('admin', `${c.name} edited ${code(id)}. ${changes}`, `/admin/requests/${id}`);
+  if (becomes) await mailEmergency(c, id);
   return done({ message: `${code(id)} updated` });
 }
 
@@ -301,19 +403,30 @@ export async function answerEdit(id: number, allow: boolean): Promise<Result> {
   return done({ message: allow ? 'Allowed. The client can edit the request once.' : 'Refused. The client has been told.' });
 }
 
+/** Admin: stops the alarm of an emergency request, for everyone in the office. */
+export async function acknowledgeEmergency(id: number): Promise<Result> {
+  const a = await admin(); if (!a) return fail('Please sign in again.');
+  if (validId(id) === null) return fail('Request not found.');
+  const [row] = await db.update(s.requests).set({ emergencySeenAt: new Date(), emergencySeenBy: a.name })
+    .where(and(eq(s.requests.id, id), isNotNull(s.requests.emergencyAt), isNull(s.requests.emergencySeenAt))).returning({ id: s.requests.id });
+  if (row) await logEdit(id, 'emergency_seen', a.name); // nothing to do when someone else was faster
+  return done({ message: `${code(id)} acknowledged` });
+}
+
 export async function assignRequest(id: number, employeeIds: string[]): Promise<Result> {
   const a = await admin(); if (!a) return fail('Please sign in again.');
   const r = await loadRequest(id);
   if (!r || !['new', 'review', 'assigned'].includes(r.status)) return fail('This request cannot be assigned now.');
   employeeIds = [...new Set(employeeIds)];
-  // the client is sent exactly the number of people they asked for
-  if (employeeIds.length !== r.people) return fail(`The client asked for ${r.people} ${r.people === 1 ? 'person' : 'people'}. Select exactly ${r.people} (${employeeIds.length} selected).`);
+  const [quote] = await db.select({ status: s.quotations.status }).from(s.quotations).where(and(eq(s.quotations.requestId, id), inArray(s.quotations.status, ['sent', 'accepted'])));
+  const hold = assignHold({ urgency: r.urgency, proposal: quote ?? null });
+  if (hold) return fail(hold === 'quote' ? 'Send the client a quotation first. You can assign people once they accept it.' : 'The client has not accepted the quotation yet. You can assign people once they do.');
+  // the office decides how many to send, whatever number the client asked for
+  if (!employeeIds.length) return fail('Select at least one employee.');
   const emps = await db.select().from(s.employees).where(inArray(s.employees.id, employeeIds));
   if (emps.length !== employeeIds.length) return fail('Unknown employee selected.');
   if (emps.some(e => e.status === 'leave')) return fail('One of the selected employees is on leave.');
-  // assigning ends any edit by the client; if they saved one a moment ago, the office must look again first
-  const [same] = await db.update(s.requests).set({ editState: null, editReason: null }).where(and(eq(s.requests.id, id), eq(s.requests.people, r.people))).returning({ id: s.requests.id });
-  if (!same) return fail('The client has just changed this request. Please check it and try again.');
+  await db.update(s.requests).set({ editState: null, editReason: null }).where(eq(s.requests.id, id)); // assigning ends any edit by the client
   // people who stay on the job keep their answer; only the others are added or taken off
   const before = await teamOf(id), prev = before.map(t => t.id);
   const added = employeeIds.filter(e => !prev.includes(e)), removed = prev.filter(e => !employeeIds.includes(e));
@@ -330,7 +443,8 @@ export async function assignRequest(id: number, employeeIds: string[]): Promise<
   for (const e of removed) await notify(`emp:${e}`, `You are no longer needed for ${code(id)}: ${title}`, '/employee');
   if (r.status === 'review') for (const e of prev.filter(e => !removed.includes(e))) await notify(`emp:${e}`, `The team for ${code(id)} is ready`, `/employee/jobs/${id}`);
   await notify(`client:${r.clientId}`, `${code(id)}: ${names} assigned to your request`, `/client/requests/${id}`);
-  return done({ message: `Assigned and notified ${emps.length} employee${emps.length > 1 ? 's' : ''}` });
+  const busy = emps.filter(e => e.status === 'on_job' && added.includes(e.id)).map(e => e.name);
+  return done({ message: `Assigned and notified ${emps.length} employee${emps.length > 1 ? 's' : ''}.${busy.length ? ` ${busy.join(' and ')} can accept after completing the current job.` : ''}` });
 }
 
 export async function adminSetStatus(id: number, action: 'review' | 'resume' | 'close'): Promise<Result> {
@@ -408,7 +522,8 @@ async function myJob(id: number) {
 export async function acceptJob(id: number): Promise<Result> {
   const j = await myJob(id); if ('error' in j) return fail(j.error!);
   if (!['assigned', 'accepted'].includes(j.r.status) || j.me.accepted) return fail('This job cannot be accepted now.');
-  await db.update(s.assignments).set({ accepted: true }).where(and(eq(s.assignments.requestId, id), eq(s.assignments.employeeId, j.e.id)));
+  const busy = await acceptOneJob(id, j.e.id);
+  if (busy) return fail(`Please complete ${code(busy.id)} first. Then you can accept this job.`);
   // the job counts as accepted once everyone on the team has said yes
   const everyone = (await teamOf(id)).every(t => t.accepted);
   await setStatus(id, everyone ? 'accepted' : 'assigned', j.e.name, `${j.e.name} accepted`);
@@ -425,28 +540,30 @@ export async function declineJob(fd: FormData): Promise<Result> {
   const reason = str(fd, 'reason') || 'No reason given';
   await db.delete(s.assignments).where(and(eq(s.assignments.requestId, id), eq(s.assignments.employeeId, j.e.id)));
   await freeEmployees(id, [j.e.id]);
-  // the team is now short, so the request goes back to the office's "to assign" list (teammates keep their place)
+  // one person less than the office chose, so the request goes back to the office's "to assign" list (teammates keep their place)
   await setStatus(id, 'review', j.e.name, `${j.e.name} declined: ${reason}`);
   await notify('admin', `${j.e.name} declined ${code(id)} (${reason}). Please reassign.`, `/admin/requests/${id}`);
   return done({ message: 'Job declined. The office has been told.' });
 }
 
-export async function jobStep(id: number, step: 'on_way' | 'resume'): Promise<Result> {
+export async function resumeJob(id: number): Promise<Result> {
   const j = await myJob(id); if ('error' in j) return fail(j.error!);
-  if (step === 'on_way' && ['assigned', 'accepted'].includes(j.r.status) && j.me.accepted) {
-    if (!j.team.every(t => t.accepted)) return fail('Please wait until everyone on the team has accepted.');
-    await setStatus(id, 'on_way', j.e.name, 'Travelling to site');
-    await notify(`client:${j.r.clientId}`, `${j.e.name} is on the way for ${code(id)}`, `/client/requests/${id}`);
-  } else if (step === 'resume' && j.r.status === 'on_hold') {
-    await setStatus(id, 'in_progress', j.e.name, 'Work resumed');
-  } else return fail('That step is not possible now.');
-  return done({ message: step === 'on_way' ? 'Marked on the way' : 'Work resumed' });
+  if (j.r.status !== 'on_hold') return fail('That step is not possible now.');
+  await setStatus(id, 'in_progress', j.e.name, 'Work resumed');
+  return done({ message: 'Work resumed' });
 }
 
 export async function completeSafety(id: number, checks: number): Promise<Result> {
   const j = await myJob(id); if ('error' in j) return fail(j.error!);
-  if (j.r.status !== 'on_way') return fail('Mark yourself on the way first.');
+  // 'on_way' is a step from before the shorter workflow; a job left there can still be started
+  if (!['assigned', 'accepted', 'on_way'].includes(j.r.status) || !j.me.accepted) return fail('This job cannot be started now.');
+  if (!j.team.every(t => t.accepted)) return fail('Please wait until everyone on the team has accepted.');
   if (checks < 4) return fail('Tick every safety item before starting.');
+  // nobody can work on two jobs at once
+  const [other] = await db.select({ id: s.requests.id, who: s.employees.id, name: s.employees.name }).from(s.assignments)
+    .innerJoin(s.requests, eq(s.assignments.requestId, s.requests.id)).innerJoin(s.employees, eq(s.assignments.employeeId, s.employees.id))
+    .where(and(inArray(s.assignments.employeeId, j.team.map(t => t.id)), eq(s.assignments.accepted, true), ne(s.requests.id, id), inArray(s.requests.status, ['in_progress', 'on_hold']))).limit(1);
+  if (other) return fail(other.who === j.e.id ? `Please complete ${code(other.id)} first. Then you can start this job.` : `${other.name} is still working on ${code(other.id)}. You can start when it is completed.`);
   await db.update(s.requests).set({ safetyAt: new Date(), safetyBy: j.e.name }).where(eq(s.requests.id, id));
   await setStatus(id, 'in_progress', j.e.name, 'Safety checklist completed');
   await notify(`client:${j.r.clientId}`, `${j.e.name} has arrived and started work on ${code(id)}`, `/client/requests/${id}`);
@@ -479,6 +596,7 @@ export async function submitReport(fd: FormData): Promise<Result> {
   await db.insert(s.reports).values({ requestId: id, employeeId: j.e.id, work, hours, parts: str(fd, 'parts'), signedBy, signature })
     .onConflictDoUpdate({ target: s.reports.requestId, set: { work, hours, parts: str(fd, 'parts'), signedBy, signature, at: new Date() } });
   await setStatus(id, 'completed', j.e.name, 'Job report submitted');
+  await freeEmployees(id); // the work is done, so the team can take the next job
   await notify(`client:${j.r.clientId}`, `${code(id)} is complete. Please confirm and rate.`, `/client/requests/${id}`);
   await notify('admin', `${j.e.name} completed ${code(id)}`, `/admin/requests/${id}`);
   return done({ message: 'Report submitted. Great work!' });

@@ -2,6 +2,7 @@
 /* Text fields that accept only one kind of text. The Server Actions check the same rules again. */
 import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
 import { dateInput, dueDay } from '@/lib/format';
+import { EMERGENCY_TERMS, EMERGENCY_TERMS_VERSION } from '@/lib/emergency';
 import { shrinks } from '@/lib/shrink-images';
 import { emailError, fileError, filesError, MAX_FILE, nameError, onlyDigits, onlyLetters, phoneError } from '@/lib/validate';
 
@@ -47,6 +48,29 @@ export function PreferredDate({ urgency, day }: { urgency: string; day?: string 
     return () => form.removeEventListener('change', h);
   }, []);
   return <input ref={ref} type="date" className="form-control" name="date" min={[dateInput(new Date()), day ?? '9'].sort()[0]} defaultValue={day ?? dueDay(urgency)} required />;
+}
+
+/** The emergency terms, shown while "Emergency" is chosen in the same form. The form cannot be sent until they are accepted. */
+export function EmergencyTerms({ urgency }: { urgency: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [on, setOn] = useState(urgency === 'Emergency');
+  useEffect(() => {
+    const form = ref.current?.closest('form');
+    const h = (e: Event) => { const t = e.target; if (t instanceof HTMLInputElement && t.name === 'urgency') setOn(t.value === 'Emergency'); };
+    form?.addEventListener('change', h);
+    return () => form?.removeEventListener('change', h);
+  }, []);
+  return (
+    <div ref={ref}>
+      {on && (
+        <div className="em-terms" role="group" aria-label="Emergency terms and conditions">
+          <h6><i className="bi bi-exclamation-octagon-fill" /> Emergency terms and conditions</h6>
+          <ol>{EMERGENCY_TERMS.map(t => <li key={t}>{t}</li>)}</ol>
+          <label><input type="checkbox" className="form-check-input" name="terms" value={EMERGENCY_TERMS_VERSION} required /><span>I have read and accept these terms.<span className="lbl-req" aria-hidden="true"> *</span></span></label>
+        </div>
+      )}
+    </div>
+  );
 }
 
 const fileSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);

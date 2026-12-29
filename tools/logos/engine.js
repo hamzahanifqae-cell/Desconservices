@@ -30,6 +30,23 @@ vec2 worker(vec3 p,float hm,float bm,float vm){vec2 r=vec2(1e3,0);
  add(r,max(ell(p-vec3(0,-1.02,0),vec3(.885,.685,.525)),abs(abs(p.x)-.34)-.075),vm);add(r,length(p-vec3(-.15,.06,.385))-.042,4.);add(r,length(p-vec3(.15,.06,.385))-.042,4.);return r;}
 void addw(inout vec2 r,vec2 b){if(b.x<r.x)r=b;}
 `;
+// parts shared by the boiler, instrument and condensate pictures
+window.LIB += `
+float star4(vec2 p,float R){vec2 q=abs(p);return max(max(q.x,q.y)-R,R-length(q-vec2(R)));}
+float drop2(vec2 p,float R){float h=R*1.75,q=R*.08,b=(R-q)/h,a=sqrt(1.-b*b);p.x=abs(p.x);float k=dot(p,vec2(-b,a));return k<0.?length(p)-R:k>a*h?length(p-vec2(0,h))-q:dot(p,vec2(a,b))-R;}
+float drop3(vec3 p,float R){return drop2(vec2(length(p.xz),p.y),R);}
+float up2(vec2 p){return min(max(abs(p.x)*.8+p.y*.6-.42,.0-p.y),box2(p-vec2(0,-.2),vec2(.19,.34),.02));}
+vec2 boil(vec3 p,float m){vec2 r=vec2(1e3,0);vec3 q=p-vec3(0,-.25,0);add(r,length(vec3(q.x-clamp(q.x,-.5,.5),q.yz))-.5,m);
+ for(int i=0;i<2;i++){float x=-1.+float(i)*2.;add(r,cylX(q-vec3(.42*x,0,0),.05,.525,.025),m==3.?1.:3.);add(r,box(p-vec3(.45*x,-.82,0),vec3(.13,.18,.38),.04),4.);}
+ add(r,cylY(p-vec3(-.4,.42,0),.4,.13,.02),4.);add(r,cylY(p-vec3(-.4,.8,0),.06,.18,.03),8.);add(r,cylY(p-vec3(.36,.34,0),.12,.09,.02),5.);add(r,cylY(p-vec3(.36,.47,0),.05,.16,.02),4.);
+ q=p-vec3(0,-.25,.5);add(r,cylZ(q,.07,.24,.03),4.);add(r,cylZ(q-vec3(0,0,.05),.05,.15,.02),9.);return r;}
+void boilAt(inout vec2 r,vec3 p,float x,float z,float s,float m){vec2 b=boil((p-vec3(x,-1.,z))/s+vec3(0,-1.,0),m);b.x*=s;addw(r,b);}
+vec2 dial(vec3 g){vec2 r=vec2(1e3,0);float l=length(g.xy);add(r,ext(l-.6,g.z,.17,.07),1.);r.x=max(r.x,-ext(l-.47,g.z-.19,.11,.02));add(r,ext(l-.48,g.z-.04,.07,.01),3.);
+ float a=atan(g.x,-g.y),st=.7854;float t=mod(a+st*.5,st)-st*.5;vec2 s=l*vec2(cos(t),sin(t));if(abs(a)>.6)add(r,box(vec3(s-vec2(.38,0),g.z-.11),vec3(.05,.02,.03),.01),4.);
+ add(r,cap(g,vec3(-.05,-.05,.17),vec3(.21,.23,.17),.034),8.);add(r,cylZ(g-vec3(0,0,.17),.06,.085,.03),4.);return r;}
+void dialAt(inout vec2 r,vec3 p,float s){vec2 b=dial(p/s);b.x*=s;addw(r,b);}
+void badge(inout vec2 r,vec3 q,float m){add(r,ext(length(q.xy)-.34-.02*cos(atan(q.y,q.x)*12.),q.z,.09,.045)*.85,m);}
+`;
 window.FRAG = (map, o) => `#version 300 es
 precision highp float; out vec4 O; uniform vec2 R; uniform vec2 J;
 const vec3 C=vec3(${o.c}); const vec3 BG=vec3(${o.bg}); const vec3 SC=vec3(${o.sc});
@@ -76,13 +93,13 @@ vec3 shade(vec3 ro3,vec3 rd){isBg=0.;float t=0.;vec2 h=vec2(0.);bool hit=false;f
 void main(){vec2 u=(gl_FragCoord.xy+J-.5*R)/R.y*2.;float ya=${o.yaw},pi=${o.pitch};vec3 f=-vec3(sin(ya)*cos(pi),sin(pi),cos(ya)*cos(pi));
  vec3 r=normalize(cross(f,vec3(0,1,0))),up=cross(r,f);float z=${o.zoom};vec3 ta=vec3(${o.at});
  vec3 ro=ta-f*7.+(r*u.x+up*u.y)*z*.72;vec3 rd=normalize(f+(r*u.x+up*u.y)*z*.075);
- vec3 c=shade(ro,rd);if(isBg>.5){vec2 k=gl_FragCoord.xy/R;vec3 b=mix(SC,vec3(1.),mix(.70,.86,smoothstep(0.,1.,k.y*.75+(1.-k.x)*.25)));O=vec4(b*c,1.);return;}c=min(c,vec3(8.));vec3 x=c*.92;c=(x*(1.15*x+.04))/(x*(1.02*x+.42)+.09)*1.0;c=mix(x,c,.35);
+ vec3 c=shade(ro,rd);if(isBg>.5){vec2 k=gl_FragCoord.xy/R;${o.clear ? 'float dk=clamp(1.-dot(c,vec3(.333)),0.,1.)*.75;vec2 ed=min(k,1.-k);dk*=smoothstep(0.,.16,min(ed.x,ed.y));O=vec4(SC*.22*dk,dk);return;' : ''}vec3 b=mix(SC,vec3(1.),mix(.70,.86,smoothstep(0.,1.,k.y*.75+(1.-k.x)*.25)));O=vec4(b*c,1.);return;}c=min(c,vec3(8.));vec3 x=c*.92;c=(x*(1.15*x+.04))/(x*(1.02*x+.42)+.09)*1.0;c=mix(x,c,.35);
  O=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
 const hex = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
 window.renderLogo = async (name, S = 512, AA = 3) => {
   const L = LOGOS[name], cat = CATS[L.cat], col = hex(cat), W = 1 - (L.tint ?? .2);
   const v = a => a.map(x => (+x).toFixed(4)).join(',');
-  const o = { sc: v([1, 3, 5].map(i => parseInt(cat.slice(i, i + 2), 16) / 255)), c: v(col), bg: v(col.map(x => x * (1 - W) + W * .96)), yaw: (L.yaw ?? .5).toFixed(3), pitch: (L.pitch ?? .32).toFixed(3), zoom: (L.zoom ?? 1.0).toFixed(3), at: v(L.at ?? [0, 0, 0]) };
+  const o = { clear: L.clear, sc: v([1, 3, 5].map(i => parseInt(cat.slice(i, i + 2), 16) / 255)), c: v(col), bg: v(col.map(x => x * (1 - W) + W * .96)), yaw: (L.yaw ?? .5).toFixed(3), pitch: (L.pitch ?? .32).toFixed(3), zoom: (L.zoom ?? 1.0).toFixed(3), at: v(L.at ?? [0, 0, 0]) };
   const cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('webgl2', { preserveDrawingBuffer: true });
   const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw Error(name + ': ' + g.getShaderInfoLog(x).slice(0, 400)); return x; };
   const P = g.createProgram(); g.attachShader(P, sh(g.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}')); g.attachShader(P, sh(g.FRAGMENT_SHADER, FRAG(L.map, o))); g.linkProgram(P);
@@ -94,5 +111,6 @@ window.renderLogo = async (name, S = 512, AA = 3) => {
     g.readPixels(0, 0, S, S, g.RGBA, g.UNSIGNED_BYTE, buf); for (let k = 0; k < buf.length; k++) acc[k] += buf[k]; }
   const c2 = document.createElement('canvas'); c2.width = c2.height = S; const x2 = c2.getContext('2d'), im = x2.createImageData(S, S);
   for (let y = 0; y < S; y++) for (let k = 0; k < S * 4; k++) im.data[y * S * 4 + k] = acc[(S - 1 - y) * S * 4 + k] / (AA * AA) + .5;
+  if (L.clear) for (let k = 0; k < im.data.length; k += 4) { const a = im.data[k + 3] / 255; if (a) for (let j = 0; j < 3; j++) im.data[k + j] = Math.min(255, im.data[k + j] / a); } // edges were averaged with see-through
   x2.putImageData(im, 0, 0); g.getExtension('WEBGL_lose_context')?.loseContext(); return c2;
 };

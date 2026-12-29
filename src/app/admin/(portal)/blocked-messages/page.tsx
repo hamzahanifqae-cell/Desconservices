@@ -33,7 +33,7 @@ export default async function BlockedMessages() {
         {!rows.length && <li className="empty-state"><i className="bi bi-chat-dots" />{NONE}</li>}
       </ul>
       <div className="table-responsive d-none d-lg-block"><table className="table table-clean mb-0 align-middle">
-        <thead><tr><th>Person</th><th>Type</th><th>Chat</th><th>Blocked</th><th /></tr></thead>
+        <thead><tr><th>Person</th><th>Type</th><th>Chat</th><th>Blocked</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
         <tbody>{rows.map(b => (
           <tr key={`${b.requestId} ${b.person}`}>
             <td><ClientCell name={b.name} sub={b.sub} icon={b.role === 'client' ? 'bi-buildings' : 'bi-tools'} /></td>

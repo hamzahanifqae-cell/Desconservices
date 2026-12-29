@@ -15,7 +15,7 @@ const isActive = (path: string, href: string, home: string) => path === href || 
 export function AppTitle({ nav }: { nav: NavItem[] }) {
   const path = usePathname();
   const home = nav[0].href;
-  if (path === home) return <Link href={home} className="brand app-title d-lg-none"><Brand /></Link>;
+  if (path === home) return <Link href={home} className="brand app-title d-lg-none"><Brand /><h1 className="visually-hidden">{nav[0].label}</h1></Link>;
   const hit = nav.find(n => isActive(path, n.href, home));
   const id = path.match(/\/(\d+)$/)?.[1];
   const back = hit && path !== hit.href ? hit.href : home;
@@ -196,7 +196,7 @@ export function AppSetup() {
   // someone moving around with a keyboard sees which button they are on; a tap ends it
   useEffect(() => {
     const root = document.documentElement;
-    const key = (e: KeyboardEvent) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) root.dataset.keys = ''; };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Tab' || e.key?.startsWith('Arrow')) root.dataset.keys = ''; };
     const tap = () => { delete root.dataset.keys; };
     window.addEventListener('keydown', key, true); window.addEventListener('pointerdown', tap, true);
     return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('pointerdown', tap, true); };

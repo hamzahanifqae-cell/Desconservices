@@ -1,7 +1,7 @@
 /* The fields of the category and service forms (no hooks, so they can render in server components). */
 import { deleteCategory, deleteService } from '@/actions/catalog';
 import { CATEGORY_COLORS, CATEGORY_ICONS, CORE_SERVICES, DURATIONS, categoryImage, serviceImage } from '@/lib/catalog';
-import { fmtDT, photoUrl } from '@/lib/format';
+import { fmtDT, MAX_PRICE, photoUrl } from '@/lib/format';
 import type { Catalog } from '@/lib/queries';
 import { ActionButton } from './interactive';
 import { PhotoField } from './photo';
@@ -59,6 +59,8 @@ export function ServiceFields({ service, categoryId, all, requests = 0 }: { serv
         <div className="col-md-7"><label className="form-label" htmlFor="sv-name">Service name<Req /></label><input id="sv-name" className="form-control" name="name" defaultValue={service?.name} required minLength={2} maxLength={80} /></div>
         <div className="col-md-5"><label className="form-label">Category<Req /></label><Select name="cat" ariaLabel="Category" defaultValue={service?.categoryId ?? categoryId} options={all.map(c => ({ value: c.id, label: c.name, cat: c.id }))} /></div>
         <div className="col-12"><label className="form-label" htmlFor="sv-desc">Short description<Req /></label><textarea id="sv-desc" className="form-control" name="desc" rows={2} defaultValue={service?.description} required minLength={5} maxLength={300} /></div>
+        <div className="col-12"><label className="form-label" htmlFor="sv-price">Starting price in rupees<Opt /></label><input id="sv-price" type="number" inputMode="numeric" className="form-control" name="price" min={1} max={MAX_PRICE} step={1} defaultValue={service?.price ?? ''} placeholder="e.g. 25000" />
+          <div className="form-text">Clients see “From Rs …” on the service card. Leave it empty to show “Price on request”.</div></div>
         <div className="col-md-7"><label className="form-label">Usual duration<Opt /></label><Select name="duration" ariaLabel="Usual duration" defaultValue={service?.duration ?? ''} options={[{ value: '', label: 'Not set' }, ...DURATIONS.map(d => ({ value: d, label: d }))]} /></div>
         <div className="col-md-5"><label className="form-label" htmlFor="sv-team">Usual team size<Req /></label><input id="sv-team" type="number" className="form-control" name="team" min={1} max={200} defaultValue={service?.team ?? 1} required /></div>
         <div className="col-12"><label className="form-label" htmlFor="sv-inc">What&apos;s included <span className="text-muted fw-normal">(one per line)</span><Opt /></label><textarea id="sv-inc" className="form-control" name="includes" rows={4} defaultValue={service?.includes.join('\n')} placeholder={'Site inspection\nInstallation and testing\nTest report'} /></div>

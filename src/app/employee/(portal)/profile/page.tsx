@@ -21,7 +21,7 @@ export default async function Profile() {
         <ActionButton className="btn btn-outline-secondary btn-sm mt-3" action={toggleAvailability}>{e.status === 'leave' ? 'Mark myself available' : 'Mark myself on leave'}</ActionButton>
       </div></div></div>
       <div className="col-lg-8">
-        <Card className="mb-3" title="Skills">{e.skills.map(sk => <Chip key={sk}>{catalog.find(c => c.id === sk)?.name ?? sk}</Chip>)}</Card>
+        <Card className="mb-3" title="Skills">{e.skills.map(sk => <Chip key={sk}>{catalog.find(c => c.id === sk)?.name ?? sk}</Chip>)}{!e.skills.length && <span className="text-muted">No skills added yet. The office adds them.</span>}</Card>
         <Card title="Certificates">
           {e.certs.map(c => <div key={c.id} className="d-flex justify-content-between align-items-center border rounded p-2 mb-2"><span><i className="bi bi-patch-check" /> {c.name}</span><CertChip expiresAt={c.expiresAt} /></div>)}
           {e.certs.some(c => daysUntil(c.expiresAt) <= 30) && <div className="alert alert-warning small mt-2 mb-0">Renew soon. Jobs are not assigned to anyone with an expired certificate.</div>}

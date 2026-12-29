@@ -1,6 +1,6 @@
 import { validId } from '@/lib/format';
 /* Read-side database queries used by server components. */
-import { and, asc, count, desc, eq, inArray, not, notExists, notLike, type SQL, like, sql, lte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, not, notExists, notLike, type SQL, like, max, sql, lte } from 'drizzle-orm';
 import { cache } from 'react';
 import { db, schema as s } from '@/db';
 import { code, ROLE_LABEL, type Viewer } from './format';
@@ -20,7 +20,7 @@ export async function getCatalog(opts: { activeOnly?: boolean } = {}) {
 
 /** A service in the shape the request form needs. */
 const forForm = (c: { id: string; name: string; color: string }, v: typeof s.services.$inferSelect) =>
-  ({ id: v.id, name: v.name, description: v.description, catId: c.id, catName: c.name, color: c.color, includes: v.includes, prepare: v.prepare, duration: v.duration, team: v.team });
+  ({ id: v.id, name: v.name, description: v.description, catId: c.id, catName: c.name, color: c.color, includes: v.includes, prepare: v.prepare, duration: v.duration, team: v.team, price: v.price });
 export type FormService = ReturnType<typeof forForm>;
 
 /** The catalogue as sent to a client's browser. */
@@ -46,7 +46,7 @@ export type Catalog = Awaited<ReturnType<typeof getCatalog>>;
 /** Requests with client, plant, service, category and assigned team. */
 export async function getRequests(where?: SQL) {
   const rows = await db.select({
-    r: s.requests, client: { id: s.clients.id, name: s.clients.name },
+    r: s.requests, client: { id: s.clients.id, name: s.clients.name, photo: s.clients.photo },
     plant: s.plants, serviceName: s.services.name, serviceCat: s.services.categoryId,
   }).from(s.requests)
     .innerJoin(s.clients, eq(s.requests.clientId, s.clients.id))
@@ -63,15 +63,25 @@ export async function getRequests(where?: SQL) {
     .where(and(inArray(s.events.requestId, ids), eq(s.events.status, 'new'))).orderBy(asc(s.events.at));
   const declines = await db.select({ requestId: s.events.requestId, by: s.events.by }).from(s.events)
     .where(and(inArray(s.events.requestId, ids), like(s.events.note, '% declined: %')));
+  // without prices: engineers read this list too
+  const quotes = await db.select({ requestId: s.quotations.requestId, status: s.quotations.status, sentAt: s.quotations.sentAt, answeredAt: s.quotations.answeredAt }).from(s.quotations)
+    .where(inArray(s.quotations.requestId, ids)).orderBy(asc(s.quotations.id));
+  const completed = await db.select({ requestId: s.events.requestId, at: s.events.at }).from(s.events)
+    .where(and(inArray(s.events.requestId, ids), eq(s.events.status, 'completed'))).orderBy(desc(s.events.at));
   const [cats] = await loadCatalog();
   return rows.map(({ r, client, plant, serviceName, serviceCat }) => {
     const catId = r.custom ? r.categoryId : serviceCat;
+    const mine = quotes.filter(x => x.requestId === r.id);
     return {
       ...r, code: code(r.id), client, plant,
       title: r.custom ? (r.title ?? 'Custom request') : (serviceName ?? 'Service'),
       category: cats.find(c => c.id === catId) ?? null,
       team: team.filter(t => t.requestId === r.id),
       assignedAt: firstAssigned.find(f => f.requestId === r.id)?.at ?? null,
+      proposal: mine.find(x => ['sent', 'accepted'].includes(x.status)) ?? null, // the one that counts for the stages
+      // how long each quotation lay with the client; a replaced one ended when the next was sent
+      waits: mine.map((x, i) => ({ from: x.sentAt, to: x.answeredAt ?? mine[i + 1]?.sentAt ?? null })),
+      completedAt: completed.find(c => c.requestId === r.id)?.at ?? null,
       requestedBy: created.find(c => c.requestId === r.id)?.by ?? client.name,
       declinedBy: [...new Set(declines.filter(d => d.requestId === r.id).map(d => d.by))],
     };
@@ -93,19 +103,39 @@ export async function getRequestDetail(rawId: number | string) {
     .where(eq(s.messages.requestId, id)).orderBy(asc(s.messageReads.at));
   const chatBlocked = await db.select({ person: s.chatBlocks.person, at: s.chatBlocks.at }).from(s.chatBlocks).where(eq(s.chatBlocks.requestId, id));
   const files = await db.select().from(s.attachments).where(eq(s.attachments.requestId, id)).orderBy(asc(s.attachments.id));
-  const [scope] = r.serviceId ? await db.select({ includes: s.services.includes, prepare: s.services.prepare, duration: s.services.duration, team: s.services.team }).from(s.services).where(eq(s.services.id, r.serviceId)) : [];
+  const [scope] = r.serviceId ? await db.select({ includes: s.services.includes, prepare: s.services.prepare, duration: s.services.duration, team: s.services.team, price: s.services.price }).from(s.services).where(eq(s.services.id, r.serviceId)) : [];
+  const quotations = await db.select().from(s.quotations).where(eq(s.quotations.requestId, id)).orderBy(desc(s.quotations.id));
+  const payments = await db.select().from(s.payments).where(eq(s.payments.requestId, id)).orderBy(desc(s.payments.paidOn), desc(s.payments.id));
   const [report] = await db.select().from(s.reports).where(eq(s.reports.requestId, id));
   const teamIds = r.team.map(t => t.id);
   const teamFull = teamIds.length ? await db.select().from(s.employees).where(inArray(s.employees.id, teamIds)) : [];
   const certs = teamIds.length ? await db.select().from(s.certificates).where(inArray(s.certificates.employeeId, teamIds)) : [];
   return {
-    ...r, clientFull, history, files, chatBlocked, scope: scope ?? null,
+    ...r, clientFull, history, files, chatBlocked, quotations, payments, scope: scope ?? null, price: scope?.price ?? null,
     messages: msgs.map(m => ({ ...m, reads: reads.filter(x => x.messageId === m.id).map(x => ({ reader: x.reader, at: x.at, name: x.reader === 'admin' ? ROLE_LABEL.admin : x.employee ?? clientFull.contactName })) })),
     report: report ?? null,
     teamFull: teamFull.map(e => ({ ...e, accepted: r.team.find(t => t.id === e.id)?.accepted ?? false, certs: certs.filter(c => c.employeeId === e.id) })),
   };
 }
 export type RequestDetail = NonNullable<Awaited<ReturnType<typeof getRequestDetail>>>;
+
+/** What clients did with their request forms: unfinished ones first, then the latest that were sent. */
+export async function getActivity() {
+  const d = s.drafts;
+  return db.select({ id: d.id, kind: d.kind, title: d.title, lastStep: d.lastStep, openedAt: d.openedAt, startedAt: d.startedAt, updatedAt: d.updatedAt, completedAt: d.completedAt, resumedAt: d.resumedAt, submittedAt: d.submittedAt, requestId: d.requestId, reminders: d.reminders,
+    client: s.clients.name, clientId: s.clients.id, photo: s.clients.photo, contact: s.clients.contactName, phone: s.clients.phone }).from(d).innerJoin(s.clients, eq(d.clientId, s.clients.id))
+    .orderBy(sql`${d.submittedAt} is not null`, desc(d.updatedAt)).limit(100);
+}
+export type ActivityRow = Awaited<ReturnType<typeof getActivity>>[number];
+
+/** Clients by the total they have paid, highest first. */
+export async function getTopClients() {
+  const paid = sql<number>`sum(${s.payments.amount})::float8`;
+  return db.select({ id: s.clients.id, name: s.clients.name, photo: s.clients.photo, paid, payments: sql<number>`count(*)::int`, last: sql<string>`max(${s.payments.paidOn})` }).from(s.payments)
+    .innerJoin(s.requests, eq(s.payments.requestId, s.requests.id)).innerJoin(s.clients, eq(s.requests.clientId, s.clients.id))
+    .groupBy(s.clients.id, s.clients.name, s.clients.photo).orderBy(desc(paid), asc(s.clients.name));
+}
+export type TopClient = Awaited<ReturnType<typeof getTopClients>>[number];
 
 export async function getEmployees() {
   const emps = await db.select().from(s.employees).orderBy(asc(s.employees.name));
@@ -134,14 +164,29 @@ export async function getChatBlocks() {
   return rows.map(({ contact, employee, trade, ...r }) => ({ ...r, code: code(r.requestId), role: r.person.startsWith('emp:') ? 'employee' as const : 'client' as const, name: employee ?? contact, sub: trade ?? r.company }));
 }
 
-/** Conversations (one per job) for the Messages menu, newest first, with the number of unread messages in each. */
-export async function getChats({ role, key, name }: Viewer) {
+/** The messages of the chats this person belongs to, and which of them they wrote. */
+function chatScope({ role, key, name }: Viewer) {
   const m = s.messages;
   const jobs = role === 'client' ? inArray(m.requestId, db.select({ id: s.requests.id }).from(s.requests).where(eq(s.requests.clientId, key.slice(7))))
     : role === 'employee' ? inArray(m.requestId, db.select({ id: s.assignments.requestId }).from(s.assignments).where(eq(s.assignments.employeeId, key.slice(4))))
     : undefined;
-  const scope = and(jobs, beforeBlock(key));
-  const mine = and(eq(m.role, role), role === 'employee' ? eq(m.fromName, name) : undefined)!;
+  return { scope: and(jobs, beforeBlock(key)), mine: and(eq(m.role, role), role === 'employee' ? eq(m.fromName, name) : undefined)! };
+}
+
+/** The newest notification and the newest message from someone else (0 when there is none). Emergencies have their own alarm, so they are left out. */
+export async function getNewest(me: Viewer) {
+  const { scope, mine } = chatScope(me), n = s.notifications;
+  const [[a], [b]] = await Promise.all([
+    db.select({ id: max(n.id) }).from(n).where(and(eq(n.to, me.key), notLike(n.text, 'Emergency: %'))),
+    db.select({ id: max(s.messages.id) }).from(s.messages).where(and(scope, not(mine))),
+  ]);
+  return { notification: a.id ?? 0, message: b.id ?? 0 };
+}
+export type Newest = Awaited<ReturnType<typeof getNewest>>;
+
+/** Conversations (one per job) for the Messages menu, newest first, with the number of unread messages in each. */
+export async function getChats(me: Viewer) {
+  const m = s.messages, { key } = me, { scope, mine } = chatScope(me);
   const unread = await db.select({ requestId: m.requestId, n: count() }).from(m)
     .where(and(scope, not(mine), notExists(db.select({ x: sql`1` }).from(s.messageReads).where(and(eq(s.messageReads.messageId, m.id), eq(s.messageReads.reader, key))))))
     .groupBy(m.requestId);

@@ -12,8 +12,10 @@ export const CATEGORY_ICONS = ['bi-lightning-charge', 'bi-gear-wide-connected', 
   'bi-wrench-adjustable', 'bi-hammer', 'bi-droplet', 'bi-water', 'bi-wind', 'bi-sun', 'bi-fuel-pump', 'bi-truck', 'bi-boxes', 'bi-cone-striped', 'bi-shield-check', 'bi-paint-bucket', 'bi-router', 'bi-recycle', 'bi-clipboard-check', 'bi-mortarboard', 'bi-rulers', 'bi-building'];
 export const CATEGORY_COLORS = ['#01549b', '#3b82f6', '#06b6d4', '#10b981', '#a16207', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#6366f1', '#64748b', '#0f766e'];
 
-const CATEGORY_IDS = ['elec', 'mech', 'inst', 'weld', 'hvac', 'civil', 'maint', 'test', 'proj', 'man'];
-const SERVICE_IDS = ['elec-panel', 'elec-cable', 'elec-motor', 'elec-trafo', 'elec-earth', 'elec-light', 'mech-install', 'mech-rotating', 'mech-conveyor', 'mech-boiler', 'mech-bearing',
+/* Everything with a built-in picture. HVAC and Civil are no longer offered; their pictures stay for old requests. */
+const CATEGORY_IDS = ['bclean', 'bassess', 'instr', 'repair', 'beng', 'cond', 'water', 'elec', 'mech', 'inst', 'weld', 'hvac', 'civil', 'maint', 'test', 'proj', 'man'];
+const SERVICE_IDS = ['bclean-chem', 'bclean-mech', 'bassess-health', 'bassess-thick', 'bassess-cert', 'instr-repair', 'instr-install', 'repair-valve', 'repair-pipe', 'repair-ei', 'beng-auto', 'beng-reverse', 'beng-capacity', 'cond-install', 'cond-upgrade', 'water-chem',
+  'elec-panel', 'elec-cable', 'elec-motor', 'elec-trafo', 'elec-earth', 'elec-light', 'mech-install', 'mech-rotating', 'mech-conveyor', 'mech-boiler', 'mech-bearing',
   'inst-cal', 'inst-plc', 'inst-panel', 'inst-valve', 'weld-pipe', 'weld-weld', 'weld-steel', 'weld-tank', 'hvac-chiller', 'hvac-cold', 'hvac-duct', 'civil-found', 'civil-floor', 'civil-paint', 'civil-insul',
   'maint-breakdown', 'maint-pm', 'maint-amc', 'maint-shutdown', 'test-thermo', 'test-vib', 'test-oil', 'test-ndt', 'test-energy', 'proj-line', 'proj-relocate', 'proj-revamp', 'proj-comm', 'man-skilled', 'man-super', 'man-hse'];
 export const CUSTOM_IMAGE = '/logos/logo-custom.webp';

@@ -1,8 +1,9 @@
+import { nameError } from '@/lib/validate';
 import { FilesInput, NameInput } from '@/components/fields';
-import { code, validId, viewerOf } from '@/lib/format';
+import { code, currentJob, validId, viewerOf } from '@/lib/format';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { acceptJob, completeSafety, holdJob, jobStep, submitReport } from '@/actions/portal';
+import { acceptJob, completeSafety, holdJob, resumeJob, submitReport } from '@/actions/portal';
 import { requireEmployee } from '@/lib/auth';
 import { getRequestDetail } from '@/lib/queries';
 import { ago, fmtDate, fmtDT, isAmc } from '@/lib/format';
@@ -10,7 +11,7 @@ import { Card, Chip, JobHero, StatusBadge, Stepper, Urgency, Opt, Req } from '@/
 import { ActionButton, ModalForm, SignaturePad } from '@/components/interactive';
 import { ServiceScope } from '@/components/request-fields';
 import { ContractPeriod, FileChips, Messages, ReportCard, ReviewCard, TeamCard } from '@/components/request-detail';
-import { DeclineButton } from '@/components/employee';
+import { DeclineButton, myJobs } from '@/components/employee';
 import { Select } from '@/components/select';
 
 const SAFETY = ['I am wearing full PPE (helmet, shoes, gloves, glasses)', 'Permit to work is signed by the plant', 'Machine is isolated and locked out (LOTO)', 'Work area is clear and safe'];
@@ -34,15 +35,17 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
   const fresh = ['assigned', 'accepted'].includes(r.status) && !me.accepted;
   const waitingFor = r.team.filter(t => !t.accepted).map(t => t.name);
   let next: React.ReactNode = null;
-  if (fresh) next = <><ActionButton className="btn btn-success w-100 mb-2" action={acceptJob.bind(null, r.id)}><i className="bi bi-check-lg" /> Accept job</ActionButton><DeclineButton id={r.id} className="btn btn-outline-danger w-100" /></>;
-  else if (['assigned', 'accepted'].includes(r.status) && waitingFor.length) next = <div className="alert alert-info small mb-0"><i className="bi bi-hourglass-split me-1" />You accepted. Waiting for {waitingFor.join(', ')} to accept, then you can start travelling.</div>;
+  const busy = fresh ? currentJob(await myJobs(e.id), e.id) : undefined;
+  if (busy) next = <><div className="alert alert-info small"><i className="bi bi-lock me-1" />Complete <Link href={`/employee/jobs/${busy.id}`} className="fw-semibold text-decoration-underline">{busy.code}</Link> first. Then you can accept this job.</div>
+    <button type="button" className="btn btn-success w-100 mb-2" disabled><i className="bi bi-lock" /> Accept job</button><DeclineButton id={r.id} className="btn btn-outline-danger w-100" /></>;
+  else if (fresh) next = <><ActionButton className="btn btn-success w-100 mb-2" action={acceptJob.bind(null, r.id)}><i className="bi bi-check-lg" /> Accept job</ActionButton><DeclineButton id={r.id} className="btn btn-outline-danger w-100" /></>;
+  else if (['assigned', 'accepted'].includes(r.status) && waitingFor.length) next = <div className="alert alert-info small mb-0"><i className="bi bi-hourglass-split me-1" />You accepted. Waiting for {waitingFor.join(', ')} to accept, then you can start the work.</div>;
   else if (r.status === 'review') next = <div className="alert alert-info small mb-0"><i className="bi bi-people me-1" />The office is completing the team. You will be told when it is ready.</div>;
-  else if (['assigned', 'accepted'].includes(r.status)) next = <ActionButton className="btn btn-primary w-100" action={jobStep.bind(null, r.id, 'on_way')}><i className="bi bi-truck" /> I&apos;m on the way</ActionButton>;
-  else if (r.status === 'on_way') next = <>
-    <ModalForm trigger={<><i className="bi bi-geo-alt" /> Arrived — start work</>} triggerClass="btn btn-primary w-100" title="Safety checklist" action={safetyAction.bind(null, r.id)} submitLabel="Start work" hideCancel>
+  else if (['assigned', 'accepted', 'on_way'].includes(r.status)) next = <>
+    <ModalForm trigger={<><i className="bi bi-play-fill" /> Start work</>} triggerClass="btn btn-primary w-100" title="Safety checklist" action={safetyAction.bind(null, r.id)} submitLabel="Start work" hideCancel>
       <p className="small text-muted">Tick every item before starting work.<Req /></p>
       {SAFETY.map((t, i) => <div className="form-check check-row border rounded p-3 mb-2" key={t}><input className="form-check-input" type="checkbox" name="check" value={i} required id={`sf${i}`} /><label className="form-check-label" htmlFor={`sf${i}`}>{t}</label></div>)}
-    </ModalForm><div className="small text-muted mt-2">You will complete the safety checklist first.</div></>;
+    </ModalForm><div className="small text-muted mt-2">Press this at the plant. You will complete the safety checklist first.</div></>;
   else if (r.status === 'in_progress') next = <>
     <ModalForm trigger={<><i className="bi bi-clipboard-check" /> Complete job</>} triggerClass="btn btn-success w-100 mb-2" title="Job report" action={submitReport} submitLabel="Submit report" submitClass="btn-success">
       <input type="hidden" name="id" value={r.id} />
@@ -50,14 +53,14 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
       <div className="row g-2 mb-3"><div className="col-5"><label className="form-label fw-semibold">Hours<Req /></label><input type="number" className="form-control" name="hours" min={0.5} max={999} step={0.5} placeholder="e.g. 4" required /></div>
         <div className="col-7"><label className="form-label fw-semibold">Parts used<Opt /></label><input className="form-control" name="parts" placeholder="e.g. 2 bearings" /></div></div>
       <div className="mb-3"><label className="form-label fw-semibold">Before / after photos<Opt /></label><FilesInput name="photos" accept="image/*" /></div>
-      <div className="mb-2"><label className="form-label fw-semibold">Client representative<Req /></label><NameInput name="signedBy" defaultValue={r.clientFull.contactName} required /></div>
+      <div className="mb-2"><label className="form-label fw-semibold">Client representative<Req /></label><NameInput name="signedBy" defaultValue={nameError(r.clientFull.contactName) ? '' : r.clientFull.contactName} required /></div>
       <label className="form-label fw-semibold">Client signature<Req /></label><SignaturePad />
     </ModalForm>
     <ModalForm trigger={<><i className="bi bi-pause-circle" /> Put on hold</>} triggerClass="btn btn-outline-secondary w-100" title="Put job on hold" action={holdJob} submitLabel="Put on hold" submitClass="btn-warning">
       <input type="hidden" name="id" value={r.id} /><label className="form-label">Reason<Req /></label>
       <Select name="reason" options={['Waiting for spare parts', 'Waiting for client to stop the machine', 'Need extra team members', 'Waiting for permit'].map(v => ({ value: v, label: v }))} />
     </ModalForm></>;
-  else if (r.status === 'on_hold') next = <ActionButton className="btn btn-primary w-100" action={jobStep.bind(null, r.id, 'resume')}><i className="bi bi-play-fill" /> Resume work</ActionButton>;
+  else if (r.status === 'on_hold') next = <ActionButton className="btn btn-primary w-100" action={resumeJob.bind(null, r.id)}><i className="bi bi-play-fill" /> Resume work</ActionButton>;
   else if (r.status === 'completed') next = <div className="alert alert-success small mb-0">Report sent. Waiting for the client to confirm.</div>;
   else if (r.status === 'closed') next = <div className="alert alert-secondary small mb-0">Job closed{r.rating ? '. The client’s review is on this page' : ''}.</div>;
   else next = <div className="text-muted small">No action needed.</div>;
@@ -69,11 +72,11 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
         badges={<><StatusBadge status={r.status} /><Urgency u={r.urgency} /></>} back={{ href: '/employee', label: 'My jobs' }} />
       <div className="row g-3 job-cols">
         <div className="col-xl-8">
-          <div className="card mb-3 o-steps"><div className="card-body"><Stepper status={r.status} createdAt={r.createdAt} history={r.history} /></div></div>
+          <div className="card mb-3 o-steps"><div className="card-body"><Stepper r={r} /></div></div>
           <Card className="mb-3 o-details" title="What to do">
             <p className="fs-6">{r.description}</p>
             <ServiceScope s={r.scope} staff />
-            <div className="row g-3 small"><div className="col-sm-4"><span className="text-muted">Trade</span><br /><b>{r.category?.name ?? 'Not set'}</b></div><div className="col-sm-4"><span className="text-muted">{isAmc(r) ? 'Start date' : 'Date'}</span><br /><b>{fmtDate(r.preferredDate)}</b></div><ContractPeriod r={r} /><div className="col-sm-4"><span className="text-muted">Team size</span><br /><b>{r.people}</b></div>{r.scope?.duration && <div className="col-sm-4"><span className="text-muted">Usual duration</span><br /><b>{r.scope.duration}</b></div>}</div>
+            <div className="row g-3 small"><div className="col-sm-4"><span className="text-muted">Trade</span><br /><b>{r.category?.name ?? 'Not set'}</b></div><div className="col-sm-4"><span className="text-muted">{isAmc(r) ? 'Start date' : 'Date'}</span><br /><b>{fmtDate(r.preferredDate)}</b></div><ContractPeriod r={r} /><div className="col-sm-4"><span className="text-muted">Team size</span><br /><b>{r.team.length}</b></div>{r.scope?.duration && <div className="col-sm-4"><span className="text-muted">Usual duration</span><br /><b>{r.scope.duration}</b></div>}</div>
             <div className="mt-3"><FileChips files={r.files.filter(f => f.kind === 'request')} /></div>
             {r.safetyAt && <div className="mt-2"><Chip cls="good" icon="bi-cone-striped">Safety checklist done {fmtDT(r.safetyAt)}</Chip></div>}
           </Card>
@@ -86,10 +89,10 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
           <Card className="mb-3 o-site" title="Site and contact"><div className="small">
             <div className="mb-2"><i className="bi bi-buildings text-muted" /> <b>{r.client.name}</b></div>
             <div className="mb-2"><i className="bi bi-geo-alt text-muted" /> {r.plant.name}<br /><span className="ms-3 text-muted">{r.plant.address}</span></div>
-            <div><i className="bi bi-person text-muted" /> {r.clientFull.contactName}, {r.clientFull.contactRole} · <span className="text-nowrap">{r.clientFull.phone}</span></div>
+            <div><i className="bi bi-person text-muted" /> {[r.clientFull.contactName, r.clientFull.contactRole].filter(Boolean).join(', ')} · <span className="text-nowrap">{r.clientFull.phone || 'No phone number yet'}</span></div>
           </div>
             <div className="d-flex gap-2 mt-3">
-              <a className="btn btn-outline-primary flex-fill" href={`tel:${r.clientFull.phone}`}><i className="bi bi-telephone" /> Call</a>
+              {r.clientFull.phone && <a className="btn btn-outline-primary flex-fill" href={`tel:${r.clientFull.phone}`}><i className="bi bi-telephone" /> Call</a>}
               <a className="btn btn-outline-primary flex-fill" href={`https://maps.google.com/?q=${encodeURIComponent(`${r.plant.address}, ${r.plant.city}`)}`} target="_blank" rel="noopener noreferrer"><i className="bi bi-geo-alt" /> Directions</a>
             </div></Card>
           <TeamCard r={r} />

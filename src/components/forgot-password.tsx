@@ -42,7 +42,7 @@ export function ForgotView({ role }: { role: Role }) {
         <main className="vx-basic-card">
           <Link href={`/${role}/login`} className="brand vx-basic-logo"><Brand /></Link>
           <span className="auth-badge"><i className="bi bi-key" /> {{ client: 'Client', admin: 'Admin', employee: 'Employee' }[role]} portal</span>
-          <h4 className="auth-title">{{ email: 'Forgot your password?', code: 'Choose a new password', done: 'Password changed' }[step]}</h4>
+          <h1 className="auth-title">{{ email: 'Forgot your password?', code: 'Choose a new password', done: 'Password changed' }[step]}</h1>
           {step === 'email' && <>
             <p className="auth-lead">Enter the email you sign in with. We will send you a 6-digit code.</p>
             <form onSubmit={e => { e.preventDefault(); send(); }}>

@@ -2,13 +2,14 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, lte, sql } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { validId } from '@/lib/format';
 import type { Role } from './format';
 
 const COOKIE = (role: Role) => `ff_${role}`;
-const DAYS = 30;
+const DAYS: Record<Role, number> = { admin: 7, client: 30, employee: 30 }; // how long a sign-in lasts
+const lasts = (role: Role) => new Date(Date.now() + DAYS[role] * 864e5);
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** The account behind a sign-in email (`email` in lower case). */
@@ -27,7 +28,7 @@ export async function findAccount(role: Role, email: string): Promise<{ id: stri
 
 export async function createSession(role: Role, userId: string) {
   const token = randomBytes(32).toString('base64url');
-  const expiresAt = new Date(Date.now() + DAYS * 864e5);
+  const expiresAt = lasts(role);
   await db.insert(s.sessions).values({ id: hash(token), role, userId, expiresAt });
   (await cookies()).set(COOKIE(role), token, {
     httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', expires: expiresAt,
@@ -38,7 +39,8 @@ export async function getSession(role: Role) {
   const token = (await cookies()).get(COOKIE(role))?.value;
   if (!token) return null;
   const [row] = await db.select().from(s.sessions)
-    .where(and(eq(s.sessions.id, hash(token)), eq(s.sessions.role, role), gt(s.sessions.expiresAt, new Date())));
+    .where(and(eq(s.sessions.id, hash(token)), eq(s.sessions.role, role), gt(s.sessions.expiresAt, new Date()),
+      lte(s.sessions.expiresAt, lasts(role)))); // a sign-in from when they lasted longer has to be done again
   return row ?? null;
 }
 

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { acceptJob } from '@/actions/portal';
 import { requireEmployee } from '@/lib/auth';
 import { getRequests, type RequestRow } from '@/lib/queries';
-import { ACTIVE_WORK, fmtDate } from '@/lib/format';
+import { ACTIVE_WORK, currentJob, fmtDate } from '@/lib/format';
 import { Card, EmptyRow, RequestItem, StatusBadge, Urgency } from '@/components/ui';
 import { ServiceLogo } from '@/components/service-logos';
 import { ActionButton } from '@/components/interactive';
@@ -19,7 +19,7 @@ function JobTable({ rows, empty }: { rows: RequestRow[]; empty: string }) {
       {!rows.length && <li className="empty-state"><i className="bi bi-inbox" />{empty}</li>}
     </ul>
     <div className="table-responsive d-none d-lg-block"><table className="table mb-0 align-middle">
-      <thead><tr><th>ID</th><th>Job</th><th>Client / plant</th><th>Date</th><th>Urgency</th><th>Status</th><th /></tr></thead>
+      <thead><tr><th>ID</th><th>Job</th><th>Client / plant</th><th>Date</th><th>Urgency</th><th>Status</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
       <tbody>{rows.map(r => (
         <tr key={r.id}><td className="fw-semibold">{r.code}</td><td><div className="req-cell"><ServiceLogo serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color ?? 'var(--primary)'} size={36} className="req-logo" /><div><span className="req-title">{r.title}</span><div className="req-code">{r.category?.name}</div></div></div></td>
           <td>{r.client.name}<div className="small text-muted">{r.plant.name}, {r.plant.city}</div></td><td>{fmtDate(r.preferredDate)}</td><td><Urgency u={r.urgency} /></td>
@@ -35,6 +35,7 @@ export default async function EmployeeJobs() {
   const mine = (r: RequestRow) => r.team.find(t => t.id === e.id);
   const fresh = J.filter(r => ['assigned', 'accepted'].includes(r.status) && !mine(r)?.accepted);
   const active = J.filter(r => [...ACTIVE_WORK, 'review'].includes(r.status) && !fresh.includes(r)); // review = the office is completing the team
+  const busy = currentJob(J, e.id);
   const waiting = J.filter(r => r.status === 'completed');
   const current = active.find(r => ['on_way', 'in_progress'].includes(r.status)) ?? active[0];
   return (
@@ -48,10 +49,11 @@ export default async function EmployeeJobs() {
         {current && <div className="client-hero-actions"><Link href={`/employee/jobs/${current.id}`} className="btn btn-hero"><i className="bi bi-play-circle" /> Continue current job ({current.code})</Link></div>}
       </div>
       {fresh.length > 0 && <div className="card mb-3 vx-new-jobs"><div className="card-header text-orange"><i className="bi bi-bell-fill" /> New jobs assigned to you</div><div className="card-body">
+        {busy && <div className="alert alert-info small"><i className="bi bi-info-circle me-1" />You can accept a new job after you complete <Link href={`/employee/jobs/${busy.id}`} className="fw-semibold text-decoration-underline">{busy.code}</Link>.</div>}
         {fresh.map(r => (
           <div key={r.id} className="new-job d-flex flex-wrap justify-content-between align-items-center gap-3 border rounded-3 p-3 mb-2">
             <div className="d-flex align-items-center gap-3"><ServiceLogo serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color ?? 'var(--primary)'} size={44} className="req-logo" /><div><div className="fw-bold text-dark">{r.title} <span className="text-muted small">{r.code}</span></div><div className="small text-muted">{r.client.name} · {r.plant.name}, {r.plant.city} · {fmtDate(r.preferredDate)} · <Urgency u={r.urgency} /></div></div></div>
-            <div className="new-job-acts d-flex gap-2"><Link href={`/employee/jobs/${r.id}`} className="btn btn-sm btn-light">Details</Link><DeclineButton id={r.id} /><ActionButton className="btn btn-sm btn-success" action={acceptJob.bind(null, r.id)}><i className="bi bi-check-lg" /> Accept</ActionButton></div>
+            <div className="new-job-acts d-flex gap-2"><Link href={`/employee/jobs/${r.id}`} className="btn btn-sm btn-light">Details</Link><DeclineButton id={r.id} />{busy ? <button type="button" className="btn btn-sm btn-success" disabled title={`Complete ${busy.code} first`}><i className="bi bi-lock" /> Accept</button> : <ActionButton className="btn btn-sm btn-success" action={acceptJob.bind(null, r.id)}><i className="bi bi-check-lg" /> Accept</ActionButton>}</div>
           </div>))}
       </div></div>}
       <Card className="mb-3" body={false} title="My active jobs"><JobTable rows={active} empty="No active jobs right now." /></Card>

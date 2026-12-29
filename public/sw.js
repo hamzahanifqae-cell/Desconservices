@@ -1,6 +1,6 @@
 /* Shows a friendly page when there is no connection.
    Only the files below are stored on the phone. Pages, jobs and pictures are never stored, so nothing private stays behind. */
-const CACHE = 'desconservices-offline-1';
+const CACHE = 'desconservices-offline-2';
 const FILES = ['/offline.html', '/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

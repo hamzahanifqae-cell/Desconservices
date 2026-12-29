@@ -9,16 +9,24 @@ export const viewerOf = (role: Role, u: { id: string | number; name: string }): 
 export type Urgency = 'Normal' | 'Urgent' | 'Emergency';
 
 export const STATUS: Record<string, string> = {
-  new: 'New', review: 'Under review', assigned: 'Assigned', accepted: 'Accepted', on_way: 'On the way',
+  new: 'New', review: 'Under review', assigned: 'Assigned', accepted: 'Confirmed', on_way: 'On the way',
   in_progress: 'In progress', on_hold: 'On hold', completed: 'Completed', closed: 'Closed', cancelled: 'Cancelled',
 };
 // Chart colours per status
 export const STATUS_COLOR: Record<string, string> = { new: '#00bad1', review: '#8f85f3', assigned: '#2b7cc0', accepted: '#5cafff', on_way: '#00d4ec', in_progress: '#ff9f43', on_hold: '#ea5455', completed: '#28c76f', closed: '#808390', cancelled: '#ff4c51' };
-export const STEPS = ['new', 'assigned', 'accepted', 'on_way', 'in_progress', 'completed', 'closed'];
-export const STEP_LABELS = ['Requested', 'Assigned', 'Accepted', 'On the way', 'Working', 'Done', 'Closed'];
 export const OPEN = ['new', 'review', 'assigned', 'accepted', 'on_way', 'in_progress', 'on_hold'];
+/** The job an engineer is busy with: accepted by the whole team and not completed yet. Another job can only be accepted after it. */
+export const BUSY = ['accepted', 'on_way', 'in_progress', 'on_hold'];
+export const currentJob = <T extends { status: string; team: { id: string; accepted: boolean }[] }>(jobs: T[], employeeId: string) =>
+  jobs.find(r => r.team.some(t => t.id === employeeId && t.accepted) && (BUSY.includes(r.status) || (r.status === 'assigned' && r.team.every(t => t.accepted))));
 export const ACTIVE_WORK = ['assigned', 'accepted', 'on_way', 'in_progress', 'on_hold'];
-export const SLA_HOURS: Record<string, number> = { Emergency: 4, Urgent: 24, Normal: 72 };
+/** The limit of the response clock. An urgent request is promised "in 2–3 days", so its clock runs out after 3. */
+export const SLA_HOURS: Record<string, number> = { Emergency: 24, Urgent: 72, Normal: 72 };
+/** The same promise in words, as clients read it: "assigned …". */
+export const TARGET: Record<string, string> = { Emergency: 'within 24 hours', Urgent: 'in 2\u2060–\u20603 days', Normal: 'within 72 hours' };
+/** Most pressing first. */
+export const byUrgency = (a: { urgency: string }, b: { urgency: string }) => URGENCIES.indexOf(a.urgency) - URGENCIES.indexOf(b.urgency);
+const URGENCIES = ['Emergency', 'Urgent', 'Normal'];
 export const EMP_STATUS: Record<string, [string, 'good' | 'warn' | 'bad']> = { available: ['Available', 'good'], on_job: ['On a job', 'warn'], leave: ['On leave', 'bad'] };
 /** Pakistan's main industrial cities and estates, A–Z (used wherever a city is chosen). */
 /** Engineer job titles offered when adding an employee (works even when nobody has been added yet). */
@@ -38,6 +46,12 @@ export const CITIES = [
 /** Request reference shown everywhere, e.g. DS-1004 (Desconservices). Old FF- codes still search fine. */
 export const CODE_PREFIX = 'DS';
 export const code = (id: number) => `${CODE_PREFIX}-${id}`;
+/** Money: whole Pakistani rupees. */
+export const MAX_PRICE = 1_000_000_000;
+export const rupees = (n: number) => `Rs ${n.toLocaleString('en-US')}`;
+export const PAY_METHODS = ['Bank transfer', 'Cash', 'Cheque', 'Online payment'];
+export const quoteCode = (id: number) => `QT-${id}`;
+export const quoteTotal = (q: { amount: number; discount: number }) => q.amount - q.discount;
 /** Text to search request codes in: the current code plus the old FactoryFix one (FF-1004). */
 // the other ways to write a number count only once a digit is typed, otherwise the letter F alone would find everything
 export const codeSearchText = (id: number, q: string) => (/\d/.test(q) ? `${code(id)} ${CODE_PREFIX}${id} FF-${id} FF${id}` : code(id));
@@ -47,20 +61,28 @@ export function parseCode(v: string): number | null {
 }
 
 /** Activity log entries that are not a job status. */
-export const EVENTS: Record<string, string> = { ...STATUS, edit_asked: 'Asked to edit', edit_allowed: 'Edit allowed', edit_refused: 'Edit refused', edited: 'Request edited' };
+export const EVENTS: Record<string, string> = { ...STATUS, edit_asked: 'Asked to edit', edit_allowed: 'Edit allowed', edit_refused: 'Edit refused', edited: 'Request edited', emergency_seen: 'Emergency seen by the office', quote_sent: 'Quotation sent', quote_accepted: 'Quotation accepted', quote_declined: 'Quotation declined', payment_added: 'Payment recorded', payment_removed: 'Payment removed' };
 /** A client can change a request (with the office's permission) only while nobody is assigned to it. */
 export const canEdit = (status: string, team: unknown[]) => ['new', 'review'].includes(status) && !team.length;
 
-export function stepIndex(s: string) {
-  if (s === 'review') return 0;
-  if (s === 'on_hold') return 4;
-  if (s === 'cancelled') return -1;
-  return STEPS.indexOf(s);
+/** The three stages of a work order. The finer job status (assigned, in progress…) is shown as a badge next to it. */
+export const STAGES = ['Request', 'Proposal acceptance', 'Work completion'];
+export type StageOf = { status: string; createdAt: Date | string; proposal: { status: string; answeredAt: Date | string | null } | null; completedAt: Date | string | null };
+/** How far a work order is. A job that was started without an accepted quotation skips the second stage. */
+export function stages(r: StageOf): { label: string; state: 'done' | 'now' | 'skipped' | 'next'; at?: Date | string | null; note?: string }[] {
+  const agreed = r.proposal?.status === 'accepted', finished = ['completed', 'closed'].includes(r.status);
+  const started = finished || ['on_way', 'in_progress', 'on_hold'].includes(r.status);
+  return [
+    { label: STAGES[0], state: 'done', at: r.createdAt },
+    agreed ? { label: STAGES[1], state: 'done', at: r.proposal!.answeredAt } : started ? { label: STAGES[1], state: 'skipped', note: 'Not needed' }
+      : { label: STAGES[1], state: 'now', note: r.proposal?.status === 'sent' ? 'Waiting for the client' : 'Waiting for a quotation' },
+    { label: STAGES[2], state: finished ? 'done' : agreed || started ? 'now' : 'next', at: finished ? r.completedAt : null },
+  ];
 }
-export function progressPct(s: string) {
-  const i = stepIndex(s);
-  return i < 0 ? 0 : Math.round((i / (STEPS.length - 1)) * 100);
-}
+/** Why nobody can be assigned yet, or null when it is fine: the client must accept a quotation first, except in an emergency. */
+export const assignHold = (r: { urgency: string; proposal: { status: string } | null }): 'quote' | 'answer' | null =>
+  (r.urgency === 'Emergency' || r.proposal?.status === 'accepted' ? null : r.proposal ? 'answer' : 'quote');
+export const progressPct = (r: StageOf) => (r.status === 'cancelled' ? 0 : Math.round(stages(r).filter(x => ['done', 'skipped'].includes(x.state)).length / STAGES.length * 100));
 
 const d = (v: Date | string) => (v instanceof Date ? v : new Date(v));
 // Plants and staff are in Pakistan; without a fixed zone, pages would show the web server's local time.
@@ -72,18 +94,20 @@ export const fmtDayMonth = (v: Date | string) => d(v).toLocaleDateString('en-GB'
 /** The service behind “Ask for an AMC quote”: its form also asks how long the contract should run. */
 export const AMC_SERVICE = 'maint-amc';
 export const isAmc = (r: { serviceId: string | null; contractMonths: number | null }) => r.serviceId === AMC_SERVICE || r.contractMonths !== null;
-export const CONTRACT_MONTHS = [12, 24, 36, 60];
-export const contractPeriod = (months: number) => `${months / 12} ${months === 12 ? 'year' : 'years'}`;
+export const CONTRACT_MONTHS = [3, 12, 24, 36, 60];
+export const contractPeriod = (months: number) => (months % 12 ? `${months} months` : `${months / 12} ${months === 12 ? 'year' : 'years'}`);
 /** The contract's last day, e.g. 1 Jan 2027 for one year ends on 31 Dec 2027. */
 export function contractEnd(start: Date | string, months: number) {
   const end = new Date(`${dateInput(d(start))}T00:00:00Z`);
+  const day = end.getUTCDate();
   end.setUTCMonth(end.getUTCMonth() + months);
-  end.setUTCDate(end.getUTCDate() - 1);
+  // 30 Nov plus three months has no 30 Feb: it ends on the last day of February
+  end.setUTCDate(end.getUTCDate() === day ? day - 1 : 0);
   return end;
 }
 /** YYYY-MM-DD for a date field. */
 export const dateInput = (v: Date) => v.toLocaleDateString('en-CA', { timeZone });
-/** The day the promised hours run out: an emergency (4 h) is today, but tomorrow when it is asked for after 8 pm. */
+/** The day the promised hours run out, e.g. tomorrow for an emergency. */
 export const dueDay = (urgency: string, from = new Date()) => dateInput(new Date(+from + (SLA_HOURS[urgency] ?? 72) * 36e5));
 /** "Today", "Yesterday" or the date, for grouping messages. */
 export function fmtDay(v: Date | string) {
@@ -107,6 +131,7 @@ export const avatarColor = (n: string) => COLORS[[...n].reduce((a, c) => a + c.c
 
 /** Address of an employee's picture. The random file name is in the address, so a new picture is never hidden by a cached old one. */
 export const photoUrl = (e: { id: string; photo: string | null }) => (e.photo ? `/api/employees/${e.id}/photo?v=${e.photo.replace(/^.*-|\.\w+$/g, '')}` : null);
+export const clientPhoto = (c: { id: string; photo: string | null }) => (c.photo ? `/api/clients/${c.id}/photo?v=${c.photo.replace(/^.*-|\.\w+$/g, '')}` : null);
 
 export type Cert = { name: string; expiresAt: Date | string };
 export function certState(certs: Cert[]): { cls: 'good' | 'warn' | 'bad'; text: string } {
@@ -117,33 +142,31 @@ export function certState(certs: Cert[]): { cls: 'good' | 'warn' | 'bad'; text: 
   return { cls: 'good', text: 'Valid' };
 }
 
+/** When the response clock started: at the request, or later when it was turned into an emergency. */
+export const clockStart = (r: { createdAt: Date | string; emergencyAt?: Date | string | null }) => d(r.emergencyAt ?? r.createdAt).getTime();
+/** What the response clock needs to know. `waits` are the times a quotation lay with the client (`to` is null while it still does). */
+type Clock = { urgency: string; createdAt: Date | string; emergencyAt?: Date | string | null; assignedAt?: Date | string | null; waits: { from: Date | string; to: Date | string | null }[] };
+/** The clock stands still while the client decides. Not in an emergency: people can be sent then without an accepted quotation. */
+const pauses = (r: Clock) => (r.urgency === 'Emergency' ? [] : r.waits);
+/** Hours the office has used, until it assigned someone or until now. */
+export function clockHours(r: Clock) {
+  const start = clockStart(r), end = r.assignedAt ? +d(r.assignedAt) : Date.now();
+  const waited = pauses(r).reduce((sum, w) => sum + Math.max(0, Math.min(end, w.to ? +d(w.to) : end) - Math.max(start, +d(w.from))), 0);
+  return (end - start - waited) / 36e5;
+}
 /** Response clock: how long the office has to assign the request. */
-export function sla(r: { urgency: string; status: string; createdAt: Date | string; assignedAt?: Date | string | null }) {
+export function sla(r: Clock & { status: string }) {
   const target = SLA_HOURS[r.urgency] ?? 72;
   if (r.status === 'cancelled') return null;
-  if (r.assignedAt) {
-    const took = (d(r.assignedAt).getTime() - d(r.createdAt).getTime()) / 36e5;
-    return took <= target ? { cls: 'good' as const, text: 'Met', icon: 'bi-check2' } : { cls: 'bad' as const, text: 'Missed', icon: 'bi-x' };
-  }
-  const left = target - (Date.now() - d(r.createdAt).getTime()) / 36e5;
+  const used = clockHours(r);
+  if (r.assignedAt) return used <= target ? { cls: 'good' as const, text: 'Met', icon: 'bi-check2' } : { cls: 'bad' as const, text: 'Missed', icon: 'bi-x' };
+  const left = target - used;
   if (left < 0) return { cls: 'bad' as const, text: `Overdue ${Math.ceil(-left)}h`, icon: 'bi-alarm' };
-  return { cls: left < target / 3 ? 'warn' as const : 'good' as const, text: `${left < 1 ? Math.round(left * 60) + 'm' : Math.floor(left) + 'h'} left`, icon: 'bi-alarm' };
+  const text = `${left < 1 ? Math.round(left * 60) + 'm' : Math.floor(left) + 'h'} left`;
+  if (pauses(r).some(w => !w.to)) return { cls: '' as const, text: `Paused · ${text}`, icon: 'bi-pause-circle', title: 'Paused while the client decides on the quotation' };
+  return { cls: left < target / 3 ? 'warn' as const : 'good' as const, text, icon: 'bi-alarm' };
 }
-export function responseHours(r: { createdAt: Date | string; assignedAt?: Date | string | null }) {
-  return r.assignedAt ? (d(r.assignedAt).getTime() - d(r.createdAt).getTime()) / 36e5 : null;
-}
-
-/** When each step was reached, by step number. A job sent back (declined, reassigned) loses the times of the steps it has to repeat. */
-export function stepTimes(createdAt: Date | string, history: { id: number; status: string; at: Date | string }[]) {
-  const times: (Date | string | undefined)[] = [createdAt];
-  for (const e of [...history].sort((a, b) => +d(a.at) - +d(b.at) || a.id - b.id)) {
-    const i = stepIndex(e.status);
-    if (i < 0) continue;
-    times.length = Math.min(times.length, i + 1);
-    times[i] ??= e.at; // resuming after a hold, or a second engineer accepting, keeps the first time
-  }
-  return times;
-}
+export const responseHours = (r: Clock) => (r.assignedAt ? clockHours(r) : null);
 
 /** Ranks an employee for a request: skill, city, availability, rating, certificates. */
 export function matchScore(e: { skills: string[]; city: string; status: string; rating: number; certs: Cert[] }, catId: string | null, city: string) {

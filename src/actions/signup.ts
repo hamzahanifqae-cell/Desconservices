@@ -1,37 +1,33 @@
 'use server';
-/* Public new-client signup + admin approve/reject with emailed credentials. */
+/* New client accounts: asked for on the sign-in page and approved, or added by the admin. Either way the admin sets the first password and the client gets a welcome email with a private link that shows it once. */
 import { revalidatePath } from 'next/cache';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { db, schema as s } from '@/db';
 import { currentAdmin } from '@/lib/auth';
+import { CITIES } from '@/lib/format';
 import { encryptSecret, hashToken, newClaimToken } from '@/lib/crypto-secret';
-import { credentialsEmail, rejectionEmail, signupRequestEmail } from '@/lib/email-templates';
+import { rejectionEmail, signupRequestEmail, welcomeEmail } from '@/lib/email-templates';
 import { adminInbox, appUrl, sendMail } from '@/lib/mail';
 import { notify, str } from '@/lib/mutate';
-import { emailError, nameError, phoneError } from '@/lib/validate';
+import { emailError, nameError } from '@/lib/validate';
 import { countAttempt, tooMany, visitorIp } from '@/lib/throttle';
 
 export type Result = { ok?: boolean; error?: string; message?: string };
 const done = (r: Result = { ok: true }): Result => { revalidatePath('/', 'layout'); return { ok: true, ...r }; };
 const fail = (error: string): Result => ({ error });
 
-export async function requestClientAccess(fd: FormData): Promise<Result> {
-  const companyName = str(fd, 'companyName');
-  const industry = str(fd, 'industry') || 'Other';
-  const contactName = str(fd, 'contactName');
-  const contactRole = str(fd, 'contactRole') || 'Contact';
-  const email = str(fd, 'email').toLowerCase();
-  const phone = str(fd, 'phone');
-  const plantName = str(fd, 'plantName');
-  const plantCity = str(fd, 'plantCity');
-  const plantAddress = str(fd, 'plantAddress');
-  const notes = str(fd, 'notes').slice(0, 1000);
+const LINK_DAYS = 7;
+const TAKEN = 'A client with this email already exists.';
+const newClientId = (name: string) => `c-${name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'client'}-${Date.now().toString(36)}`;
+const pendingFor = (email: string) => and(eq(sql`lower(${s.clientApplications.email})`, email), eq(s.clientApplications.status, 'pending'));
 
-  if (!companyName || !contactName || !email || !phone || !plantName || !plantCity || !plantAddress) {
-    return fail('Please fill in all required fields.');
-  }
-  const wrong = nameError(contactName) || emailError(email) || phoneError(phone);
+export async function requestClientAccess(fd: FormData): Promise<Result> {
+  const companyName = str(fd, 'companyName').slice(0, 100), contactName = str(fd, 'contactName').slice(0, 100);
+  const email = str(fd, 'email').toLowerCase(), city = str(fd, 'city');
+  if (!companyName || !contactName || !email) return fail('Please fill in all required fields.');
+  if (!CITIES.includes(city)) return fail('Please choose your city.');
+  const wrong = nameError(contactName) || emailError(email);
   if (wrong) return fail(wrong);
 
   // 10 an hour per connection; when the address is unknown, a site-wide cap of 50 an hour instead
@@ -42,120 +38,79 @@ export async function requestClientAccess(fd: FormData): Promise<Result> {
 
   const [existingClient] = await db.select({ id: s.clients.id }).from(s.clients).where(eq(sql`lower(${s.clients.email})`, email));
   if (existingClient) return fail('An account with this email already exists. Please sign in.');
-
-  const [pending] = await db.select({ id: s.clientApplications.id }).from(s.clientApplications)
-    .where(and(eq(sql`lower(${s.clientApplications.email})`, email), eq(s.clientApplications.status, 'pending')));
+  const [pending] = await db.select({ id: s.clientApplications.id }).from(s.clientApplications).where(pendingFor(email));
   if (pending) return fail('You already have a pending request. Our team will email you soon.');
 
-  const [row] = await db.insert(s.clientApplications).values({
-    companyName, industry, contactName, contactRole, email, phone, plantName, plantCity, plantAddress, notes,
-  }).returning({ id: s.clientApplications.id });
-
+  // the other details are filled in later, on the client's own profile page
+  const [row] = await db.insert(s.clientApplications).values({ companyName, contactName, email, industry: '', contactRole: '', phone: '', plantName: '', plantCity: city, plantAddress: '' })
+    .returning({ id: s.clientApplications.id });
   const link = `/admin/clients?tab=applications&id=${row.id}`;
   await notify('admin', `New client signup: ${companyName} (${contactName})`, link);
-
-  const mail = signupRequestEmail({
-    companyName, industry, contactName, contactRole, email, phone, plantName, plantCity, plantAddress, notes,
-    reviewUrl: `${appUrl()}${link}`,
-  });
-  const adminMail = await sendMail({
+  await sendMail({
     to: adminInbox(),
     subject: `New client access request — ${companyName}`,
-    text: mail.text,
-    html: mail.html,
+    ...signupRequestEmail({ companyName, contactName, email, city, reviewUrl: `${appUrl()}${link}` }),
     // Client did not send this mail — Desconservices did. Reply-To lets you answer the client directly.
     replyTo: { name: `${contactName} via ${companyName}`, address: email },
   });
-
-  return done({
-    message: adminMail.skipped
-      ? 'Request sent. Our team will review it and email your login details.'
-      : 'Request sent. Check your email — we will reply with login details after review.',
-  });
+  return done({ message: 'Our team will review it. Once it is approved, we will email you a private link to your password.' });
 }
 
-function slugId(name: string) {
-  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'client';
-  return `c-${base}-${Date.now().toString(36)}`;
+/** The password the admin types for the client. */
+async function officePassword(fd: FormData) {
+  const password = String(fd.get('password') ?? '');
+  if (password.length < 8) return { error: 'Please type a password of at least 8 characters.' };
+  return { password, hash: await bcrypt.hash(password, 10) };
+}
+
+/** Emails a private link that shows the password once, after a code (earlier links stop working). Returns the sentence to show the admin. */
+async function sendWelcome(c: { id: string; name: string; contactName: string; email: string }, password: string) {
+  await db.update(s.credentialClaims).set({ passwordEnc: '', expiresAt: new Date() }).where(and(eq(s.credentialClaims.clientId, c.id), isNull(s.credentialClaims.revealedAt)));
+  const token = newClaimToken();
+  await db.insert(s.credentialClaims).values({ clientId: c.id, tokenHash: hashToken(token), passwordEnc: encryptSecret(password), email: c.email, expiresAt: new Date(Date.now() + LINK_DAYS * 864e5) });
+  const mailed = await sendMail({
+    to: c.email, subject: 'Welcome to Desconservices: your account is ready',
+    ...welcomeEmail({ contactName: c.contactName, companyName: c.name, email: c.email, claimUrl: `${appUrl()}/client/claim/${token}`, loginUrl: `${appUrl()}/client/login`, days: LINK_DAYS }),
+  });
+  return mailed.ok && !mailed.skipped ? `Welcome email sent to ${c.email}` : 'The welcome email could not be sent. Please give the client the password yourself.';
+}
+
+/** Clients → Add client: a name, an email and a password. */
+export async function addClient(fd: FormData): Promise<Result> {
+  if (!await currentAdmin()) return fail('Please sign in again.');
+  const name = str(fd, 'name'), email = str(fd, 'email').toLowerCase();
+  if (name.length < 2 || name.length > 100) return fail('Please enter the client’s name.');
+  const wrong = emailError(email);
+  if (wrong) return fail(wrong);
+  const pw = await officePassword(fd);
+  if ('error' in pw) return fail(pw.error!);
+  const [client] = await db.insert(s.clients).values({ id: newClientId(name), name, contactName: name, email, industry: '', contactRole: '', phone: '', passwordHash: pw.hash })
+    .onConflictDoNothing({ target: s.clients.email }).returning();
+  if (!client) return fail(TAKEN);
+  // they had also asked for an account themselves: nothing is left to approve
+  await db.update(s.clientApplications).set({ status: 'approved', adminNote: 'Added by the office', reviewedAt: new Date() }).where(pendingFor(email));
+  return done({ message: `${name} added. ${await sendWelcome(client, pw.password)}` });
 }
 
 export async function approveClientApplication(applicationId: number, fd: FormData): Promise<Result> {
   const a = await currentAdmin();
   if (!a) return fail('Please sign in again.');
-  const [app] = await db.select().from(s.clientApplications).where(eq(s.clientApplications.id, applicationId));
-  if (!app || app.status !== 'pending') return fail('This application is not pending.');
-
-  const [taken] = await db.select({ id: s.clients.id }).from(s.clients).where(eq(sql`lower(${s.clients.email})`, app.email.toLowerCase()));
-  if (taken) return fail('A client with this email already exists.');
-
-  const password = str(fd, 'password');
-  const passwordConfirm = str(fd, 'passwordConfirm');
-  if (password.length < 8) return fail('Password must be at least 8 characters.');
-  if (password !== passwordConfirm) return fail('Passwords do not match.');
-  const passwordHash = await bcrypt.hash(password, 10);
-  const clientId = slugId(app.companyName);
-  const plantId = `p-${Date.now().toString(36)}`;
-
-  await db.insert(s.clients).values({
-    id: clientId,
-    name: app.companyName,
-    industry: app.industry,
-    contactName: app.contactName,
-    contactRole: app.contactRole,
-    email: app.email.toLowerCase(),
-    phone: app.phone,
-    passwordHash,
+  const pw = await officePassword(fd);
+  if ('error' in pw) return fail(pw.error!);
+  const made = await db.transaction(async tx => {
+    const [app] = await tx.select().from(s.clientApplications).where(eq(s.clientApplications.id, applicationId)).for('update');
+    if (!app || app.status !== 'pending') return 'This application is not pending.';
+    const [client] = await tx.insert(s.clients).values({
+      id: newClientId(app.companyName), name: app.companyName, industry: app.industry, contactName: app.contactName, contactRole: app.contactRole, email: app.email.toLowerCase(), phone: app.phone, city: app.plantCity, passwordHash: pw.hash,
+    }).onConflictDoNothing({ target: s.clients.email }).returning();
+    if (!client) return TAKEN;
+    // requests sent before the form was shortened came with a plant
+    if (app.plantName) await tx.insert(s.plants).values({ id: `p-${Date.now().toString(36)}`, clientId: client.id, name: app.plantName, city: app.plantCity, address: app.plantAddress });
+    await tx.update(s.clientApplications).set({ status: 'approved', adminNote: `Approved by ${a.name}`, reviewedAt: new Date() }).where(eq(s.clientApplications.id, app.id));
+    return client;
   });
-  await db.insert(s.plants).values({
-    id: plantId,
-    clientId,
-    name: app.plantName,
-    city: app.plantCity,
-    address: app.plantAddress,
-  });
-  await db.update(s.clientApplications).set({
-    status: 'approved',
-    adminNote: `Approved by ${a.name}`,
-    reviewedAt: new Date(),
-  }).where(eq(s.clientApplications.id, applicationId));
-
-  const claimToken = newClaimToken();
-  await db.insert(s.credentialClaims).values({
-    clientId,
-    tokenHash: hashToken(claimToken),
-    passwordEnc: encryptSecret(password),
-    email: app.email.toLowerCase(),
-    expiresAt: new Date(Date.now() + 7 * 864e5),
-  });
-
-  const loginUrl = `${appUrl()}/client/login`;
-  const claimUrl = `${appUrl()}/client/claim/${claimToken}`;
-  const mail = credentialsEmail({
-    contactName: app.contactName,
-    companyName: app.companyName,
-    email: app.email,
-    claimUrl,
-    loginUrl,
-  });
-  const mailed = await sendMail({
-    to: app.email,
-    subject: 'Your Desconservices client account is ready',
-    text: mail.text,
-    html: mail.html,
-  });
-
-  if (!mailed.ok) {
-    return done({
-      message: `Account created, but email failed (${mailed.error ?? 'unknown'}). Secure link (copy manually): ${claimUrl}`,
-    });
-  }
-
-  await notify('admin', `Credentials created for ${app.companyName}`, `/admin/clients`);
-  return done({
-    message: mailed.skipped
-      ? `Account created. Secure link (dev): ${claimUrl}`
-      : `Account created. Secure password link emailed to ${app.email}`,
-  });
+  if (typeof made === 'string') return fail(made);
+  return done({ message: `${made.name} approved. ${await sendWelcome(made, pw.password)}` });
 }
 
 export async function rejectClientApplication(applicationId: number, fd: FormData): Promise<Result> {
@@ -182,67 +137,14 @@ export async function rejectClientApplication(applicationId: number, fd: FormDat
   return done({ message: 'Application rejected and applicant notified.' });
 }
 
-/** Reset client password + email a fresh secure claim link (for burned / lost links). */
+/** A new password and a fresh private link, for a client who lost the first one. */
 export async function reissueSecurePasswordLink(applicationId: number, fd: FormData): Promise<Result> {
-  const a = await currentAdmin();
-  if (!a) return fail('Please sign in again.');
-
+  if (!await currentAdmin()) return fail('Please sign in again.');
   const [app] = await db.select().from(s.clientApplications).where(eq(s.clientApplications.id, applicationId));
   if (!app || app.status !== 'approved') return fail('Only approved applications can get a new link.');
-
-  const [client] = await db.select().from(s.clients).where(eq(sql`lower(${s.clients.email})`, app.email.toLowerCase()));
+  const pw = await officePassword(fd);
+  if ('error' in pw) return fail(pw.error!);
+  const [client] = await db.update(s.clients).set({ passwordHash: pw.hash }).where(eq(sql`lower(${s.clients.email})`, app.email.toLowerCase())).returning();
   if (!client) return fail('Client account not found for this application.');
-
-  const password = str(fd, 'password');
-  const passwordConfirm = str(fd, 'passwordConfirm');
-  if (password.length < 8) return fail('Password must be at least 8 characters.');
-  if (password !== passwordConfirm) return fail('Passwords do not match.');
-
-  const passwordHash = await bcrypt.hash(password, 10);
-  await db.update(s.clients).set({ passwordHash }).where(eq(s.clients.id, client.id));
-
-  // Invalidate prior claims for this client
-  await db.update(s.credentialClaims).set({
-    passwordEnc: '',
-    revealedAt: new Date(),
-    expiresAt: new Date(),
-  }).where(eq(s.credentialClaims.clientId, client.id));
-
-  const claimToken = newClaimToken();
-  await db.insert(s.credentialClaims).values({
-    clientId: client.id,
-    tokenHash: hashToken(claimToken),
-    passwordEnc: encryptSecret(password),
-    email: client.email.toLowerCase(),
-    expiresAt: new Date(Date.now() + 7 * 864e5),
-  });
-
-  const loginUrl = `${appUrl()}/client/login`;
-  const claimUrl = `${appUrl()}/client/claim/${claimToken}`;
-  const mail = credentialsEmail({
-    contactName: client.contactName,
-    companyName: client.name,
-    email: client.email,
-    claimUrl,
-    loginUrl,
-  });
-  const mailed = await sendMail({
-    to: client.email,
-    subject: 'Your Desconservices password link (new)',
-    text: mail.text,
-    html: mail.html,
-  });
-
-  if (!mailed.ok) {
-    return done({
-      message: `Password updated, but email failed (${mailed.error ?? 'unknown'}). Secure link (copy manually): ${claimUrl}`,
-    });
-  }
-
-  await notify('admin', `New secure password link sent to ${client.name}`, `/admin/clients`);
-  return done({
-    message: mailed.skipped
-      ? `New link (dev): ${claimUrl}`
-      : `New secure password link emailed to ${client.email}`,
-  });
+  return done({ message: `New password set. ${await sendWelcome(client, pw.password)}` });
 }

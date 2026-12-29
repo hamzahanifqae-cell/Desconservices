@@ -7,11 +7,11 @@ export const metadata = { title: 'Page not found' };
    (e.g. a request that was cancelled, reassigned or belongs to another account). */
 export default function NotFound() {
   return (
-    <div className="vx-misc">
+    <main className="vx-misc">
       <AuthBackground />
       <Link href="/" className="brand vx-auth-logo"><Brand /></Link>
       <div className="vx-misc-inner">
-        <h2 className="vx-misc-title">Page Not Found <span aria-hidden="true">⚠️</span></h2>
+        <h1 className="vx-misc-title">Page Not Found <span aria-hidden="true">⚠️</span></h1>
         <p className="vx-misc-text">We couldn&rsquo;t find the page you are looking for. The link may be wrong, or the request was cancelled, reassigned or belongs to another account.</p>
         <div className="vx-misc-actions">
           <Link href="/client" className="btn btn-primary"><i className="bi bi-buildings" /> Client portal</Link>
@@ -26,6 +26,6 @@ export default function NotFound() {
         </div>
       </div>
       <div className="vx-misc-wave" aria-hidden="true" />
-    </div>
+    </main>
   );
 }

@@ -1,23 +1,30 @@
 import { requireAdmin } from '@/lib/auth';
 import Link from 'next/link';
-import { desc } from 'drizzle-orm';
+import { asc, desc, eq, sum } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
-import { getCatalog, getEmployees, getRequests } from '@/lib/queries';
-import { OPEN, SLA_HOURS, EVENTS, code, ago, avg, certState, responseHours } from '@/lib/format';
-import { Card, ClientCell, RadialGauge, SlaClock, Urgency, EmptyRow, ReceivedCell, RequestCell, RequestItem, SlaChip } from '@/components/ui';
+import { getActivity, getCatalog, getEmployees, getRequests } from '@/lib/queries';
+import { assignHold, clientPhoto, quoteTotal, rupees, OPEN, SLA_HOURS, byUrgency, EVENTS, code, ago, avg, certState, responseHours } from '@/lib/format';
+import { Card, ClientCell, SlaClock, Urgency, EmptyRow, ReceivedCell, RequestCell, RequestItem, SlaChip } from '@/components/ui';
 import { VxCarousel } from '@/components/interactive';
 import { DoughnutChart } from '@/components/charts';
 import { AssignButton } from '@/components/forms';
 
 export const metadata = { title: 'Admin dashboard' };
 
+// eslint-disable-next-line @next/next/no-img-element
+const TodoPic = ({ name }: { name: string }) => <img src={`/logos/todo-${name}.webp`} alt="" width={128} height={128} />;
+
 export default async function Dashboard() {
   await requireAdmin(); // here too, not only in the layout: a page can be asked for without its layout
-  const [R, E, catalog] = await Promise.all([getRequests(), getEmployees(), getCatalog()]);
+  const [R, E, catalog, activity, signups, accepted, received] = await Promise.all([getRequests(), getEmployees(), getCatalog(), getActivity(),
+    db.select({ company: s.clientApplications.companyName }).from(s.clientApplications).where(eq(s.clientApplications.status, 'pending')),
+    db.select().from(s.quotations).where(eq(s.quotations.status, 'accepted')).orderBy(asc(s.quotations.id)),
+    db.select({ requestId: s.payments.requestId, paid: sum(s.payments.amount) }).from(s.payments).groupBy(s.payments.requestId)]);
   const open = R.filter(r => OPEN.includes(r.status));
-  const unassigned = R.filter(r => ['new', 'review'].includes(r.status)).sort((a, b) => SLA_HOURS[a.urgency] - SLA_HOURS[b.urgency]);
+  const unassigned = R.filter(r => ['new', 'review'].includes(r.status)).sort(byUrgency);
   const urgentQueue = unassigned.filter(r => r.urgency !== 'Normal');
   const normalWaiting = unassigned.length - urgentQueue.length;
+  const from = new Set(open.map(r => r.client.id)).size;
   const emergencies = open.filter(r => r.urgency === 'Emergency');
   const resp = R.map(responseHours).filter((x): x is number => x !== null);
   const certIssues = E.filter(e => certState(e.certs).cls !== 'good').length;
@@ -33,31 +40,49 @@ export default async function Dashboard() {
   const rated = R.filter(r => r.rating);
   const cats = catalog.map(c => ({ id: c.id, name: c.name }));
   const assign = (r: (typeof R)[number], label: React.ReactNode, cls: string) => (
-    <AssignButton declined={r.declinedBy} className={cls} label={label} requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} current={r.team.map(t => t.id)} employees={E} categories={cats} />
+    <AssignButton declined={r.declinedBy} className={cls} label={label} requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} hold={assignHold(r)} current={r.team.map(t => t.id)} employees={E} categories={cats} />
   );
+  // what waits for the office. One item opens itself, several open their list
+  const inbox = '/admin/requests?tab=new', names = (l: string[]) => [...new Set(l)].slice(0, 2).join(', ') + (new Set(l).size > 2 ? ' and others' : '');
+  const toQuote = unassigned.filter(r => assignHold(r) === 'quote'), toAssign = unassigned.filter(r => !assignHold(r)), asked = unassigned.filter(r => assignHold(r) === 'answer').length;
+  const left = activity.filter(a => !a.submittedAt);
+  const paid = new Map(received.map(p => [p.requestId, Number(p.paid)]));
+  const owed = accepted.map(q => ({ id: q.requestId, due: quoteTotal(q) - (paid.get(q.requestId) ?? 0) })).filter(q => q.due > 0 && R.some(r => r.id === q.id && r.status !== 'cancelled'));
+  const single = (l: { id: number }[], many: string, at = '') => (l.length === 1 ? `/admin/requests/${l[0].id}${at}` : many);
+  // in order of importance: the first one with something waiting becomes the big tile
+  const todo = [
+    { label: 'Assign engineers', short: 'To assign', hint: toAssign.length ? 'Need engineers' : 'All have one', n: toAssign.length, sub: names(toAssign.map(r => r.client.name)), none: 'Every ready job has an engineer', href: single(toAssign, inbox), pic: 'assign', color: '#ef4444' },
+    { label: 'Send a quotation', short: 'Quotations', hint: toQuote.length ? 'Need a price' : asked ? `${asked} with the client` : 'None to send', n: toQuote.length, sub: names(toQuote.map(r => r.client.name)), none: asked ? `${asked} waiting for the client’s answer` : 'No quotation to send', href: single(toQuote, inbox), pic: 'quote', color: '#3b82f6' },
+    { label: 'Answer signup requests', short: 'Signups', hint: signups.length ? 'Want to join' : 'None new', n: signups.length, sub: names(signups.map(a => a.company)), none: 'No new signup requests', href: '/admin/clients?tab=applications', pic: 'signup', color: '#6366f1' },
+    { label: 'Collect payments', short: 'Payments', hint: owed.length ? `${rupees(owed.reduce((n, q) => n + q.due, 0))} due` : 'All collected', n: owed.length, sub: `${rupees(owed.reduce((n, q) => n + q.due, 0))} left to pay`, none: 'Nothing left to collect', href: owed.length ? `/admin/requests/${owed[0].id}#payments` : '/admin/clients?tab=top', pic: 'pay', color: '#10b981' },
+    { label: 'Follow up unfinished requests', short: 'Unfinished', hint: left.length ? 'Not sent yet' : 'All sent', n: left.length, sub: names(left.map(a => a.client)), none: 'No unfinished requests', href: '/admin/clients?tab=activity', pic: 'follow', color: '#f59e0b' },
+  ];
+  const first = todo.find(x => x.n), rest = todo.filter(x => x !== first);
+  const waiting = todo.reduce((n, x) => n + x.n, 0);
   return (
     <div className="dash">
       <div className="row g-3 mb-3">
         <div className="col-xl-7 dash-now"><VxCarousel slides={[
-          { title: 'Requests overview', sub: `${open.length} open requests across ${new Set(open.map(r => r.client.id)).size} clients`, icon: 'bi-inbox-fill', tag: 'Live · requests', link: { href: '/admin/requests?tab=new', label: 'Open inbox' },
+          { title: 'Requests overview', sub: `${open.length} open ${open.length === 1 ? 'request' : 'requests'} from ${from} ${from === 1 ? 'client' : 'clients'}`, icon: 'bi-inbox-fill', tag: 'Live · requests', link: { href: '/admin/requests?tab=new', label: 'Open inbox' },
             stats: [{ value: open.length, label: 'Open', icon: 'bi-inbox' }, { value: unassigned.length, label: 'To assign', icon: 'bi-hourglass-split' }, { value: emergencies.length, label: 'Emergency', icon: 'bi-exclamation-octagon' }, { value: unassigned.filter(r => r.custom).length, label: 'Custom', icon: 'bi-chat-square-text' }] },
           { title: 'Workforce today', sub: `${E.length} engineers and technicians on the books`, icon: 'bi-people-fill', tag: 'Live · workforce', link: { href: '/admin/workforce', label: 'View workforce' },
             stats: [{ value: WF[0].n, label: 'Available', icon: 'bi-person-check' }, { value: WF[1].n, label: 'On a job', icon: 'bi-person-gear' }, { value: WF[2].n, label: 'On leave', icon: 'bi-person-dash' }, { value: certIssues, label: 'Cert alerts', icon: 'bi-patch-exclamation' }] },
           { title: 'Service quality', sub: 'How fast we respond and how clients rate the work', icon: 'bi-stars', tag: 'Live · quality', link: { href: '/admin/reports', label: 'Open reports' },
             stats: [{ value: resp.length ? `${avg(resp).toFixed(1)}h` : '—', label: 'Avg. assign time', icon: 'bi-stopwatch' }, { value: `${metPct}%`, label: 'Target met', icon: 'bi-bullseye' }, { value: rated.length, label: 'Rated jobs', icon: 'bi-chat-heart' }, { value: rated.length ? avg(rated.map(r => r.rating!)).toFixed(1) : '—', label: 'Avg. rating', icon: 'bi-star' }] },
         ]} /></div>
-        <div className="col-xl-5"><div className="card h-100">
-          <div className="card-header d-flex justify-content-between align-items-start"><div>Response target<div className="vx-card-sub">Requests assigned within their time limit</div></div><Link href="/admin/reports" className="small fw-medium">Reports <i className="bi bi-arrow-right" /></Link></div>
-          <div className="card-body pt-2 d-flex align-items-center gap-3 flex-wrap">
-            <div className="vx-tracker flex-grow-1">
-              <div className="vx-total"><b>{R.length}</b><span>Total requests</span></div>
-              <ul>
-                <li><span className="vx-ic" style={{ ['--c' as string]: 'var(--primary)' }}><i className="bi bi-ticket-detailed" /></span><div><b>Waiting now</b><small>{unassigned.length}</small></div></li>
-                <li><span className="vx-ic" style={{ ['--c' as string]: 'var(--info)' }}><i className="bi bi-check2-circle" /></span><div><b>Assigned in time</b><small>{met} of {withSla.length}</small></div></li>
-                <li><span className="vx-ic" style={{ ['--c' as string]: 'var(--warning)' }}><i className="bi bi-clock" /></span><div><b>Avg. response</b><small>{resp.length ? `${avg(resp).toFixed(1)} h` : '—'}</small></div></li>
-              </ul>
-            </div>
-            <RadialGauge value={metPct} label="Target met" />
+        <div className="col-xl-5 dash-now"><div className="card h-100 d-flex flex-column">
+          <div className="card-header"><div>To-do list<div className="vx-card-sub">{waiting ? `${waiting} ${waiting === 1 ? 'thing needs' : 'things need'} you` : 'Nothing is waiting for you'}</div></div></div>
+          <div className="todo">
+            {first ? (
+              <Link href={first.href} className="todo-first" style={{ ['--c' as string]: first.color }}>
+                <span className="todo-text"><small className="todo-tag">Start here</small><b>{first.label}</b><small>{first.sub}</small><span className="todo-go">{first.n} waiting <i className="bi bi-arrow-right" /></span></span><TodoPic name={first.pic} />
+              </Link>
+            ) : <div className="todo-first" style={{ ['--c' as string]: '#10b981' }}><span className="todo-text"><b>All caught up</b><small>Nothing is waiting for you. Well done!</small></span><TodoPic name="done" /></div>}
+            <ul>{rest.map(x => (
+              <li key={x.label}><Link href={x.href} className={`todo-tile ${x.n ? '' : 'none'}`} style={{ ['--c' as string]: x.color }} title={`${x.label}: ${x.n ? x.sub : x.none}`}>
+                <span className="todo-text"><b>{x.n || <i className="bi bi-check2" aria-label="Nothing" />}</b><strong>{x.short}</strong><small>{x.hint}</small></span><TodoPic name={x.pic} />
+              </Link></li>
+            ))}</ul>
           </div>
         </div></div>
       </div>
@@ -72,11 +97,11 @@ export default async function Dashboard() {
             ))}
             {!urgentQueue.length && <li className="empty-state"><i className="bi bi-check2-circle" />{normalWaiting ? 'No emergency or urgent requests waiting.' : 'All caught up — every request has an engineer.'}</li>}
           </ul>
-          <div className="table-responsive flex-grow-1 d-none d-lg-block"><table className="table table-clean mb-0 align-middle"><thead><tr><th>Request</th><th>Client</th><th>Received</th><th>Urgency</th><th>Response clock</th><th /></tr></thead><tbody>
+          <div className="table-responsive flex-grow-1 d-none d-lg-block"><table className="table table-clean mb-0 align-middle"><thead><tr><th>Request</th><th>Client</th><th>Received</th><th>Urgency</th><th>Response clock</th><th><span className="visually-hidden">Actions</span></th></tr></thead><tbody>
             {urgentQueue.map(r => (
               <tr key={r.id} className={`req-row urg-row-${r.urgency}`}>
                 <td><RequestCell serviceId={r.serviceId} categoryId={r.category?.id} href={`/admin/requests/${r.id}`} title={r.title} code={r.code} icon={r.category?.icon} color={r.category?.color} custom={r.custom} /></td>
-                <td><ClientCell name={r.client.name} sub={r.plant.city} /></td>
+                <td><ClientCell name={r.client.name} photo={clientPhoto(r.client)} sub={r.plant.city} /></td>
                 <td><ReceivedCell at={r.createdAt} by={r.requestedBy} /></td>
                 <td><Urgency u={r.urgency} /></td><td><SlaClock {...r} /></td>
                 <td className="text-end">{assign(r, <><i className="bi bi-person-plus" />Assign</>, 'btn btn-sm btn-primary')}</td></tr>

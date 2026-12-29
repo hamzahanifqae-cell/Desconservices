@@ -45,14 +45,17 @@ function shortName(this: Scale, v: string | number) {
   return name.length > max ? `${name.slice(0, max - 1).trimEnd()}…` : name;
 }
 
+/** What a chart shows, in words, for screen readers. */
+const inWords = (name: string, labels: string[], data: number[]) => `${name}: ${labels.map((l, i) => `${l} ${data[i]}`).join(', ')}`;
+
 export function BarChart({ labels, data, colors, horizontal = false, label = 'Requests', height = 260 }: { labels: string[]; data: number[]; colors: string | string[]; horizontal?: boolean; label?: string; height?: number }) {
   const t = useChartTheme();
-  return <div style={{ height }}><Bar key={t.theme} data={{ labels, datasets: [{ label, data, backgroundColor: res(colors), borderRadius: 6, maxBarThickness: 28 }] }}
+  return <div style={{ height }}><Bar key={t.theme} aria-label={inWords(label, labels, data)} data={{ labels, datasets: [{ label, data, backgroundColor: res(colors), borderRadius: 6, maxBarThickness: 28 }] }}
     options={{ maintainAspectRatio: false, indexAxis: horizontal ? 'y' : 'x', plugins: { legend: { display: false } }, scales: { [horizontal ? 'x' : 'y']: { beginAtZero: true, ticks: { precision: 0, color: t.text }, grid: { color: t.line }, border: { display: false } }, [horizontal ? 'y' : 'x']: { ticks: { color: t.text, ...(horizontal && { callback: shortName }) }, grid: { display: false }, border: { display: false } } } }} /></div>;
 }
 
 export function DoughnutChart({ labels, data, colors, legend = 'bottom', height = 240 }: { labels: string[]; data: number[]; colors: string[]; legend?: 'bottom' | 'right' | 'none'; height?: number }) {
   const t = useChartTheme();
-  return <div style={{ height }}><Doughnut key={t.theme} data={{ labels, datasets: [{ data, backgroundColor: res(colors), borderWidth: 0 }] }}
+  return <div style={{ height }}><Doughnut key={t.theme} aria-label={inWords('Chart', labels, data)} data={{ labels, datasets: [{ data, backgroundColor: res(colors), borderWidth: 0 }] }}
     options={{ maintainAspectRatio: false, cutout: '74%', plugins: { legend: { display: legend !== 'none', position: legend === 'none' ? 'bottom' : legend, labels: { color: t.text, usePointStyle: true, pointStyle: 'circle', boxWidth: 8 } } } }} /></div>;
 }

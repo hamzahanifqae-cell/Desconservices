@@ -135,46 +135,27 @@ function badge(text: string, bg: string, fg: string) {
   return `<span style="display:inline-block;padding:5px 12px;border-radius:4px;background:${bg};color:${fg};font-family:${FONT};font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;margin-bottom:14px;">${esc(text)}</span>`;
 }
 
-export function signupRequestEmail(data: {
-  companyName: string; industry: string; contactName: string; contactRole: string;
-  email: string; phone: string; plantName: string; plantCity: string; plantAddress: string;
-  notes?: string; reviewUrl: string;
-}) {
+export function signupRequestEmail(data: { companyName: string; contactName: string; email: string; city: string; reviewUrl: string }) {
   const text = [
     'A new company requested Desconservices client access.',
     '',
     `Company: ${data.companyName}`,
-    `Industry: ${data.industry}`,
-    `Contact: ${data.contactName} (${data.contactRole})`,
+    `Contact: ${data.contactName}`,
     `Email: ${data.email}`,
-    `Phone: ${data.phone}`,
-    `Plant: ${data.plantName}, ${data.plantCity}`,
-    `Address: ${data.plantAddress}`,
-    data.notes ? `Notes: ${data.notes}` : '',
+    `City: ${data.city}`,
     '',
     `Review in admin: ${data.reviewUrl}`,
-  ].filter(Boolean).join('\n');
-
-  const rows: [string, string][] = [
-    ['Company', esc(data.companyName)],
-    ['Industry', esc(data.industry)],
-    ['Contact', `${esc(data.contactName)} · ${esc(data.contactRole)}`],
-    ['Email', link(`mailto:${data.email}`, data.email)],
-    ['Phone', link(`tel:${data.phone.replace(/\s+/g, '')}`, data.phone)],
-    ['Plant', `${esc(data.plantName)} · ${esc(data.plantCity)}`],
-    ['Address', esc(data.plantAddress)],
-  ];
-  if (data.notes) rows.push(['Notes', esc(data.notes)]);
+  ].join('\n');
 
   const html = layout({
     preheader: `${data.companyName} requested client access`,
     title: `New client access request — ${data.companyName}`,
-    footerNote: 'Open the admin portal to create credentials or reject this request.',
+    footerNote: 'Open the admin portal to approve or reject this request.',
     body: [
       badge('New signup', BRAND_SOFT, BRAND),
       heading('New client access request'),
-      para('A company asked for Desconservices client portal access. Review the details below, then create credentials or reject the request.'),
-      detailRows(rows),
+      para('A company asked for Desconservices client portal access. Check the details below, then approve or reject the request.'),
+      detailRows([['Company', esc(data.companyName)], ['Contact', esc(data.contactName)], ['Email', link(`mailto:${data.email}`, data.email)], ['City', esc(data.city)]]),
       button(data.reviewUrl, 'Review in admin portal'),
     ].join(''),
   });
@@ -182,40 +163,47 @@ export function signupRequestEmail(data: {
   return { text, html };
 }
 
-export function credentialsEmail(data: {
-  contactName: string; companyName: string; email: string; claimUrl: string; loginUrl: string;
-}) {
+/** Sent when the admin adds a client or approves a signup request, with a private link to the password: the password itself is never in an email. */
+export function welcomeEmail(data: { contactName: string; companyName: string; email: string; claimUrl: string; loginUrl: string; days: number }) {
+  const account = `${data.companyName === data.contactName ? 'Your Desconservices account is ready.' : `Your Desconservices account for ${data.companyName} is ready.`} With it you can request engineers, follow each job and read the reports.`;
+  const steps = [
+    'Press the button below. We email you a 6-digit code: enter it and your password is shown once, so copy it.',
+    'Sign in with your email and this password.',
+    'Change the password in My profile, so that only you know it.',
+    'On your phone, press “Install” on the first page to keep the app on your home screen.',
+  ];
+  const note = `For your safety, the password is not in this email. The link works once, for ${data.days} days. Please do not share it.`;
   const text = [
     `Hi ${data.contactName},`,
     '',
-    `Your Desconservices account for ${data.companyName} is ready.`,
+    account,
     '',
-    'For security, your password is not in this email.',
-    `Open this secure link, verify your email with a one-time code, then view your password once:`,
-    data.claimUrl,
-    '',
+    `Your email: ${data.email}`,
+    `See your password: ${data.claimUrl}`,
     `Sign-in page: ${data.loginUrl}`,
-    `Email: ${data.email}`,
     '',
-    'This link expires in 7 days and works only once.',
+    'How to get in:',
+    ...steps.map((s, i) => `${i + 1}. ${s.replace('Press the button below', 'Open the link above')}`),
+    '',
+    note,
     '',
     '— Desconservices',
   ].join('\n');
 
   const html = layout({
-    preheader: `Verify your email to view your Desconservices password`,
-    title: 'Your Desconservices client account is ready',
-    footerNote: 'If you did not request this account, reply to this email and we will help.',
+    preheader: 'Open your private link to see your password',
+    title: 'Welcome to Desconservices',
+    footerNote: 'If you did not expect this email, you can ignore it or reply to tell us.',
     body: [
-      badge('Account ready', TEAL_SOFT, TEAL),
+      badge('Welcome', TEAL_SOFT, TEAL),
       heading(`Welcome, ${data.contactName}`),
-      para(`Your Desconservices client account for ${data.companyName} is ready. For security, we do not put the password in this email.`),
+      para(account),
       detailRows([
-        ['Email', esc(data.email)],
-        ['Next step', 'Open the secure link, enter the code we email you, then view your password once.'],
+        ['Your email', esc(data.email)],
+        ...steps.map((s, i): [string, string] => [`Step ${i + 1}`, esc(s)]),
       ]),
-      button(data.claimUrl, 'View password securely'),
-      `<p style="margin:0 0 12px;font-family:${FONT};font-size:13px;line-height:1.5;color:${MUTED};">After you have your password, sign in at ${link(data.loginUrl, 'the client portal')}. This link expires in 7 days and can only be used once.</p>`,
+      button(data.claimUrl, 'See your password'),
+      `<p style="margin:0 0 12px;font-family:${FONT};font-size:13px;line-height:1.5;color:${MUTED};">${note} Later, sign in at ${link(data.loginUrl, 'the client portal')}.</p>`,
     ].join(''),
   });
 
@@ -275,6 +263,158 @@ export function rejectionEmail(data: { contactName: string; companyName: string;
         ['Note', esc(data.reason)],
       ]),
       `<p style="margin:0;font-family:${FONT};font-size:14px;line-height:1.55;color:${MUTED};">You can reply to this email if you have questions.</p>`,
+    ].join(''),
+  });
+
+  return { text, html };
+}
+
+/** To the client: a price for their request. `discount` is empty when there is none. */
+export function quotationEmail(data: { contactName: string; quote: string; number: string; service: string; amount: string; discount: string; total: string; note: string; url: string }) {
+  const sums: [string, string][] = data.discount ? [['Original amount', data.amount], ['Discount', data.discount], ['Final total', data.total]] : [['Total', data.total]];
+  const text = [
+    `Hi ${data.contactName},`,
+    '',
+    `Here is our quotation ${data.quote} for your request ${data.number}.`,
+    '',
+    `Service: ${data.service}`,
+    ...sums.map(([k, v]) => `${k}: ${v}`),
+    ...(data.note ? [`Note: ${data.note}`] : []),
+    '',
+    `Accept or decline: ${data.url}`,
+    '',
+    '— Desconservices',
+  ].join('\n');
+
+  const html = layout({
+    preheader: `${data.service}: ${data.total}`,
+    title: `Quotation ${data.quote}`,
+    footerNote: 'You are receiving this because you sent a request on Desconservices. If you have a question, reply to this email.',
+    body: [
+      badge('Quotation', BRAND_SOFT, BRAND),
+      heading(`Hi ${data.contactName}, your quotation is ready`),
+      para('Please check the price, then accept or decline it in your account.'),
+      detailRows([
+        ['Quotation', esc(data.quote)],
+        ['Request', esc(data.number)],
+        ['Service', esc(data.service)],
+        ...sums.map(([k, v]): [string, string] => [k, k.endsWith('otal') ? `<b>${esc(v)}</b>` : esc(v)]),
+        ...(data.note ? [['Note', esc(data.note).replace(/\n/g, '<br />')] as [string, string]] : []),
+      ]),
+      button(data.url, 'See the quotation'),
+    ].join(''),
+  });
+
+  return { text, html };
+}
+
+/** To a client who started a request and did not send it. */
+export function reminderEmail(data: { contactName: string; service: string; saved: string; url: string }) {
+  const text = [
+    `Hi ${data.contactName},`,
+    '',
+    `Your request for "${data.service}" is not sent yet. We kept what you entered on ${data.saved}.`,
+    '',
+    `Continue where you left off: ${data.url}`,
+    '',
+    'If you no longer need it, you can delete it on the same page.',
+    '',
+    '— Desconservices',
+  ].join('\n');
+
+  const html = layout({
+    preheader: `${data.service}: continue where you left off`,
+    title: 'Finish your request',
+    footerNote: 'You are receiving this because you started a request on Desconservices. We stop reminding you once it is sent or deleted.',
+    body: [
+      badge('Not sent yet', BRAND_SOFT, BRAND),
+      heading(`Hi ${data.contactName}, your request is waiting`),
+      para('You started a request but did not send it, so we have not seen it yet. Everything you entered is kept.'),
+      detailRows([
+        ['Service', esc(data.service)],
+        ['Saved', esc(data.saved)],
+      ]),
+      button(data.url, 'Continue my request'),
+      para('If you no longer need it, you can delete it on the same page.'),
+    ].join(''),
+  });
+
+  return { text, html };
+}
+
+/** To the office, when a client accepts a quotation. */
+export function quotationAcceptedEmail(data: { companyName: string; contactName: string; quote: string; number: string; service: string; total: string; accepted: string; url: string }) {
+  const text = [
+    `${data.companyName} accepted quotation ${data.quote}.`,
+    '',
+    `Client: ${data.contactName}, ${data.companyName}`,
+    `Request: ${data.number}`,
+    `Service: ${data.service}`,
+    `Total: ${data.total}`,
+    `Accepted: ${data.accepted}`,
+    '',
+    `Open the request: ${data.url}`,
+  ].join('\n');
+
+  const html = layout({
+    preheader: `${data.service}: ${data.total}`,
+    title: `Quotation ${data.quote} accepted`,
+    footerNote: 'All times are Pakistan time.',
+    body: [
+      badge('Accepted', TEAL_SOFT, TEAL),
+      heading(`${data.companyName} accepted quotation ${data.quote}`),
+      para('The client agreed to the price. You can go ahead with the job.'),
+      detailRows([
+        ['Client', `${esc(data.contactName)} · ${esc(data.companyName)}`],
+        ['Quotation', esc(data.quote)],
+        ['Request', esc(data.number)],
+        ['Service', esc(data.service)],
+        ['Total', `<b>${esc(data.total)}</b>`],
+        ['Accepted', esc(data.accepted)],
+      ]),
+      button(data.url, 'Open the request'),
+    ].join(''),
+  });
+
+  return { text, html };
+}
+
+/** To the office, when a client sends an emergency request and has accepted its terms. */
+export function emergencyEmail(data: { number: string; service: string; companyName: string; contactName: string; phone: string; site: string; description: string; submitted: string; accepted: string; acceptedBy: string; url: string }) {
+  const phone = data.phone || 'Not given';
+  const text = [
+    `EMERGENCY request ${data.number} from ${data.companyName}.`,
+    '',
+    `Service: ${data.service}`,
+    `Client: ${data.contactName}, ${data.companyName}`,
+    `Phone: ${phone}`,
+    `Site: ${data.site}`,
+    `Problem: ${data.description}`,
+    `Submitted: ${data.submitted}`,
+    `Terms accepted: ${data.accepted}, by ${data.acceptedBy}`,
+    '',
+    `Open the request: ${data.url}`,
+  ].join('\n');
+
+  const html = layout({
+    preheader: `${data.companyName}: ${data.service}, ${data.site}`,
+    title: `Emergency request ${data.number}`,
+    footerNote: 'The client was told that an engineer will be assigned within 24 hours. All times are Pakistan time.',
+    body: [
+      badge('Emergency', DANGER_SOFT, DANGER),
+      heading(`${data.companyName} needs emergency help`),
+      para('Open the request to acknowledge it and assign an engineer.'),
+      detailRows([
+        ['Request', esc(data.number)],
+        ['Service', esc(data.service)],
+        ['Client', `${esc(data.contactName)} · ${esc(data.companyName)}`],
+        ['Phone', esc(phone)],
+        ['Site', esc(data.site)],
+        ['Problem', esc(data.description)],
+        ['Submitted', esc(data.submitted)],
+        ['Terms accepted', `${esc(data.accepted)}, by ${esc(data.acceptedBy)}`],
+      ]),
+      button(data.url, 'Open the request', DANGER),
     ].join(''),
   });
 

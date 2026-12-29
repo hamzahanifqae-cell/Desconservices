@@ -16,7 +16,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ token: s
           <main className="vx-basic-card">
             <a href="/" className="brand vx-basic-logo"><Brand /></a>
             <span className="auth-badge"><i className="bi bi-shield-lock" /> Secure password</span>
-            <h4 className="auth-title">Link unavailable</h4>
+            <h1 className="auth-title">Link unavailable</h1>
             <p className="auth-lead">{status.error}</p>
             <a href="/client/login" className="btn btn-primary w-100">Go to sign in</a>
           </main>
@@ -32,13 +32,11 @@ export default async function ClaimPage({ params }: { params: Promise<{ token: s
         <main className="vx-basic-card">
           <a href="/" className="brand vx-basic-logo"><Brand /></a>
           <span className="auth-badge"><i className="bi bi-shield-lock" /> Secure password</span>
-          <h4 className="auth-title">
-            {status.password ? 'Your password' : status.revealed ? 'Password already viewed' : 'Verify your email'}
-          </h4>
+          <h1 className="auth-title">
+            {status.revealed ? 'Password already viewed' : 'Verify your email'}
+          </h1>
           <p className="auth-lead">
-            {status.password
-              ? <>Hi {status.contactName}. Copy your password for <b>{status.companyName}</b> now.</>
-              : status.revealed
+            {status.revealed
                 ? <>Hi {status.contactName}. This secure link for <b>{status.companyName}</b> was already used.</>
                 : <>Hi {status.contactName}. We will send a one-time code to <b>{status.email}</b> for {status.companyName}. After you enter it, your password is shown once.</>}
           </p>
@@ -47,7 +45,6 @@ export default async function ClaimPage({ params }: { params: Promise<{ token: s
             email={status.email}
             otpSent={status.otpSent}
             alreadyRevealed={status.revealed}
-            initialPassword={status.password}
           />
         </main>
       </div>

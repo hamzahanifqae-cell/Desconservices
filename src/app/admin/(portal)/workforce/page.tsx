@@ -35,7 +35,7 @@ export default async function Workforce() {
               {([['available', 'Available'], ['on_job', 'On a job'], ['leave', 'On leave']] as const).map(([k, label]) => <li key={k} className={`wk-${k}`}><b>{E.filter(e => e.status === k).length}</b>{label}</li>)}
             </ul>
           </div>
-          {byTrade.length ? <ul className="wk-trades">{byTrade.map(t => (
+          {byTrade.length ? <ul className="wk-trades" tabIndex={0} aria-label="Engineers by trade">{byTrade.map(t => (
             <li key={t.trade} title={`${t.trade}: ${t.free} available, ${t.busy} on a job, ${t.leave} on leave`}>
               {t.cat && <ServiceLogo categoryId={t.cat} size={28} color="var(--primary)" variant="image" className="req-logo" />}
               <span className="wk-name">{t.trade}</span>

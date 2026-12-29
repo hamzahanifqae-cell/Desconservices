@@ -6,7 +6,7 @@ import { getRequests } from '@/lib/queries';
 import { findRequests } from '@/lib/search';
 import { LiveSearch } from '@/components/interactive';
 import { OPEN, fmtDate, photoUrl } from '@/lib/format';
-import { Avatar, FoundIn, Hit, HitCode, leadOf, MiniProgress, RequestItem, ReceivedCell, RequestCell, StatusBadge, Urgency } from '@/components/ui';
+import { Avatar, Breakdown, FoundIn, Hit, HitCode, leadOf, MiniProgress, RequestItem, ReceivedCell, RequestCell, StatusBadge, Urgency } from '@/components/ui';
 
 export const metadata = { title: 'My requests' };
 type Row = Awaited<ReturnType<typeof getRequests>>[number];
@@ -40,10 +40,10 @@ export default async function ClientRequests({ searchParams }: { searchParams: P
       )}
       <ul className="app-items d-lg-none">
         {rows.map(r => (
-          <RequestItem key={r.id} href={`/client/requests/${r.id}`} title={<Hit text={r.title} q={q} />} sub={<><HitCode id={r.id} q={q} />{' · '}<Hit text={`${r.plant.name}, ${r.plant.city}`} q={q} /></>} serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color} status={r.status} urgency={r.urgency}>
+          <RequestItem key={r.id} href={`/client/requests/${r.id}`} title={<Breakdown text={r.title} q={q} />} sub={<><HitCode id={r.id} q={q} />{' · '}<Hit text={`${r.plant.name}, ${r.plant.city}`} q={q} /></>} serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color} status={r.status} urgency={r.urgency}>
             <FoundIn icon="bi-grid" label="Category" text={r.category?.name ?? ''} q={q} />
             {!OPEN.includes(r.status) && r.team.length > 0 && <FoundIn icon="bi-person" label="Engineer" text={leadOf(r.team, q).name} q={q} />}
-            {OPEN.includes(r.status) && <MiniProgress status={r.status} />}
+            {OPEN.includes(r.status) && <MiniProgress r={r} />}
             {OPEN.includes(r.status) && (r.team.length
               ? <div className="app-item-line"><span className="cr-team">{r.team.slice(0, 3).map(t => <Avatar key={t.id} name={t.name} photo={photoUrl(t)} size="sm" />)}</span><span><Hit text={leadOf(r.team, q).name} q={q} />{r.team.length > 1 && ` +${r.team.length - 1} more`}</span></div>
               : <div className="app-item-line"><i className="bi bi-search" />Finding the right expert</div>)}
@@ -53,7 +53,7 @@ export default async function ClientRequests({ searchParams }: { searchParams: P
         {!rows.length && <li className="empty-state py-5"><i className="bi bi-inbox" />{q ? 'No requests match your search.' : 'Nothing here yet.'}<div className="mt-3"><Link href="/client/services" className="btn btn-primary"><i className="bi bi-plus-lg" /> Request a service</Link></div></li>}
       </ul>
       <div className="table-responsive d-none d-lg-block"><table className="table table-clean mb-0 align-middle">
-        <thead><tr><th>Request</th><th>Plant</th><th>Requested</th><th>Urgency</th><th>Engineer</th><th>Progress</th><th /></tr></thead>
+        <thead><tr><th>Request</th><th>Plant</th><th>Requested</th><th>Urgency</th><th>Engineer</th><th>Progress</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
         <tbody>{rows.map(r => (
           <tr key={r.id} className={`req-row urg-row-${r.urgency}`}>
             <td><RequestCell serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color} href={`/client/requests/${r.id}`} title={<Hit text={r.title} q={q} />} code={<><HitCode id={r.id} q={q} />{r.category && <> · <Hit text={r.category.name} q={q} /></>}</>} custom={r.custom} /></td>
@@ -64,7 +64,7 @@ export default async function ClientRequests({ searchParams }: { searchParams: P
               <div className="d-flex align-items-center gap-2"><span className="cr-team">{r.team.slice(0, 3).map(t => <span key={t.id} title={t.name}><Avatar name={t.name} photo={photoUrl(t)} size="sm" /></span>)}</span>
                 <div className="min-w-0"><div className="client-name"><Hit text={leadOf(r.team, q).name} q={q} /></div>{r.team.length > 1 && <div className="client-sub">+{r.team.length - 1} more</div>}</div></div>
             ) : ['cancelled', 'closed'].includes(r.status) ? <span className="text-muted small">—</span> : <span className="cr-finding"><i className="bi bi-search" />Finding the right expert</span>}</td>
-            <td><div className="cr-progress"><StatusBadge status={r.status} /><MiniProgress status={r.status} /></div></td>
+            <td><div className="cr-progress"><StatusBadge status={r.status} /><MiniProgress r={r} /></div></td>
             <td className="text-end">{r.status === 'completed'
               ? <Link href={`/client/requests/${r.id}`} className="btn btn-sm btn-warning text-nowrap"><i className="bi bi-pen" /> Review &amp; sign</Link>
               : <Link href={`/client/requests/${r.id}`} className="btn btn-sm btn-outline-primary text-nowrap">View <i className="bi bi-arrow-right" /></Link>}</td>

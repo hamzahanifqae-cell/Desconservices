@@ -1,6 +1,6 @@
 'use server';
 /* One-time secure password reveal after email OTP. */
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { db, schema as s } from '@/db';
 import { decryptSecret, hashToken, newOtp } from '@/lib/crypto-secret';
@@ -12,9 +12,6 @@ export type ClaimResult = { ok?: boolean; error?: string; message?: string; pass
 
 const fail = (error: string): ClaimResult => ({ error });
 const done = (r: ClaimResult = { ok: true }): ClaimResult => ({ ok: true, ...r });
-
-/** Keep ciphertext briefly after reveal so a remount can still show the password. */
-const GRACE_MS = 30 * 60 * 1000;
 
 async function loadClaim(token: string) {
   if (!token || token.length < 20) return null;
@@ -31,25 +28,15 @@ function tryDecrypt(passwordEnc: string | null | undefined): string | null {
   }
 }
 
-function inGrace(revealedAt: Date | null | undefined) {
-  if (!revealedAt) return false;
-  return Date.now() - revealedAt.getTime() < GRACE_MS;
-}
-
 export async function getClaimStatus(token: string) {
   const claim = await loadClaim(token);
   if (!claim) return { error: 'This link is invalid.' } as const;
   if (claim.expiresAt.getTime() < Date.now() && !claim.revealedAt) {
-    return { error: 'This link has expired. Ask Desconservices to send a new one.' } as const;
+    return { error: 'This link has expired. You can use “Forgot password?” on the sign-in page to choose a new one.' } as const;
   }
   const [client] = await db.select().from(s.clients).where(eq(s.clients.id, claim.clientId));
 
   if (claim.revealedAt) {
-    const gracePassword = inGrace(claim.revealedAt) ? tryDecrypt(claim.passwordEnc) : null;
-    // Past grace: wipe leftover ciphertext if any
-    if (!gracePassword && claim.passwordEnc) {
-      await db.update(s.credentialClaims).set({ passwordEnc: '' }).where(eq(s.credentialClaims.id, claim.id));
-    }
     return {
       ok: true as const,
       revealed: true as const,
@@ -57,7 +44,6 @@ export async function getClaimStatus(token: string) {
       contactName: client?.contactName ?? 'there',
       companyName: client?.name ?? 'your company',
       otpSent: false,
-      password: gracePassword ?? undefined,
     };
   }
 
@@ -68,7 +54,6 @@ export async function getClaimStatus(token: string) {
     contactName: client?.contactName ?? 'there',
     companyName: client?.name ?? 'your company',
     otpSent: Boolean(claim.otpHash && claim.otpExpiresAt && claim.otpExpiresAt.getTime() > Date.now()),
-    password: undefined as string | undefined,
   };
 }
 
@@ -106,14 +91,7 @@ export async function sendClaimOtp(token: string): Promise<ClaimResult> {
 export async function verifyClaimOtp(token: string, otp: string): Promise<ClaimResult> {
   const claim = await loadClaim(token);
   if (!claim) return fail('This link is invalid.');
-  if (claim.revealedAt) {
-    // Remount race: OTP already verified — return password again while grace window is open
-    if (inGrace(claim.revealedAt)) {
-      const password = tryDecrypt(claim.passwordEnc);
-      if (password) return done({ password, message: 'Password unlocked. Copy it now — it will not be shown again.' });
-    }
-    return fail('This password was already viewed on this link. Ask Desconservices to send a new secure link.');
-  }
+  if (claim.revealedAt) return fail('This password was already viewed on this link. You can use “Forgot password?” on the sign-in page to choose a new one.');
   if (claim.expiresAt.getTime() < Date.now()) return fail('This link has expired.');
   if (!claim.otpHash || !claim.otpExpiresAt) return fail('Request a verification code first.');
   if (claim.otpExpiresAt.getTime() < Date.now()) return fail('That code expired. Request a new one.');
@@ -130,21 +108,10 @@ export async function verifyClaimOtp(token: string, otp: string): Promise<ClaimR
   const password = tryDecrypt(claim.passwordEnc);
   if (!password) return fail('Could not unlock the password. Contact Desconservices.');
 
-  // Mark revealed but KEEP ciphertext for a short grace window (survives remounts).
-  await db.update(s.credentialClaims).set({
-    revealedAt: new Date(),
-    otpHash: null,
-    otpExpiresAt: null,
-  }).where(eq(s.credentialClaims.id, claim.id));
+  // shown once: the stored copy is cleared at the same moment, and two tabs cannot both open it
+  const opened = await db.update(s.credentialClaims).set({ passwordEnc: '', revealedAt: new Date(), otpHash: null, otpExpiresAt: null })
+    .where(and(eq(s.credentialClaims.id, claim.id), isNull(s.credentialClaims.revealedAt))).returning({ id: s.credentialClaims.id });
+  if (!opened.length) return fail('This password was already viewed on this link.');
 
   return done({ password, message: 'Password unlocked. Copy it now — it will not be shown again.' });
-}
-
-/** Clear ciphertext after the user has copied the password (or left the page). */
-export async function acknowledgeClaimPassword(token: string): Promise<ClaimResult> {
-  const claim = await loadClaim(token);
-  if (!claim) return fail('This link is invalid.');
-  if (!claim.revealedAt) return fail('Verify your email first.');
-  await db.update(s.credentialClaims).set({ passwordEnc: '' }).where(eq(s.credentialClaims.id, claim.id));
-  return done();
 }

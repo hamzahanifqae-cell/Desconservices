@@ -2,6 +2,7 @@
 /* Admin UI to approve/reject new-client signup requests. */
 import { approveClientApplication, rejectClientApplication, reissueSecurePasswordLink } from '@/actions/signup';
 import { ModalForm } from './interactive';
+import { FirstPassword } from './client-invite';
 import { ClientCell, ReceivedCell, Req } from './ui';
 
 type App = {
@@ -29,23 +30,23 @@ export function ClientApplications({ items }: { items: App[] }) {
     <div className="table-responsive">
       <table className="table table-clean table-stack mb-0 align-middle">
         <thead>
-          <tr><th>Company</th><th>Contact</th><th>Plant</th><th>Status</th><th>Received</th><th /></tr>
+          <tr><th>Company</th><th>Contact</th><th>Location</th><th>Status</th><th>Received</th><th><span className="visually-hidden">Actions</span></th></tr>
         </thead>
         <tbody>
           {items.map(a => (
             <tr key={a.id} id={`app-${a.id}`} className={`req-row ${a.status === 'pending' ? 'cl-row-open' : 'cl-row-idle'}`}>
               <td>
-                <ClientCell name={a.companyName} sub={a.industry} icon="bi-briefcase" />
+                {a.industry ? <ClientCell name={a.companyName} sub={a.industry} icon="bi-briefcase" /> : <ClientCell name={a.companyName} sub={a.contactName} icon="bi-person" />}
                 {a.notes ? <div className="app-note"><i className="bi bi-chat-left-text" />{a.notes}</div> : null}
               </td>
               <td>
                 <div className="client-name">{a.contactName}</div>
-                <div className="client-sub">{a.contactRole}</div>
-                <div className="cl-links"><a href={`mailto:${a.email}`} title={a.email}><i className="bi bi-envelope" />{a.email}</a><a href={`tel:${a.phone}`}><i className="bi bi-telephone" />{a.phone}</a></div>
+                {a.contactRole && <div className="client-sub">{a.contactRole}</div>}
+                <div className="cl-links"><a href={`mailto:${a.email}`} title={a.email}><i className="bi bi-envelope" />{a.email}</a>{a.phone && <a href={`tel:${a.phone}`}><i className="bi bi-telephone" />{a.phone}</a>}</div>
               </td>
               <td>
-                <span className="plant-chip" title={a.plantAddress}><i className="bi bi-buildings" />{a.plantName}</span>
-                <div className="client-sub mt-1"><i className="bi bi-geo-alt" />{a.plantCity}</div>
+                {a.plantName ? <><span className="plant-chip" title={a.plantAddress}><i className="bi bi-buildings" />{a.plantName}</span>
+                <div className="client-sub mt-1"><i className="bi bi-geo-alt" />{a.plantCity}</div></> : <div className="client-sub"><i className="bi bi-geo-alt" />{a.plantCity || 'Not given'}</div>}
               </td>
               <td>
                 <span className={`st st-${a.status === 'pending' ? 'new' : a.status === 'approved' ? 'completed' : 'cancelled'}`}>{a.status}</span>
@@ -56,24 +57,14 @@ export function ClientApplications({ items }: { items: App[] }) {
                 {a.status === 'pending' && (
                   <div className="stack-acts d-flex gap-2 justify-content-end flex-wrap">
                     <ModalForm
-                      trigger={<><i className="bi bi-check-lg" /> Create &amp; email credentials</>}
+                      trigger={<><i className="bi bi-check-lg" /> Approve</>}
                       triggerClass="btn btn-sm btn-success"
-                      title="Set password & send email"
+                      title="Approve client"
                       action={approveClientApplication.bind(null, a.id)}
-                      submitLabel="Create & send email"
+                      submitLabel="Approve & send email"
                       submitClass="btn-success"
                     >
-                      <p className="small text-muted mb-3">
-                        Set a password for <b>{a.companyName}</b>. We email <b>{a.email}</b> a secure link — they verify by code, then see the password once.
-                      </p>
-                      <div className="mb-3">
-                        <label className="form-label fw-semibold">Password<Req /></label>
-                        <input className="form-control" type="text" name="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" />
-                      </div>
-                      <div className="mb-0">
-                        <label className="form-label fw-semibold">Confirm password<Req /></label>
-                        <input className="form-control" type="text" name="passwordConfirm" required minLength={8} autoComplete="new-password" placeholder="Type the same password again" />
-                      </div>
+                      <FirstPassword who={<><b>{a.companyName}</b> ({a.email})</>} />
                     </ModalForm>
                     <ModalForm
                       trigger="Reject"
@@ -97,17 +88,7 @@ export function ClientApplications({ items }: { items: App[] }) {
                     submitLabel="Send new secure link"
                     submitClass="btn-primary"
                   >
-                    <p className="small text-muted mb-3">
-                      Sets a new password for <b>{a.companyName}</b> and emails <b>{a.email}</b> a fresh one-time link. Old links stop working.
-                    </p>
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">New password<Req /></label>
-                      <input className="form-control" type="text" name="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" />
-                    </div>
-                    <div className="mb-0">
-                      <label className="form-label fw-semibold">Confirm password<Req /></label>
-                      <input className="form-control" type="text" name="passwordConfirm" required minLength={8} autoComplete="new-password" placeholder="Type the same password again" />
-                    </div>
+                    <FirstPassword who={<><b>{a.companyName}</b> ({a.email})</>} />
                   </ModalForm>
                 )}
               </td>

@@ -45,10 +45,10 @@ const REQUESTS: ReqSeed[] = [
   { id: 1005, clientId: 'c5', plantId: 'p7', serviceId: 'weld-weld', urgency: 'Normal', description: 'Repair cracked support frame of extruder #1 (carbon steel).', date: days(-1), people: 1, status: 'on_hold', createdAt: hoursAgo(60),
     assigned: [{ emp: 'e7', accepted: true, at: hoursAgo(55) }],
     history: [[60, 'new', 'Ayesha Siddiqui'], [55, 'assigned', 'Operations Admin', 'Assigned to Rashid Mehmood'], [54, 'accepted', 'Rashid Mehmood'], [30, 'in_progress', 'Rashid Mehmood'], [28, 'on_hold', 'Rashid Mehmood', 'Waiting for client to stop the extruder']] },
-  { id: 1006, clientId: 'c3', plantId: 'p4', serviceId: 'hvac-cold', urgency: 'Normal', description: 'Install 2 new cold rooms (-18°C) for frozen products.', date: days(-6), people: 2, status: 'closed', createdAt: hoursAgo(240), rating: 4, ratingComment: 'Good work, finished one day late.',
+  { id: 1006, clientId: 'c3', plantId: 'p4', serviceId: 'cond-install', urgency: 'Normal', description: 'Install a new condensate return line and pump.', date: days(-6), people: 2, status: 'closed', createdAt: hoursAgo(240), rating: 4, ratingComment: 'Good work, finished one day late.',
     assigned: [{ emp: 'e9', accepted: true, at: hoursAgo(236) }],
     history: [[240, 'new', 'Sara Khan'], [236, 'assigned', 'Operations Admin', 'Assigned to Omer Farooq'], [230, 'accepted', 'Omer Farooq'], [200, 'in_progress', 'Omer Farooq'], [130, 'completed', 'Omer Farooq'], [120, 'closed', 'Sara Khan', 'Rated 4/5']],
-    report: { emp: 'e9', at: hoursAgo(130), work: 'Installed and commissioned two cold rooms. Pull-down test to -18°C passed.', hours: 46, parts: 'Supplied by client', signedBy: 'Sara Khan' } },
+    report: { emp: 'e9', at: hoursAgo(130), work: 'Installed and tested the condensate return line and pump. No leaks.', hours: 46, parts: 'Supplied by client', signedBy: 'Sara Khan' } },
   { id: 995, clientId: 'c1', plantId: 'p2', serviceId: 'elec-trafo', urgency: 'Normal', description: 'Annual transformer oil test and filtration, 1000 kVA.', date: days(-12), people: 1, status: 'closed', createdAt: hoursAgo(400), rating: 5, ratingComment: 'Very professional, clear report.',
     assigned: [{ emp: 'e1', accepted: true, at: hoursAgo(398) }],
     history: [[400, 'new', 'Usman Tariq'], [398, 'assigned', 'Operations Admin'], [397, 'accepted', 'Bilal Ahmed'], [300, 'in_progress', 'Bilal Ahmed'], [292, 'completed', 'Bilal Ahmed'], [280, 'closed', 'Usman Tariq', 'Rated 5/5']],
@@ -106,7 +106,7 @@ async function main() {
     { id: 'AMC-21', clientId: 'c1', plantId: 'p2', title: 'Electrical AMC — Lahore Dyeing Unit', startsAt: days(-120), endsAt: days(245), visitsDone: 4, visitsTotal: 12, nextVisit: days(9) },
     { id: 'AMC-22', clientId: 'c1', plantId: 'p1', title: 'Preventive maintenance — Faisalabad Weaving Unit', startsAt: days(-60), endsAt: days(305), visitsDone: 2, visitsTotal: 12, nextVisit: days(3) },
     { id: 'AMC-17', clientId: 'c4', plantId: 'p6', title: 'Mechanical & electrical AMC', startsAt: days(-200), endsAt: days(165), visitsDone: 7, visitsTotal: 12, nextVisit: days(26) },
-    { id: 'AMC-19', clientId: 'c3', plantId: 'p4', title: 'HVAC & cold chain AMC', startsAt: days(-90), endsAt: days(275), visitsDone: 3, visitsTotal: 12, nextVisit: days(12) },
+    { id: 'AMC-19', clientId: 'c3', plantId: 'p4', title: 'Boiler & steam AMC', startsAt: days(-90), endsAt: days(275), visitsDone: 3, visitsTotal: 12, nextVisit: days(12) },
   ]);
 
   await db.insert(s.notifications).values([

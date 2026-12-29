@@ -1,7 +1,7 @@
 'use client';
 /* Styled drop-down that replaces the browser's own <select> menu.
    Works inside forms (a hidden input carries `name`/value) and as a controlled filter (value + onChange). */
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { ServiceLogo } from './service-logos';
 import { CITIES } from '@/lib/format';
@@ -70,7 +70,7 @@ export function Select({ name, options, value, defaultValue, onChange, size, cla
   return (
     <div className={`ffs ${size === 'sm' ? 'ffs-sm' : ''} ${open ? 'is-open' : ''} ${className}`} style={style}>
       {name && <input type="hidden" name={name} value={current} required={required} />}
-      <button ref={btn} type="button" className="ffs-btn" aria-haspopup="listbox" aria-expanded={open} aria-controls={`${id}-list`} aria-label={ariaLabel}
+      <button ref={btn} type="button" className="ffs-btn" aria-haspopup="listbox" aria-expanded={open} aria-controls={`${id}-list`} aria-label={ariaLabel && `${ariaLabel}: ${selected?.label ?? placeholder}`}
         onClick={() => (open ? setOpen(false) : show())} onKeyDown={key}>
         {logo(selected)}
         <span className={`ffs-val ${selected ? '' : 'is-ph'}`}>{selected?.label ?? placeholder}</span>
@@ -91,18 +91,26 @@ export function Select({ name, options, value, defaultValue, onChange, size, cla
 }
 
 /** Plant chooser for the request form: the client's plants, or a new site in any industrial city. */
-export function PlantPicker({ plants, current }: { plants: { id: string; name: string }[]; current?: string }) {
-  const [v, setV] = useState(current ?? plants[0]?.id ?? '__new');
+/** The client's own city: the first choice wherever they add a site. */
+export const HomeCity = createContext('');
+
+export const SiteFields = ({ was = {} }: { was?: Record<string, string> }) => (
+  <>
+    <Select name="newCity" ariaLabel="City" defaultValue={was.newCity || useContext(HomeCity) || 'Lahore'} options={CITIES.map(c => ({ value: c, label: c, icon: 'bi-geo-alt' }))} />
+    <input className="form-control" name="newSite" defaultValue={was.newSite} placeholder="Site name (optional)" />
+    <input className="form-control" name="newAddress" defaultValue={was.newAddress} required placeholder="Address *  e.g. Plot 12" />
+  </>
+);
+
+/** `was`: the kept values of an unfinished request. */
+export function PlantPicker({ plants, current, was }: { plants: { id: string; name: string }[]; current?: string; was?: Record<string, string> }) {
+  const [v, setV] = useState(current && (current === '__new' || plants.some(p => p.id === current)) ? current : plants[0]?.id ?? '__new');
   return (
     <>
       <Select name="plantId" value={v} onChange={setV} ariaLabel="Plant"
         options={[...plants.map(p => ({ value: p.id, label: p.name, icon: 'bi-buildings' })), { value: '__new', label: 'Another site / city…', icon: 'bi-plus-circle' }]} />
       {v === '__new' && (
-        <div className="new-site">
-          <Select name="newCity" ariaLabel="City" defaultValue="Lahore" options={CITIES.map(c => ({ value: c, label: c, icon: 'bi-geo-alt' }))} />
-          <input className="form-control" name="newSite" placeholder="Site name (optional)" />
-          <input className="form-control" name="newAddress" required placeholder="Address *  e.g. Plot 12" />
-        </div>
+        <div className="new-site"><SiteFields was={was} /></div>
       )}
     </>
   );

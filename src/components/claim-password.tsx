@@ -1,38 +1,32 @@
 'use client';
-/* Client UI: request OTP → verify → show password once (kept in sessionStorage + server grace window). */
+/* Client UI: request OTP → verify → show password once (kept only in this browser tab, so a refresh does not lose it). */
 import { Req } from './ui';
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { acknowledgeClaimPassword, sendClaimOtp, verifyClaimOtp } from '@/actions/claim';
+import { sendClaimOtp, verifyClaimOtp } from '@/actions/claim';
 
 const storageKey = (token: string) => `ff-claim-password:${token}`;
 
 export function ClaimPasswordView({
-  token, email, otpSent, alreadyRevealed, initialPassword,
+  token, email, otpSent, alreadyRevealed,
 }: {
-  token: string; email: string; otpSent: boolean; alreadyRevealed?: boolean; initialPassword?: string;
+  token: string; email: string; otpSent: boolean; alreadyRevealed?: boolean;
 }) {
   const [pending, start] = useTransition();
   const [otp, setOtp] = useState('');
   const [err, setErr] = useState('');
   const [info, setInfo] = useState(otpSent ? `A code was already sent to ${email}.` : '');
-  const [password, setPassword] = useState(initialPassword ?? '');
+  const [password, setPassword] = useState('');
   const [copied, setCopied] = useState(false);
-  const [ready, setReady] = useState(Boolean(initialPassword));
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (initialPassword) {
-      try { sessionStorage.setItem(storageKey(token), initialPassword); } catch { /* ignore */ }
-      setPassword(initialPassword);
-      setReady(true);
-      return;
-    }
     try {
       const saved = sessionStorage.getItem(storageKey(token));
       if (saved) setPassword(saved);
     } catch { /* ignore */ }
     setReady(true);
-  }, [token, initialPassword]);
+  }, [token]);
 
   const showPassword = (value: string, message?: string) => {
     setPassword(value);
@@ -60,7 +54,6 @@ export function ClaimPasswordView({
 
   const finish = () => {
     try { sessionStorage.removeItem(storageKey(token)); } catch { /* ignore */ }
-    void acknowledgeClaimPassword(token);
   };
 
   if (!ready) return <div className="text-muted small">Loading…</div>;
@@ -98,7 +91,7 @@ export function ClaimPasswordView({
     return (
       <div>
         <div className="alert alert-warning py-2 small">
-          This password was already viewed on this link. If you did not copy it, ask Desconservices to send a new secure link from Admin → Clients.
+          This password was already viewed on this link. If you did not copy it, use “Forgot password?” on the sign-in page to choose a new one.
         </div>
         <Link href="/client/login" className="btn btn-primary w-100">Go to sign in</Link>
       </div>

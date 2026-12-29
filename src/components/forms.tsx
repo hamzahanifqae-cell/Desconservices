@@ -1,10 +1,11 @@
 'use client';
 /* Client components that need local state: chat box, smart-assign dialog, service browser, workforce table. */
 import { useCallback, useMemo, useRef, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { assignRequest, cancelRequest, removeEmployeePhoto, resetEmployeePassword, setEmployeePhoto, type Result } from '@/actions/portal';
 import { certState, EMP_STATUS, fmtDate, matchScore, daysUntil, photoUrl, type Role } from '@/lib/format';
-import { Avatar, Chip, FoundIn, Hit, Stars, RatingText, Req } from './ui';
+import { Avatar, Breakdown, Chip, FoundIn, Hit, Price, Stars, RatingText, Req } from './ui';
 import { Modal, ModalForm, useToast } from './interactive';
 import { PhotoEditor } from './photo';
 import { RequestFields, ScopeFacts } from './request-fields';
@@ -100,9 +101,9 @@ type Emp = { id: string; name: string; email?: string; photo: string | null; tra
 
 const NO_DECLINES: string[] = [];
 
-export function AssignButton({ requestId, title, catId, city, people, current, employees, categories, label, className, declined = NO_DECLINES }: {
+export function AssignButton({ requestId, title, catId, city, people, current, employees, categories, label, className, declined = NO_DECLINES, hold }: {
   requestId: number; title: string; catId: string | null; city: string; people: number; current: string[];
-  employees: Emp[]; categories: { id: string; name: string }[]; label: React.ReactNode; className?: string; declined?: string[];
+  employees: Emp[]; categories: { id: string; name: string }[]; label: React.ReactNode; className?: string; declined?: string[]; hold: 'quote' | 'answer' | null;
 }) {
   const [open, setOpen] = useState(false);
   const [cat, setCat] = useState(catId ?? categories[0]?.id ?? '');
@@ -119,30 +120,31 @@ export function AssignButton({ requestId, title, catId, city, people, current, e
   // the best matches and everyone already picked; a search looks through all engineers
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const list = words.length ? ranked.filter(({ e }) => words.every(w => e.name.toLowerCase().includes(w))) : ranked.filter(({ e }, i) => i < Math.max(10, people + 5) || sel.includes(e.id));
-  // exactly as many people as the client asked for; for one person, picking someone else swaps them
-  const missing = people - sel.length, full = missing <= 0;
   const free = useMemo(() => employees.filter(e => !matchScore(e, null, city).blocked).length, [employees, city]);
-  const toggle = (id: string) => setSel(v => (v.includes(id) ? v.filter(x => x !== id) : people === 1 ? [id] : v.length < people ? [...v, id] : v));
+  const busy = employees.filter(e => e.status === 'on_job' && sel.includes(e.id) && !current.includes(e.id)).map(e => e.name);
+  const toggle = (id: string) => setSel(v => (v.includes(id) ? v.filter(x => x !== id) : [...v, id]));
+  // no accepted quotation yet: the button leads to it instead
+  if (hold) return <Link href={`/admin/requests/${requestId}#quotation`} className={(className ?? 'btn btn-primary').replace('btn-primary', 'btn-outline-primary')} title="People can be assigned once the client accepts the quotation">{hold === 'quote' ? 'Send quotation' : 'Waiting for client'}</Link>;
   return (
     <>
       <button type="button" className={className ?? 'btn btn-primary'} onClick={() => { setSel(current); setErr(''); setQ(''); setOpen(true); }}>{label}</button>
       {open && (
         <Modal title={`Assign: ${title}`} onClose={() => setOpen(false)} size="modal-lg">
           <div className="modal-body">
-            <div className="assign-facts"><span><i className="bi bi-geo-alt" />{city}</span><span><i className="bi bi-people" />{people} {people > 1 ? 'people' : 'person'} needed</span></div>
+            <div className="assign-facts"><span><i className="bi bi-geo-alt" />{city}</span><span><i className="bi bi-people" />{people} {people > 1 ? 'people' : 'person'} asked for</span></div>
             <div className="d-flex align-items-center gap-2 mb-3"><label className="small fw-semibold text-nowrap">Match by trade</label>
               <Select size="sm" style={{ maxWidth: 300 }} ariaLabel="Match by trade" value={cat} onChange={setCat} options={categories.map(c => ({ value: c.id, label: c.name, cat: c.id }))} /></div>
             <div className="wf-search assign-search mb-3"><i className="bi bi-search" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search engineers by name" aria-label="Search engineers by name" autoComplete="off" />
               {q && <button type="button" aria-label="Clear search" onClick={() => setQ('')}><i className="bi bi-x-lg" /></button>}</div>
             <div className="small text-muted mb-2" role="status">{words.length ? `${list.length} of ${employees.length} engineers match “${q.trim()}”` : <><i className="bi bi-stars text-orange" /> Best matches first, ranked by skill, city, availability, rating and valid certificates.</>}</div>
             {err && <div className="alert alert-danger py-2 small">{err}</div>}
-            {free < people && <div className="alert alert-warning py-2 small">The client asked for {people} people, but only {free} {free === 1 ? 'engineer is' : 'engineers are'} available. Add engineers in Workforce before assigning.</div>}
+            {!free && <div className="alert alert-warning py-2 small">No engineer is available now. Add engineers in Workforce, or wait until someone is free.</div>}
             {list.map(({ e, score, why, blocked }) => {
-              const on = sel.includes(e.id), extra = !on && full && people > 1;
+              const on = sel.includes(e.id);
               const tone = score >= 80 ? 'high' : score >= 60 ? 'mid' : 'low';
               return (
-                <label key={e.id} className={`match ${blocked || extra ? 'off' : ''} ${on ? 'on' : ''}`} title={blocked ? 'Not available: on leave or certificate expired' : extra ? `You already selected ${people}. Untick someone first.` : undefined}>
-                  <input type="checkbox" className="match-input" checked={on} disabled={(blocked && !on) || extra} onChange={() => toggle(e.id)} />
+                <label key={e.id} className={`match ${blocked ? 'off' : ''} ${on ? 'on' : ''}`} title={blocked ? 'Not available: on leave or certificate expired' : undefined}>
+                  <input type="checkbox" className="match-input" checked={on} disabled={blocked && !on} onChange={() => toggle(e.id)} />
                   <span className="match-tick" aria-hidden="true"><i className="bi bi-check-lg" /></span>
                   <span className="match-avatar"><Avatar name={e.name} photo={photoUrl(e)} /></span>
                   <div className="match-info">
@@ -160,11 +162,12 @@ export function AssignButton({ requestId, title, catId, city, people, current, e
             })}
             {!list.length && <div className="empty-state"><i className="bi bi-search" />{words.length ? 'No engineer has this name.' : 'No engineers yet.'}</div>}
           </div>
+          {busy.length > 0 && <div className="assign-busy"><i className="bi bi-hourglass-split" />{busy.join(' and ')} {busy.length > 1 ? 'are' : 'is'} on a job and can accept this one only after completing it.</div>}
           <div className="modal-footer assign-foot"><div className="assign-picked">
               {sel.length ? <span className="match-stack">{sel.slice(0, 5).map(id => { const em = employees.find(x => x.id === id); return em ? <span key={id} title={em.name}><Avatar name={em.name} photo={photoUrl(em)} size="sm" /></span> : null; })}{sel.length > 5 && <span className="assign-more">+{sel.length - 5}</span>}</span> : null}
-              <span className="small text-muted"><b className="text-dark">{sel.length}</b> of {people} selected{missing > 0 ? ` · select ${missing} more` : missing < 0 ? ` · remove ${-missing}` : ''}</span></div>
+              <span className="small text-muted">{sel.length ? <><b className="text-dark">{sel.length}</b> selected</> : 'Select at least one person'}</span></div>
             <button type="button" className="btn btn-light" onClick={() => setOpen(false)}>Cancel</button>
-            <button type="button" className="btn btn-primary" disabled={pending || missing !== 0} onClick={() => start(async () => {
+            <button type="button" className="btn btn-primary" disabled={pending || !sel.length} onClick={() => start(async () => {
               const r: Result = await assignRequest(requestId, sel);
               if (r.error) setErr(r.error); else { setOpen(false); toast(r.message ?? 'Assigned'); }
             })}>{pending ? <span className="spinner-border spinner-border-sm" /> : 'Assign & notify'}</button>
@@ -185,7 +188,7 @@ export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'al
     .filter(c => cat === 'all' || c.id === cat)
     .map(c => ({
       c,
-      services: c.services.filter(s => !needle || `${s.name} ${s.description} ${s.includes.join(' ')} ${c.name}`.toLowerCase().includes(needle)),
+      services: c.services.filter(s => !needle || `${s.name} ${/breakdown/i.test(s.name) ? 'equipment shutdown' : ''} ${s.description} ${s.includes.join(' ')} ${c.name}`.toLowerCase().includes(needle)),
     }))
     .filter(g => g.services.length > 0);
   const total = catalog.reduce((a, c) => a + c.services.length, 0);
@@ -214,14 +217,13 @@ export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'al
           </div>
           <div className="row g-3">
             {services.map(s => (
-              <div className="col-sm-6 col-lg-4 col-xxl-3" key={s.id}>
+              <div className="col-6 col-lg-4 col-xxl-3" key={s.id}>
                 <div className="svc-card">
-                  <div className="mb-2"><ServiceLogo serviceId={s.id} categoryId={c.id} color={c.color} size={56} eager={cat !== 'all'} /></div>
-                  <h6 className="fw-bold"><Hit text={s.name} q={q} /></h6>
-                  <p className="small text-muted flex-grow-1 mb-2"><Hit text={s.description} q={q} /></p>
+                  <h6><Breakdown text={s.name} q={q} /></h6>
+                  <p className="svc-text"><Hit text={s.description} q={q} /></p>
                   {s.includes.map(l => <FoundIn key={l} icon="bi-check2" label="Included" text={l} q={q} />)}
-                  <ScopeFacts s={s} />
-                  <ModalForm trigger={<span>Request<span className="svc-long"> this service</span></span>} triggerClass="btn btn-sm btn-outline-primary" title="Request a service" action={createAction} submitLabel="Submit request" redirectTo="/client/requests/:id">
+                  <div className="svc-mid"><div><Price value={s.price} /><ScopeFacts s={s} /></div><ServiceLogo serviceId={s.id} categoryId={c.id} color={c.color} size={96} className="svc-pic" eager={cat !== 'all'} /></div>
+                  <ModalForm trigger="Request Service" triggerClass="btn btn-primary" title="Request a service" action={createAction} submitLabel="Submit request" redirectTo="/client/requests/:id">
                     <RequestFields plants={plants} service={s} />
                   </ModalForm>
                 </div>
@@ -234,10 +236,11 @@ export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'al
         <div className="empty-state mb-4"><i className="bi bi-search" />No services match your search.</div>
       )}
       <div className="row g-3">
-        <div className="col-sm-6 col-lg-4 col-xxl-3"><div className="svc-card custom">
-          <ServiceLogo color="var(--ff-primary)" size={56} className="mb-2" variant="image" />
-          <h6 className="fw-bold">Can&apos;t find what you need?</h6><p className="small text-muted flex-grow-1">Describe the job in your own words. Our team will review it and assign the right expert.</p>
-          <ModalForm trigger="Describe a custom need" triggerClass="btn btn-sm btn-primary" title="Describe a custom need" action={createAction} submitLabel="Submit request" redirectTo="/client/requests/:id">
+        <div className="col-12 col-lg-4 col-xxl-3"><div className="svc-card custom">
+          <h6>Can&apos;t find what you need?</h6>
+          <p className="svc-text">Describe the job in your own words. Our team will review it and assign the right expert.</p>
+          <div className="svc-mid"><div /><ServiceLogo color="var(--ff-primary)" size={96} className="svc-pic" variant="image" /></div>
+          <ModalForm trigger="Describe a custom need" triggerClass="btn btn-primary" title="Describe a custom need" action={createAction} submitLabel="Submit request" redirectTo="/client/requests/:id">
             <RequestFields plants={plants} custom categories={catalog.map(c => ({ id: c.id, name: c.name }))} />
           </ModalForm>
         </div></div>
@@ -285,7 +288,7 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
         {!rows.length && <li className="empty-state"><i className="bi bi-search" />{employees.length ? 'No employees match these filters.' : 'No engineers yet. Tap Add employee to create the first one.'}</li>}
       </ul>
       <div className="table-responsive d-none d-lg-block"><table className="table table-clean mb-0 align-middle">
-        <thead><tr><th>Employee</th><th>Trade &amp; skills</th><th>City</th><th>Status</th><th>Jobs done</th><th>Certificates</th><th /></tr></thead>
+        <thead><tr><th>Employee</th><th>Trade &amp; skills</th><th>City</th><th>Status</th><th>Jobs done</th><th>Certificates</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
         <tbody>{rows.map(e => { const c = certState(e.certs), [sl, sc] = EMP_STATUS[e.status] ?? ['—', ''];
           const next = [...e.certs].sort((a, b) => +new Date(a.expiresAt) - +new Date(b.expiresAt))[0];
           return (
@@ -304,7 +307,7 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
         <Modal title={view.name} onClose={() => setViewId('')}>
           <div className="modal-body">
             <div className="d-flex gap-3 align-items-center mb-3"><PhotoEditor name={view.name} photo={photoUrl(view)} save={setEmployeePhoto.bind(null, view.id)} remove={removeEmployeePhoto.bind(null, view.id)} /><div><h5 className="fw-bold mb-0">{view.name}</h5><div className="text-muted">{view.trade} · {view.city}</div><Chip cls={EMP_STATUS[view.status]?.[1]}>{EMP_STATUS[view.status]?.[0]}</Chip> <span className="small text-muted">{view.jobs} {view.jobs === 1 ? 'job' : 'jobs'} done</span></div></div>
-            <div className="mb-3"><div className="small text-muted mb-1">Skills</div>{view.skills.map(s => <Chip key={s}>{catName(s)}</Chip>)}</div>
+            <div className="mb-3"><div className="small text-muted mb-1">Skills</div>{view.skills.map(s => <Chip key={s}>{catName(s)}</Chip>)}{!view.skills.length && <span className="text-muted">None yet. Add them in Service catalog, on a category.</span>}</div>
             <div><div className="small text-muted mb-1">Certificates</div>{view.certs.map(c => { const d = daysUntil(c.expiresAt); return (
               <div key={c.name} className="d-flex justify-content-between border rounded p-2 mb-1 small"><span><i className="bi bi-patch-check" /> {c.name}</span><Chip cls={d < 0 ? 'bad' : d <= 30 ? 'warn' : 'good'}>{d < 0 ? `Expired ${fmtDate(c.expiresAt)}` : `Valid to ${fmtDate(c.expiresAt)}`}</Chip></div>); })}</div>
             <div className="d-flex flex-wrap gap-2 mt-3">

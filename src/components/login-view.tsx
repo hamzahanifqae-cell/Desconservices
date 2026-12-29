@@ -7,7 +7,7 @@ import { AuthBackground, Brand } from './ui';
 const IMG = (id: string) => `/auth/${id}.jpg`; // saved locally in public/auth (Unsplash License)
 
 const FLOAT: Record<Role, [string, string, string][]> = {
-  client: [['bi-check-circle-fill', 'Job completed', 'teal'], ['bi-lightning-charge-fill', 'Engineer on the way', 'primary']],
+  client: [['bi-check-circle-fill', 'Job completed', 'teal'], ['bi-lightning-charge-fill', 'Proposal accepted', 'primary']],
   admin: [['bi-inbox-fill', '3 requests to assign', 'primary'], ['bi-alarm-fill', '100% response target met', 'teal']],
   employee: [['bi-geo-alt-fill', 'Site: Lahore Rolling Mill', 'primary'], ['bi-shield-check', 'Safety checklist done', 'teal']],
 };
@@ -48,7 +48,7 @@ export function LoginView({ role, demo, demoPassword }: { role: Role; demo: [str
     <main className="vx-auth-panel">
       <div className="vx-auth-inner">
         <span className="auth-badge"><i className={`bi ${p.icon}`} /> {p.title}</span>
-        <h4 className="vx-auth-title">Welcome to <span className="brand-name">Descon<b>services</b></span>! <span className="vx-wave-hand">👋</span></h4>
+        <h1 className="vx-auth-title">Welcome to <span className="brand-name">Descon<b>services</b></span>! <span className="vx-wave-hand">👋</span></h1>
         <p className="auth-lead">{p.lead}</p>
         <LoginForm
           role={role}
@@ -70,7 +70,7 @@ export function LoginView({ role, demo, demoPassword }: { role: Role; demo: [str
   return (
     <div className="vx-auth">
       <AuthBackground />
-      <a href="/" className="brand vx-auth-logo"><Brand /></a>
+      <header><a href="/" className="brand vx-auth-logo"><Brand /></a></header>
       {role === 'client' ? <FlipCard action={requestClientAccess} front={card} /> : card}
     </div>
   );

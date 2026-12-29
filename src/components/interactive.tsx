@@ -1,5 +1,6 @@
 'use client';
 /* Client-side interactive components: modals, toasts, menus, live refresh, signature pad and sign-in form. */
+import { endDraft } from './drafts';
 import { createContext, useActionState, useCallback, useContext, useEffect, useOptimistic, useRef, useState, useTransition, type PointerEvent as DragEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
@@ -36,17 +37,17 @@ export function FlipCard({ front, action }: { front: ReactNode; action: (fd: For
     if (turnTimer.current) clearTimeout(turnTimer.current);
     turnTimer.current = setTimeout(() => setTurning(false), 900);
   }, []);
-  useEffect(() => { if (flipped) { const t = setTimeout(() => backRef.current?.querySelector<HTMLInputElement>('input[name=companyName]')?.focus({ preventScroll: true }), 900); return () => clearTimeout(t); } }, [flipped]);
+  useEffect(() => { if (flipped) { const t = setTimeout(() => backRef.current?.querySelector<HTMLInputElement>('input[name=contactName]')?.focus({ preventScroll: true }), 900); return () => clearTimeout(t); } }, [flipped]);
   return (
     <FlipCtx.Provider value={flip}>
       <div className={`vx-flip ${flipped ? 'is-flipped' : ''} ${turning ? 'is-turning' : ''}`}>
         <div className="vx-flip-inner">
-          <div className="vx-face vx-face-front" aria-hidden={flipped}>{front}</div>
-          <div className="vx-face vx-face-back vx-auth-card" ref={backRef} aria-hidden={!flipped}>
+          <div className="vx-face vx-face-front" inert={flipped}>{front}</div>
+          <div className="vx-face vx-face-back vx-auth-card" ref={backRef} inert={!flipped}>
             <div className="vx-back-scroll">
+              <button type="button" className="btn btn-light btn-sm vx-back-btn" onClick={() => flip(false)} tabIndex={flipped ? 0 : -1}><i className="bi bi-arrow-left" /> Back</button>
               <div className="vx-back-head">
-                <button type="button" className="btn btn-light btn-sm vx-back-btn" onClick={() => flip(false)} tabIndex={flipped ? 0 : -1}><i className="bi bi-arrow-left" /> Back</button>
-                <h4 className="vx-back-title">Request client access 🏭</h4>
+                <h4 className="vx-back-title">Request client access</h4>
                 <span className="auth-badge"><i className="bi bi-building-add" /> Client access</span>
               </div>
               {done ? (
@@ -64,27 +65,17 @@ export function FlipCard({ front, action }: { front: ReactNode; action: (fd: For
                   start(async () => {
                     const r = await action(fd);
                     if (r?.error) { setErr(r.error); backRef.current?.querySelector('.vx-back-scroll')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-                    setDone(r?.message ?? 'Thanks — our team will review your request and email your login details.');
+                    setDone(r?.message ?? 'Our team will review your request and email you.');
                   });
                 }}>
-                  <p className="vx-back-lead">Tell us about your company and plant location. Our team will review it and email your login details.</p>
+                  <p className="vx-back-lead">These four details are enough. You can add the rest later, in your profile.</p>
                   {err && <div className="alert alert-danger py-2 small">{err}</div>}
                   <fieldset disabled={!flipped || pending}>
-                    <div className="vx-back-section"><i className="bi bi-buildings" /> Company</div>
-                    <div className="row g-2 mb-2">
-                      <div className="col-md-4"><label className="form-label">Company name<Req /></label><input className="form-control" name="companyName" required placeholder="e.g. GreenField Foods" /></div>
-                      <div className="col-md-4"><label className="form-label">Industry<Opt /></label><input className="form-control" name="industry" placeholder="e.g. Food processing" /></div>
-                      <div className="col-md-4"><label className="form-label">Your name<Req /></label><NameInput name="contactName" required placeholder="Full name" /></div>
-                      <div className="col-md-4"><label className="form-label">Your role<Opt /></label><input className="form-control" name="contactRole" placeholder="e.g. Maintenance Manager" /></div>
-                      <div className="col-md-4"><label className="form-label">Email<Req /></label><GmailInput name="email" required /></div>
-                      <div className="col-md-4"><label className="form-label">Phone<Req /></label><PhoneInput name="phone" required /></div>
-                    </div>
-                    <div className="vx-back-section"><i className="bi bi-geo-alt" /> Plant location</div>
-                    <div className="row g-2 mb-2">
-                      <div className="col-md-4"><label className="form-label">Plant name<Req /></label><input className="form-control" name="plantName" required placeholder="e.g. Karachi Processing Plant" /></div>
-                      <div className="col-md-3"><label className="form-label">City<Req /></label><Select name="plantCity" options={CITIES.map(c => ({ value: c, label: c, icon: 'bi-geo-alt' }))} defaultValue="Karachi" /></div>
-                      <div className="col-md-5"><label className="form-label">Plant address<Req /></label><input className="form-control" name="plantAddress" required placeholder="Street, industrial area" /></div>
-                      <div className="col-12"><label className="form-label">Anything else?<Opt /></label><input className="form-control" name="notes" maxLength={1000} placeholder="Services you need, number of sites…" /></div>
+                    <div className="vx-back-short">
+                      <div><label className="form-label">Your name<Req /></label><NameInput name="contactName" required placeholder="Full name" /></div>
+                      <div><label className="form-label">Company name<Req /></label><input className="form-control" name="companyName" maxLength={100} required placeholder="e.g. GreenField Foods" /></div>
+                      <div><label className="form-label">Email<Req /></label><GmailInput name="email" required /></div>
+                      <div><label className="form-label">City<Req /></label><Select name="city" ariaLabel="City" defaultValue="" placeholder="Choose your city" options={CITIES.map(c => ({ value: c, label: c, icon: 'bi-geo-alt' }))} /></div>
                     </div>
                     <button className="btn btn-primary w-100 mt-2 vx-back-submit">{pending ? <><span className="spinner-border spinner-border-sm" /> Sending…</> : <>Send request <i className="bi bi-send" /></>}</button>
                   </fieldset>
@@ -303,11 +294,12 @@ export function Modal({ title, onClose, size = '', children }: { title: ReactNod
 }
 
 /** A button that opens a modal containing a form; the form is sent to a Server Action. */
-export function ModalForm({ trigger, triggerClass = 'btn btn-primary', title, action, submitLabel = 'Save', submitClass = 'btn-primary', size = '', redirectTo, children, hideCancel }: {
+export function ModalForm({ trigger, triggerClass = 'btn btn-primary', title, action, submitLabel = 'Save', submitClass = 'btn-primary', size = '', redirectTo, children, hideCancel, autoOpen }: {
   trigger: ReactNode; triggerClass?: string; title: ReactNode; action: (fd: FormData) => Promise<Result>;
-  submitLabel?: ReactNode; submitClass?: string; size?: string; redirectTo?: string; children: ReactNode; hideCancel?: boolean;
+  submitLabel?: ReactNode; submitClass?: string; size?: string; redirectTo?: string; children: ReactNode; hideCancel?: boolean; autoOpen?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => { if (autoOpen) setOpen(true); }, [autoOpen]);
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
   const toast = useToast();
@@ -327,6 +319,7 @@ export function ModalForm({ trigger, triggerClass = 'btn btn-primary', title, ac
               const ready = await shrinkImages(fd);
               const r = ready.error ? { error: ready.error } : await send(() => action(ready.fd));
               if (r?.error) { setErr(r.error); body?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+              endDraft(fd.get('draft'));
               close();
               if ('message' in r && r.message) toast(r.message);
               if (redirectTo) router.push(redirectTo.replace(':id', String(('id' in r && r.id) || '')));
@@ -536,25 +529,32 @@ export function useTheme() {
 }
 
 /** Profile at the foot of the sidebar; its menu opens upwards. */
-function UserMenu({ name, photo, sub, logoutAction }: { name: string; photo?: string | null; sub: string; logoutAction: () => Promise<void> }) {
+function UserMenu({ name, photo, sub, profile, logoutAction }: { name: string; photo?: string | null; sub: string; profile?: string; logoutAction: () => Promise<void> }) {
   const { open, setOpen, ref } = useDropdown();
   const { dark, toggle: toggleTheme } = useTheme();
+  const path = usePathname();
+  useEffect(() => setOpen(false), [path, setOpen]);
+  const avatar = <span className="ub-avatar">{initials(name)}{photo && <img src={photo} alt="" />}<span className="ub-status" title="Online" /></span>;
   return (
     <div className="ff-dropdown ff-sidebar-foot" ref={ref}>
       {open && (
-        <div className="dropdown-menu ub-menu" role="menu">
+        <div className="dropdown-menu ub-menu">
+          <div className="ub-head">{avatar}<span className="ub-text"><b>{name}</b><small>{sub}</small></span></div>
+          <div role="menu" aria-label="Account">
+          {profile && <Link href={profile} className="dropdown-item" role="menuitem"><i className="bi bi-person" />My profile<i className="bi bi-chevron-right ub-go" /></Link>}
           <button type="button" className="dropdown-item" role="menuitemcheckbox" aria-checked={dark} onClick={toggleTheme}>
             <i className={`bi ${dark ? 'bi-sun' : 'bi-moon-stars'}`} />Dark mode
             <span className={`ub-switch ${dark ? 'on' : ''}`} aria-hidden="true"><span /></span>
           </button>
-          <div className="ub-divider" />
-          <form action={logoutAction}><button className="dropdown-item ub-signout" role="menuitem"><i className="bi bi-box-arrow-right" />Sign out</button></form>
+          <div className="ub-divider" role="separator" />
+          <form action={logoutAction} role="none"><button className="dropdown-item ub-signout" role="menuitem"><i className="bi bi-box-arrow-right" />Sign out</button></form>
+          </div>
         </div>
       )}
-      <button type="button" className={`user-block ${open ? 'is-open' : ''}`} title={name} aria-label={`${name}, account menu`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="ub-avatar">{initials(name)}{photo && <img src={photo} alt="" />}<span className="ub-status" title="Online" /></span>
+      <button type="button" className={`user-block ${open ? 'is-open' : ''}`} title={name} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {avatar}
         <span className="ub-text"><span className="ub-name">{name}</span><span className="ub-role">{sub}</span></span>
-        <i className="bi bi-chevron-up ub-caret" />
+        <span className="ub-caret"><i className="bi bi-chevron-expand" /></span>
       </button>
     </div>
   );
@@ -572,11 +572,11 @@ export function Sidebar({ nav, portalLabel, name, photo, sub, logoutAction }: { 
       <aside className="ff-sidebar">
         <div className="ff-brand"><Link href={nav[0].href} className="brand"><Brand /></Link></div>
         <div className="portal-tag">{portalLabel}</div>
-        <nav>{nav.map((n, i) => (
+        <nav aria-label="Main menu">{nav.map((n, i) => (
           <Link key={n.href} href={n.href} className={isActive(n.href, i) ? 'active' : ''} title={n.label}><i className={`bi ${n.icon}`} /><span className="nav-label">{n.label}</span>
             {!!n.badge && <span className={`badge rounded-pill ${n.badgeClass ?? 'bg-danger'}`}>{n.badge}</span>}</Link>
         ))}</nav>
-        <UserMenu name={name} photo={photo} sub={sub} logoutAction={logoutAction} />
+        <UserMenu name={name} photo={photo} sub={sub} profile={nav.find(n => n.href.endsWith('/profile'))?.href} logoutAction={logoutAction} />
       </aside>
     </>
   );
@@ -589,8 +589,8 @@ export function PageTitle({ nav }: { nav: NavItem[] }) {
   const detail = hit && path !== hit.href;
   return (
     <div className="page-head">
-      <h2>{label}</h2>
-      <nav className="crumb"><Link href={nav[0].href}>Home</Link><i className="bi bi-chevron-right" />{detail ? <><Link href={hit.href}>{label}</Link><i className="bi bi-chevron-right" />Details</> : <span className="text-dark">{label}</span>}</nav>
+      <h1>{label}</h1>
+      <nav className="crumb" aria-label="Where you are"><Link href={nav[0].href}>Home</Link><i className="bi bi-chevron-right" />{detail ? <><Link href={hit.href}>{label}</Link><i className="bi bi-chevron-right" />Details</> : <span className="text-dark">{label}</span>}</nav>
     </div>
   );
 }
@@ -759,7 +759,7 @@ export function AuthSlides({ slides, images, children }: { slides: string[]; ima
       <div className="auth-quote">
         <div className="auth-quote-ic"><i className="bi bi-quote" /></div>
         <p key={i}>{slides[i]}</p>
-        <div className="auth-dots">{slides.map((s, n) => <button type="button" key={s} aria-label={`Slide ${n + 1}`} className={n === i ? 'on' : ''} onClick={() => go(n)} />)}</div>
+        <div className="auth-dots">{slides.map((s, n) => <button type="button" tabIndex={-1} key={s} aria-label={`Slide ${n + 1}`} className={n === i ? 'on' : ''} onClick={() => go(n)} />)}</div>
       </div>
     </>
   );
