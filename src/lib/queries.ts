@@ -1,15 +1,18 @@
 import { validId } from '@/lib/format';
 /* Read-side database queries used by server components. */
-import { and, asc, count, desc, eq, inArray, not, notExists, notLike, type SQL, like, max, sql, lte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, not, notExists, notLike, type SQL, like, max, sql, lte } from 'drizzle-orm';
 import { cache } from 'react';
 import { db, schema as s } from '@/db';
-import { code, ROLE_LABEL, type Viewer } from './format';
+import { BUSY, code, discountFor, QUEUE, ROLE_LABEL, type Viewer } from './format';
 
 /** Read once per page, however many components ask. */
 const loadCatalog = cache(async () => Promise.all([
   db.select().from(s.categories).orderBy(asc(s.categories.sort), asc(s.categories.name)),
   db.select().from(s.services).orderBy(asc(s.services.sort), asc(s.services.name)),
 ]));
+
+/** The offer banner, switched on or not. Read once per page. */
+export const getBanner = cache(async () => (await db.select().from(s.banner))[0] ?? null);
 
 /** Categories with their services. `activeOnly` is what clients see: live services in categories that are on. */
 export async function getCatalog(opts: { activeOnly?: boolean } = {}) {
@@ -20,12 +23,13 @@ export async function getCatalog(opts: { activeOnly?: boolean } = {}) {
 
 /** A service in the shape the request form needs. */
 const forForm = (c: { id: string; name: string; color: string }, v: typeof s.services.$inferSelect) =>
-  ({ id: v.id, name: v.name, description: v.description, catId: c.id, catName: c.name, color: c.color, includes: v.includes, prepare: v.prepare, duration: v.duration, team: v.team, price: v.price });
+  ({ id: v.id, name: v.name, description: v.description, catId: c.id, catName: c.name, color: c.color, includes: v.includes, prepare: v.prepare, duration: v.duration, team: v.team, price: v.price, discount: v.discount });
 export type FormService = ReturnType<typeof forForm>;
 
 /** The catalogue as sent to a client's browser. */
 export async function getClientCatalog() {
-  return (await getCatalog({ activeOnly: true })).map(c => ({ id: c.id, name: c.name, description: c.description, color: c.color, services: c.services.map(v => forForm(c, v)) }));
+  const promo = await getBanner();
+  return (await getCatalog({ activeOnly: true })).map(c => ({ id: c.id, name: c.name, description: c.description, color: c.color, services: c.services.map(v => forForm(c, { ...v, discount: discountFor(promo, v) })) }));
 }
 
 /** A service behind a fixed button (emergency, AMC quote), or undefined while it is switched off; the button then sends a custom request. */
@@ -69,11 +73,11 @@ export async function getRequests(where?: SQL) {
   const completed = await db.select({ requestId: s.events.requestId, at: s.events.at }).from(s.events)
     .where(and(inArray(s.events.requestId, ids), eq(s.events.status, 'completed'))).orderBy(desc(s.events.at));
   const [cats] = await loadCatalog();
-  return rows.map(({ r, client, plant, serviceName, serviceCat }) => {
+  return rows.map(({ r: { price, priceDiscount: _, ...r }, client, plant, serviceName, serviceCat }) => {
     const catId = r.custom ? r.categoryId : serviceCat;
     const mine = quotes.filter(x => x.requestId === r.id);
     return {
-      ...r, code: code(r.id), client, plant,
+      ...r, code: code(r.id), client, plant, priced: price !== null, // not the price itself, see above
       title: r.custom ? (r.title ?? 'Custom request') : (serviceName ?? 'Service'),
       category: cats.find(c => c.id === catId) ?? null,
       team: team.filter(t => t.requestId === r.id),
@@ -103,7 +107,8 @@ export async function getRequestDetail(rawId: number | string) {
     .where(eq(s.messages.requestId, id)).orderBy(asc(s.messageReads.at));
   const chatBlocked = await db.select({ person: s.chatBlocks.person, at: s.chatBlocks.at }).from(s.chatBlocks).where(eq(s.chatBlocks.requestId, id));
   const files = await db.select().from(s.attachments).where(eq(s.attachments.requestId, id)).orderBy(asc(s.attachments.id));
-  const [scope] = r.serviceId ? await db.select({ includes: s.services.includes, prepare: s.services.prepare, duration: s.services.duration, team: s.services.team, price: s.services.price }).from(s.services).where(eq(s.services.id, r.serviceId)) : [];
+  const [scope] = r.serviceId ? await db.select({ includes: s.services.includes, prepare: s.services.prepare, duration: s.services.duration, team: s.services.team }).from(s.services).where(eq(s.services.id, r.serviceId)) : [];
+  const [money] = await db.select({ asked: s.requests.price, askedOff: s.requests.priceDiscount, now: s.services.price, nowOff: s.services.discount }).from(s.requests).leftJoin(s.services, eq(s.requests.serviceId, s.services.id)).where(eq(s.requests.id, id));
   const quotations = await db.select().from(s.quotations).where(eq(s.quotations.requestId, id)).orderBy(desc(s.quotations.id));
   const payments = await db.select().from(s.payments).where(eq(s.payments.requestId, id)).orderBy(desc(s.payments.paidOn), desc(s.payments.id));
   const [report] = await db.select().from(s.reports).where(eq(s.reports.requestId, id));
@@ -111,7 +116,9 @@ export async function getRequestDetail(rawId: number | string) {
   const teamFull = teamIds.length ? await db.select().from(s.employees).where(inArray(s.employees.id, teamIds)) : [];
   const certs = teamIds.length ? await db.select().from(s.certificates).where(inArray(s.certificates.employeeId, teamIds)) : [];
   return {
-    ...r, clientFull, history, files, chatBlocked, quotations, payments, scope: scope ?? null, price: scope?.price ?? null,
+    ...r, clientFull, history, files, chatBlocked, quotations, payments, scope: scope ?? null,
+    // the price the client saw, or else today's price as a start for the quotation
+    price: money.asked ?? money.now, discount: money.asked !== null ? money.askedOff : money.askedOff ?? money.nowOff,
     messages: msgs.map(m => ({ ...m, reads: reads.filter(x => x.messageId === m.id).map(x => ({ reader: x.reader, at: x.at, name: x.reader === 'admin' ? ROLE_LABEL.admin : x.employee ?? clientFull.contactName })) })),
     report: report ?? null,
     teamFull: teamFull.map(e => ({ ...e, accepted: r.team.find(t => t.id === e.id)?.accepted ?? false, certs: certs.filter(c => c.employeeId === e.id) })),
@@ -137,11 +144,27 @@ export async function getTopClients() {
 }
 export type TopClient = Awaited<ReturnType<typeof getTopClients>>[number];
 
+/** Who has an emergency job that is not completed yet, working on it or waiting to. Nobody gets a second one. */
+export const emergencyJobs = () => db.select({ id: s.requests.id, employeeId: s.assignments.employeeId }).from(s.assignments).innerJoin(s.requests, eq(s.assignments.requestId, s.requests.id))
+  .where(and(eq(s.requests.urgency, 'Emergency'), inArray(s.requests.status, ['assigned', ...BUSY])));
+
+/** The engineers of a job who asked for leave. Kept apart from the request itself, because clients read that and the reason is private. */
+export const getLeave = (requestId: number) => db.select({ employeeId: s.employees.id, name: s.employees.name, state: s.assignments.leaveState, reason: s.assignments.leaveReason, at: s.assignments.leaveAskedAt })
+  .from(s.assignments).innerJoin(s.employees, eq(s.assignments.employeeId, s.employees.id)).where(and(eq(s.assignments.requestId, requestId), isNotNull(s.assignments.leaveState)));
+
+/** Did this job wait in the queue before it became ready? Only then can the engineer ask for leave. */
+export async function cameFromQueue(requestId: number) {
+  const [last] = await db.select({ status: s.events.status, by: s.events.by }).from(s.events)
+    .where(and(eq(s.events.requestId, requestId), inArray(s.events.status, ['assigned', 'accepted']))).orderBy(desc(s.events.id)).limit(1);
+  return last?.status === 'accepted' && last.by === QUEUE;
+}
+
 export async function getEmployees() {
   const emps = await db.select().from(s.employees).orderBy(asc(s.employees.name));
   const certs = await db.select().from(s.certificates);
+  const sos = await emergencyJobs();
   // this list is sent to the browser (assign pop-up, workforce table), so the password hash must stay behind
-  return emps.map(({ passwordHash: _, ...e }) => ({ ...e, certs: certs.filter(c => c.employeeId === e.id) }));
+  return emps.map(({ passwordHash: _, ...e }) => ({ ...e, emergencies: sos.filter(x => x.employeeId === e.id).map(x => x.id), certs: certs.filter(c => c.employeeId === e.id) }));
 }
 export type EmployeeRow = Awaited<ReturnType<typeof getEmployees>>[number];
 

@@ -114,11 +114,25 @@ export const services = pgTable('services', {
   prepare: text('prepare').notNull().default(''), // what the client should have ready
   duration: text('duration').notNull().default(''),
   team: integer('team').notNull().default(1), // usual number of people
-  price: integer('price'), // starting price in rupees; null = "Price on request"
+  price: integer('price'), // in rupees, final unless a quotation is accepted; null = "Price on request"
+  discount: real('discount'), // percent off that price; null = no discount
   image: text('image'), // as in categories
   updatedAt: timestamp('updated_at', { withTimezone: true }),
   updatedBy: text('updated_by'),
 }, t => [index('services_category_idx').on(t.categoryId)]);
+
+/** The offer banner on the client's front page: one row (id 1), or none while the office has not made one. */
+export const banner = pgTable('banner', {
+  id: integer('id').primaryKey().default(1),
+  title: text('title').notNull(),
+  description: text('description').notNull().default(''),
+  percent: real('percent'), // one discount for every service; null = none
+  each: boolean('each').notNull().default(false), // then `discounts` counts: service id -> percent
+  discounts: jsonb('discounts').$type<Record<string, number>>().notNull().default({}),
+  active: boolean('active').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: text('updated_by').notNull(),
+});
 
 /* ---------- work ---------- */
 export const requests = pgTable('requests', {
@@ -142,6 +156,8 @@ export const requests = pgTable('requests', {
   editState: text('edit_state'), // null | asked (waiting for the office) | allowed (the client may save one edit)
   editReason: text('edit_reason'),
   contractMonths: integer('contract_months'), // only for a yearly contract (AMC): how long it should run, from the preferred date
+  price: integer('price'), // the service's price when the client sent this; null = there was none, so a quotation is needed
+  priceDiscount: real('price_discount'), // percent off at that moment; without a price it is meant for the quotation
   // emergency requests only
   termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
   termsAcceptedBy: text('terms_accepted_by'),
@@ -203,6 +219,9 @@ export const assignments = pgTable('assignments', {
   employeeId: text('employee_id').notNull().references(() => employees.id),
   accepted: boolean('accepted').notNull().default(false),
   assignedAt: timestamp('assigned_at', { withTimezone: true }).notNull().defaultNow(),
+  leaveState: text('leave_state'), // null | asked (waiting for the office) | refused. An approved one takes the engineer off the job
+  leaveReason: text('leave_reason'),
+  leaveAskedAt: timestamp('leave_asked_at', { withTimezone: true }),
 }, t => [primaryKey({ columns: [t.requestId, t.employeeId] })]);
 
 export const events = pgTable('events', {

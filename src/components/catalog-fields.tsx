@@ -1,14 +1,23 @@
-/* The fields of the category and service forms (no hooks, so they can render in server components). */
-import { deleteCategory, deleteService } from '@/actions/catalog';
-import { CATEGORY_COLORS, CATEGORY_ICONS, CORE_SERVICES, DURATIONS, categoryImage, serviceImage } from '@/lib/catalog';
-import { fmtDT, MAX_PRICE, photoUrl } from '@/lib/format';
+'use client';
+/* The category and service forms of the office. They are built in the browser when one is opened: a page with every service would be very heavy with all forms in it. */
+import { createContext, useContext, type ReactNode } from 'react';
+import { deleteCategory, deleteService, saveCategory, saveService } from '@/actions/catalog';
+import { CATEGORY_COLORS, CATEGORY_ICONS, DURATIONS, categoryImage, keepReason, serviceImage } from '@/lib/catalog';
+import { fmtDT, photoUrl, promoFor, type Promo } from '@/lib/format';
 import type { Catalog } from '@/lib/queries';
-import { ActionButton } from './interactive';
+import { ActionButton, ModalForm } from './interactive';
 import { PhotoField } from './photo';
+import { PriceFields } from './price-fields';
 import { Select } from './select';
 import { Avatar, Opt, Req } from './ui';
 
-type Category = Catalog[number];
+type Category = Omit<Catalog[number], 'services'>;
+type Service = Catalog[number]['services'][number];
+type Choices = { all: { id: string; name: string }[]; engineers: Engineer[]; promo: Promo };
+const Choices = createContext<Choices>({ all: [], engineers: [], promo: null });
+/** Goes around the buttons below: the categories and engineers their forms offer. */
+export const CatalogChoices = ({ children, ...v }: Choices & { children: ReactNode }) => <Choices value={v}>{children}</Choices>;
+
 export type Engineer = { id: string; name: string; trade: string; photo: string | null; skills: string[] };
 
 function Footer({ item, canDelete, reason, what, remove, redirectTo }: { item: { name: string; updatedAt: Date | null; updatedBy: string | null }; canDelete: boolean; reason: string; what: string; remove: () => ReturnType<typeof deleteService>; redirectTo?: string }) {
@@ -20,7 +29,8 @@ function Footer({ item, canDelete, reason, what, remove, redirectTo }: { item: {
   );
 }
 
-export function CategoryFields({ category, all, engineers, deletable = false }: { category?: Category; all: Category[]; engineers: Engineer[]; deletable?: boolean }) {
+function CategoryFields({ category, deletable = false }: { category?: Category; deletable?: boolean }) {
+  const { all, engineers } = useContext(Choices);
   const others = all.filter(c => c.id !== category?.id);
   const at = category ? all.findIndex(c => c.id === category.id) : all.length;
   return (
@@ -48,19 +58,15 @@ export function CategoryFields({ category, all, engineers, deletable = false }: 
   );
 }
 
-/** Why a service must stay, or undefined when it can be deleted. The action checks the same again. */
-export const keepReason = (id: string, requests: number) => CORE_SERVICES[id] ? `Used by ${CORE_SERVICES[id]}, so it can’t be deleted. Switch it off to hide it.`
-  : requests ? `Used in ${requests} ${requests === 1 ? 'request' : 'requests'}, so it can’t be deleted. Switch it off to hide it.` : undefined;
-
-export function ServiceFields({ service, categoryId, all, requests = 0 }: { service?: Category['services'][number]; categoryId?: string; all: Category[]; requests?: number }) {
+function ServiceFields({ service, categoryId, requests = 0 }: { service?: Service; categoryId?: string; requests?: number }) {
+  const { all, promo } = useContext(Choices);
   return (
     <>
       <div className="row g-3">
         <div className="col-md-7"><label className="form-label" htmlFor="sv-name">Service name<Req /></label><input id="sv-name" className="form-control" name="name" defaultValue={service?.name} required minLength={2} maxLength={80} /></div>
         <div className="col-md-5"><label className="form-label">Category<Req /></label><Select name="cat" ariaLabel="Category" defaultValue={service?.categoryId ?? categoryId} options={all.map(c => ({ value: c.id, label: c.name, cat: c.id }))} /></div>
         <div className="col-12"><label className="form-label" htmlFor="sv-desc">Short description<Req /></label><textarea id="sv-desc" className="form-control" name="desc" rows={2} defaultValue={service?.description} required minLength={5} maxLength={300} /></div>
-        <div className="col-12"><label className="form-label" htmlFor="sv-price">Starting price in rupees<Opt /></label><input id="sv-price" type="number" inputMode="numeric" className="form-control" name="price" min={1} max={MAX_PRICE} step={1} defaultValue={service?.price ?? ''} placeholder="e.g. 25000" />
-          <div className="form-text">Clients see “From Rs …” on the service card. Leave it empty to show “Price on request”.</div></div>
+        <PriceFields price={service?.price ?? null} discount={service?.discount ?? null} promo={promoFor(promo, service?.id ?? '')} />
         <div className="col-md-7"><label className="form-label">Usual duration<Opt /></label><Select name="duration" ariaLabel="Usual duration" defaultValue={service?.duration ?? ''} options={[{ value: '', label: 'Not set' }, ...DURATIONS.map(d => ({ value: d, label: d }))]} /></div>
         <div className="col-md-5"><label className="form-label" htmlFor="sv-team">Usual team size<Req /></label><input id="sv-team" type="number" className="form-control" name="team" min={1} max={200} defaultValue={service?.team ?? 1} required /></div>
         <div className="col-12"><label className="form-label" htmlFor="sv-inc">What&apos;s included <span className="text-muted fw-normal">(one per line)</span><Opt /></label><textarea id="sv-inc" className="form-control" name="includes" rows={4} defaultValue={service?.includes.join('\n')} placeholder={'Site inspection\nInstallation and testing\nTest report'} /></div>
@@ -71,3 +77,16 @@ export function ServiceFields({ service, categoryId, all, requests = 0 }: { serv
     </>
   );
 }
+
+export const AddCategory = () => (
+  <ModalForm trigger={<><i className="bi bi-folder-plus" /> Add category</>} triggerClass="btn btn-hero" title="Add category" size="modal-lg" action={saveCategory.bind(null, null)} submitLabel="Add category" redirectTo="/admin/services?cat=:id"><CategoryFields /></ModalForm>
+);
+export const EditCategory = ({ category, deletable }: { category: Category; deletable: boolean }) => (
+  <ModalForm trigger={<><i className="bi bi-pencil" /> Edit<span className="visually-hidden"> {category.name}</span></>} triggerClass="btn btn-sm btn-outline-primary" title="Edit category" size="modal-lg" action={saveCategory.bind(null, category.id)} submitLabel="Save"><CategoryFields category={category} deletable={deletable} /></ModalForm>
+);
+export const AddService = ({ categoryId }: { categoryId: string }) => (
+  <ModalForm trigger={<><i className="bi bi-plus-lg" /> Add service</>} triggerClass="btn btn-sm btn-primary" title="Add service" size="modal-lg" action={saveService.bind(null, null)} submitLabel="Add service"><ServiceFields categoryId={categoryId} /></ModalForm>
+);
+export const EditService = ({ service, requests }: { service: Service; requests: number }) => (
+  <ModalForm trigger={<><i className="bi bi-pencil" /> Edit<span className="visually-hidden"> {service.name}</span></>} triggerClass="btn btn-primary" title="Edit service" size="modal-lg" action={saveService.bind(null, service.id)} submitLabel="Save"><ServiceFields service={service} requests={requests} /></ModalForm>
+);

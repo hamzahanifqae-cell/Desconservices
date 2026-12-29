@@ -1,18 +1,19 @@
 import { nameError } from '@/lib/validate';
 import { FilesInput, NameInput } from '@/components/fields';
-import { code, currentJob, validId, viewerOf } from '@/lib/format';
+import { code, validId, viewerOf } from '@/lib/format';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { acceptJob, completeSafety, holdJob, resumeJob, submitReport } from '@/actions/portal';
+import { askLeave, completeSafety, holdJob, resumeJob, submitReport, withdrawLeave } from '@/actions/portal';
 import { requireEmployee } from '@/lib/auth';
-import { getRequestDetail } from '@/lib/queries';
+import { cameFromQueue, getLeave, getRequestDetail } from '@/lib/queries';
 import { ago, fmtDate, fmtDT, isAmc } from '@/lib/format';
 import { Card, Chip, JobHero, StatusBadge, Stepper, Urgency, Opt, Req } from '@/components/ui';
 import { ActionButton, ModalForm, SignaturePad } from '@/components/interactive';
 import { ServiceScope } from '@/components/request-fields';
 import { ContractPeriod, FileChips, Messages, ReportCard, ReviewCard, TeamCard } from '@/components/request-detail';
-import { DeclineButton, myJobs } from '@/components/employee';
-import { Select } from '@/components/select';
+import { myJobs } from '@/components/employee';
+import { LeaveReason } from '@/components/next-job';
+import { ReasonPicker } from '@/components/select';
 
 const SAFETY = ['I am wearing full PPE (helmet, shoes, gloves, glasses)', 'Permit to work is signed by the plant', 'Machine is isolated and locked out (LOTO)', 'Work area is clear and safe'];
 
@@ -32,20 +33,26 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
   const r = await getRequestDetail(Number(id));
   const me = r?.team.find(t => t.id === e.id);
   if (!r || !me) notFound();
-  const fresh = ['assigned', 'accepted'].includes(r.status) && !me.accepted;
-  const waitingFor = r.team.filter(t => !t.accepted).map(t => t.name);
+  const leave = r.status === 'accepted' ? await getLeave(r.id) : [], myLeave = leave.find(l => l.employeeId === e.id)?.state;
+  const canAsk = r.status === 'accepted' && !myLeave && await cameFromQueue(r.id);
   let next: React.ReactNode = null;
-  const busy = fresh ? currentJob(await myJobs(e.id), e.id) : undefined;
-  if (busy) next = <><div className="alert alert-info small"><i className="bi bi-lock me-1" />Complete <Link href={`/employee/jobs/${busy.id}`} className="fw-semibold text-decoration-underline">{busy.code}</Link> first. Then you can accept this job.</div>
-    <button type="button" className="btn btn-success w-100 mb-2" disabled><i className="bi bi-lock" /> Accept job</button><DeclineButton id={r.id} className="btn btn-outline-danger w-100" /></>;
-  else if (fresh) next = <><ActionButton className="btn btn-success w-100 mb-2" action={acceptJob.bind(null, r.id)}><i className="bi bi-check-lg" /> Accept job</ActionButton><DeclineButton id={r.id} className="btn btn-outline-danger w-100" /></>;
-  else if (['assigned', 'accepted'].includes(r.status) && waitingFor.length) next = <div className="alert alert-info small mb-0"><i className="bi bi-hourglass-split me-1" />You accepted. Waiting for {waitingFor.join(', ')} to accept, then you can start the work.</div>;
+  if (r.status === 'assigned') {
+    const { current } = await myJobs(e.id);
+    const others = r.teamFull.filter(t => t.id !== e.id && t.status !== 'available').map(t => t.name);
+    next = <div className="alert alert-info small mb-0"><i className="bi bi-hourglass-split me-1" /><b>This job is in your queue.</b> {current
+      ? <>You can start it after you complete <Link href={`/employee/jobs/${current.id}`} className="fw-semibold text-decoration-underline">{current.code}</Link>{others.length ? `, once ${others.join(', ')} can join too` : ''}.</>
+      : others.length ? `You can start it when ${others.join(', ')} can join.` : e.status === 'leave' ? 'You can start it when you are available again.' : 'It will be ready in a moment.'}</div>;
+  }
   else if (r.status === 'review') next = <div className="alert alert-info small mb-0"><i className="bi bi-people me-1" />The office is completing the team. You will be told when it is ready.</div>;
-  else if (['assigned', 'accepted', 'on_way'].includes(r.status)) next = <>
+  else if (leave.some(l => l.state === 'asked')) next = <><div className="alert alert-info small mb-2"><i className="bi bi-moon me-1" />{myLeave === 'asked' ? 'You asked for leave. The office will answer soon.' : `${leave.find(l => l.state === 'asked')!.name} asked for leave. You can start when the office has answered.`}</div>
+    {myLeave === 'asked' && <ActionButton className="btn btn-outline-primary w-100" action={withdrawLeave.bind(null, r.id)}>I can do this job after all</ActionButton>}</>;
+  else if (['accepted', 'on_way'].includes(r.status)) next = <>
+    {myLeave === 'refused' && <div className="alert alert-warning small"><i className="bi bi-info-circle me-1" />The office could not approve your leave. Please go on with this job.</div>}
     <ModalForm trigger={<><i className="bi bi-play-fill" /> Start work</>} triggerClass="btn btn-primary w-100" title="Safety checklist" action={safetyAction.bind(null, r.id)} submitLabel="Start work" hideCancel>
       <p className="small text-muted">Tick every item before starting work.<Req /></p>
       {SAFETY.map((t, i) => <div className="form-check check-row border rounded p-3 mb-2" key={t}><input className="form-check-input" type="checkbox" name="check" value={i} required id={`sf${i}`} /><label className="form-check-label" htmlFor={`sf${i}`}>{t}</label></div>)}
-    </ModalForm><div className="small text-muted mt-2">Press this at the plant. You will complete the safety checklist first.</div></>;
+    </ModalForm><div className="small text-muted mt-2">Press this at the plant. You will complete the safety checklist first.</div>
+    {canAsk && <ModalForm trigger={<><i className="bi bi-moon" /> Ask for leave</>} triggerClass="btn btn-outline-secondary w-100 mt-3" title="Ask for leave" action={askLeave.bind(null, r.id)} submitLabel="Send request"><LeaveReason /></ModalForm>}</>;
   else if (r.status === 'in_progress') next = <>
     <ModalForm trigger={<><i className="bi bi-clipboard-check" /> Complete job</>} triggerClass="btn btn-success w-100 mb-2" title="Job report" action={submitReport} submitLabel="Submit report" submitClass="btn-success">
       <input type="hidden" name="id" value={r.id} />
@@ -58,7 +65,7 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
     </ModalForm>
     <ModalForm trigger={<><i className="bi bi-pause-circle" /> Put on hold</>} triggerClass="btn btn-outline-secondary w-100" title="Put job on hold" action={holdJob} submitLabel="Put on hold" submitClass="btn-warning">
       <input type="hidden" name="id" value={r.id} /><label className="form-label">Reason<Req /></label>
-      <Select name="reason" options={['Waiting for spare parts', 'Waiting for client to stop the machine', 'Need extra team members', 'Waiting for permit'].map(v => ({ value: v, label: v }))} />
+      <ReasonPicker reasons={['Waiting for spare parts', 'Waiting for client to stop the machine', 'Need extra team members', 'Waiting for permit']} />
     </ModalForm></>;
   else if (r.status === 'on_hold') next = <ActionButton className="btn btn-primary w-100" action={resumeJob.bind(null, r.id)}><i className="bi bi-play-fill" /> Resume work</ActionButton>;
   else if (r.status === 'completed') next = <div className="alert alert-success small mb-0">Report sent. Waiting for the client to confirm.</div>;

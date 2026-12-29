@@ -24,3 +24,7 @@ const resolve = (image: string | null | undefined, builtIn: string | null) => (i
 /** Picture of a category or service: the uploaded one, else the built-in one, else null (icon and colour are shown). */
 export const categoryImage = (id: string, image?: string | null) => resolve(image, CATEGORY_IDS.includes(id) ? `/logos/logo-${id}.webp` : null);
 export const serviceImage = (id: string, image?: string | null) => resolve(image, SERVICE_IDS.includes(id) ? `/logos/svc-${id}.webp` : null);
+
+/** Why a service must stay, or undefined when it can be deleted. The action checks the same again. */
+export const keepReason = (id: string, requests: number) => CORE_SERVICES[id] ? `Used by ${CORE_SERVICES[id]}, so it can’t be deleted. Switch it off to hide it.`
+  : requests ? `Used in ${requests} ${requests === 1 ? 'request' : 'requests'}, so it can’t be deleted. Switch it off to hide it.` : undefined;

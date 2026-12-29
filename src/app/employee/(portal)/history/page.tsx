@@ -9,7 +9,7 @@ export const metadata = { title: 'Job history' };
 
 export default async function History() {
   const e = await requireEmployee();
-  const J = (await myJobs(e.id)).filter(r => r.status === 'closed').sort((a, b) => +b.preferredDate - +a.preferredDate);
+  const J = (await myJobs(e.id)).all.filter(r => r.status === 'closed').sort((a, b) => +b.preferredDate - +a.preferredDate);
   return (
     <div className="card"><div className="card-header">Completed jobs</div>
       <ul className="app-items d-lg-none">

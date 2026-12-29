@@ -1,5 +1,5 @@
 'use server';
-/* "Forgot password?": a code by email, then a new password. No answer here says whether an email has an account. */
+/* "Forgot password?": a code by email, then a new password. Clients are told when an email has no account; admins and employees are not, so a stranger cannot find out who works here. */
 import { after } from 'next/server';
 import { and, eq, gt, isNull, like, lt, or, sql } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
@@ -27,13 +27,15 @@ export async function sendResetCode(role: Role, emailTyped: string): Promise<Res
   if (role !== 'admin' && noInbox(email)) return { error: 'This address cannot receive emails. Please ask the office to set a new password for you.' };
   if (!mailConfigured() && process.env.NODE_ENV === 'production') return { error: 'The code could not be sent. Please contact Desconservices.' };
 
-  // counted for unknown emails too, so the limits do not give away who has an account
+  // counted for unknown emails too: it hides who works here, and stops anyone from trying out long lists of client emails
   const ip = await visitorIp();
   const mine = `reset:${role}:${email}`, place = ip ? `reset-ip:${ip}` : null;
   if (await tooMany(mine, 5, 60) || await tooMany(mine, 10, 1440) || (place && await tooMany(place, 20, 60))) return { error: 'Too many codes were asked for. Please try again later, or contact Desconservices.' };
   await countAttempt(...[mine, place].filter((k): k is string => !!k));
 
   const user = await findAccount(role, email);
+  if (role === 'client' && !user) return { error: 'No client account exists with this email. Check the spelling, or go back to sign in and choose "Request client access".' };
+  if (role === 'client' && !user?.hash) return { error: 'Your account has no password yet. Please contact Desconservices.' };
   const code = newOtp(), codeHash = await bcrypt.hash(code, 8);
   if (user?.hash) {
     const row = { codeHash, tries: 0, expiresAt: new Date(Date.now() + MINUTES * 6e4) };

@@ -3,6 +3,7 @@ import { requireEmployee } from '@/lib/auth';
 import { getChats, getNotifications } from '@/lib/queries';
 import { EMP_STATUS, photoUrl, viewerOf } from '@/lib/format';
 import { PortalShell } from '@/components/shell';
+import { NextJob } from '@/components/employee';
 import { ActionButton } from '@/components/interactive';
 
 export default async function EmployeeLayout({ children }: { children: React.ReactNode }) {
@@ -18,6 +19,7 @@ export default async function EmployeeLayout({ children }: { children: React.Rea
         { href: '/employee/profile', label: 'My profile', tab: 'Profile', icon: 'bi-person-badge' },
       ]}>
       {children}
+      <NextJob empId={e.id} />
     </PortalShell>
   );
 }

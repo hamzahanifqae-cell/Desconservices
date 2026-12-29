@@ -61,7 +61,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
             {r.team.length > 0 && <div className="app-item-line"><span className="cr-team">{r.team.slice(0, 3).map(t => <Avatar key={t.id} name={t.name} photo={photoUrl(t)} size="sm" />)}</span><span><Hit text={leadOf(r.team, q).name} q={q} />{r.team.length > 1 && ` +${r.team.length - 1} more`}</span></div>}
             {done && <div className="app-item-line"><Review r={r} /></div>}
             {contracts && <div className="app-item-line"><i className="bi bi-calendar-range" /><span>{r.contractMonths ? <>Ends <b>{fmtDate(contractEnd(r.preferredDate, r.contractMonths))}</b> · {contractPeriod(r.contractMonths)}</> : 'Contract end not given'}</span></div>}
-            {['new', 'review'].includes(r.status) && <div className="app-item-acts"><AssignButton declined={r.declinedBy} className="btn btn-primary" label="Assign" requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} hold={assignHold(r)} current={r.team.map(t => t.id)} employees={E} categories={cats} /></div>}
+            {['new', 'review'].includes(r.status) && <div className="app-item-acts"><AssignButton urgency={r.urgency} declined={r.declinedBy} className="btn btn-primary" label="Assign" requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} hold={assignHold(r)} current={r.team.map(t => t.id)} employees={E} categories={cats} /></div>}
           </RequestItem>
         ))}
         {!rows.length && <li className="empty-state"><i className="bi bi-inbox" />{none}</li>}
@@ -79,7 +79,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
               <td><Urgency u={r.urgency} /></td><td className={clock}><SlaClock {...r} /></td>
               <td>{r.team.length ? <span className="rq-team d-inline-flex align-items-center gap-1" title={r.team.map(t => t.name).join(', ')}>{r.team.slice(0, 3).map(t => <Avatar key={t.id} name={t.name} photo={photoUrl(t)} size="sm" />)}{r.team.length > 3 && <span className="small text-muted">+{r.team.length - 3}</span>}</span> : <span className="text-muted small">—</span>}{r.team.length > 0 && <FoundIn icon="bi-person" text={leadOf(r.team, q).name} q={q} />}</td>
               <td><StatusBadge status={r.status} /></td>
-              {done ? <td><Review r={r} /></td> : <td className="text-end">{['new', 'review'].includes(r.status) && <AssignButton declined={r.declinedBy} className="btn btn-sm btn-primary" label="Assign" requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} hold={assignHold(r)} current={r.team.map(t => t.id)} employees={E} categories={cats} />}</td>}
+              {done ? <td><Review r={r} /></td> : <td className="text-end">{['new', 'review'].includes(r.status) && <AssignButton urgency={r.urgency} declined={r.declinedBy} className="btn btn-sm btn-primary" label="Assign" requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} hold={assignHold(r)} current={r.team.map(t => t.id)} employees={E} categories={cats} />}</td>}
             </tr>
           ))}
           {!rows.length && <EmptyRow cols={contracts ? 10 : 9} text={none} />}

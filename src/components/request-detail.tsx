@@ -2,8 +2,8 @@
 import { Fragment } from 'react';
 import Link from 'next/link';
 import { saveService } from '@/actions/catalog';
-import { adminSetStatus, answerEdit, askToEdit, cancelRequest, editRequest, rateRequest } from '@/actions/portal';
-import { assignHold, isAmc, canEdit, contractEnd, contractPeriod, dateInput, EVENTS, OPEN, ago, fmtDate, fmtDT, fmtTime, certState, clientPhoto, photoUrl, type Viewer } from '@/lib/format';
+import { adminSetStatus, answerEdit, answerLeave, askToEdit, cancelRequest, editRequest, rateRequest } from '@/actions/portal';
+import { ASSIGNABLE, assignHold, isAmc, canEdit, contractEnd, contractPeriod, dateInput, EVENTS, OPEN, ago, fmtDate, fmtDT, fmtTime, certState, clientPhoto, photoUrl, type Viewer } from '@/lib/format';
 import type { RequestDetail } from '@/lib/queries';
 import { Avatar, Breakdown, Card, Chip, JobHero, SlaChip, Stars, StatusBadge, Stepper, Urgency, RatingText, Opt, Req } from './ui';
 import { ActionButton, ModalForm } from './interactive';
@@ -94,7 +94,7 @@ export function TeamCard({ r }: { r: RequestDetail }) {
         <div key={e.id} className="team-row d-flex gap-2 align-items-center mb-3"><Avatar name={e.name} photo={photoUrl(e)} />
           <div className="flex-grow-1 min-w-0 lh-sm"><div className="fw-semibold text-dark">{e.name}</div><div className="small text-muted">{e.trade} · {e.experience} yrs</div><div className="small"><RatingText rating={e.rating} jobs={e.jobs} /> <span className="text-muted">· {e.jobs} jobs</span></div></div>
           <div className="text-end"><Chip cls={c.cls} icon="bi-patch-check">{c.cls === 'good' ? 'Certified' : c.text}</Chip>
-            <div className="small text-muted mt-1">{e.accepted ? 'Confirmed' : 'Awaiting reply'}</div></div>
+            <div className="small text-muted mt-1">{r.status !== 'assigned' ? 'On the team' : e.status === 'on_job' ? 'Busy now' : e.status === 'leave' ? 'On leave' : 'Ready'}</div></div>
         </div>); }) : <div className="text-muted small">Not assigned yet.</div>}
     </Card>
   );
@@ -108,7 +108,8 @@ export function ActivityLog({ r }: { r: RequestDetail }) {
   );
 }
 
-export function RequestDetailView({ r, viewer, employees, categories, plants = [] }: {
+export function RequestDetailView({ r, viewer, employees, categories, plants = [], leave = [] }: {
+  leave?: { employeeId: string; name: string; state: string | null; reason: string | null }[]; // only given to the office
   r: RequestDetail; viewer: Viewer; employees?: Emp[]; categories: { id: string; name: string }[]; plants?: { id: string; name: string }[];
 }) {
   const { role } = viewer;
@@ -140,6 +141,13 @@ export function RequestDetailView({ r, viewer, employees, categories, plants = [
       </ModalForm>);
     if (['new', 'review'].includes(r.status)) actions.push(<CancelRequestButton key="cancel" requestId={r.id} code={r.code} />);
   } else {
+    if (['assigned', 'accepted'].includes(r.status)) for (const l of leave.filter(l => l.state === 'asked')) actions.push(
+      <div key={`leave-${l.employeeId}`} className="alert alert-warning small mb-3">
+        <div className="fw-semibold"><i className="bi bi-moon me-1" />{l.name} asks for leave before this job</div>
+        <div className="mt-1 text-break">{l.reason}</div>
+        <div className="d-flex gap-2 mt-2"><ActionButton className="btn btn-success flex-fill" action={answerLeave.bind(null, r.id, l.employeeId, true)}>Approve</ActionButton><ActionButton className="btn btn-outline-danger flex-fill" action={answerLeave.bind(null, r.id, l.employeeId, false)}>Refuse</ActionButton></div>
+        <div className="mt-2">After you approve, assign someone else to this job.</div>
+      </div>);
     if (editing === 'asked') actions.push(
       <div key="edit" className="alert alert-warning small mb-3">
         <div className="fw-semibold"><i className="bi bi-pencil-square me-1" />The client asks to edit this request</div>
@@ -148,8 +156,8 @@ export function RequestDetailView({ r, viewer, employees, categories, plants = [
       </div>);
     if (editing === 'allowed') actions.push(<div key="edit" className="alert alert-info small py-2 mb-3"><i className="bi bi-unlock me-1" />You allowed the client to edit this request. Waiting for their changes. If you assign someone now, they can no longer edit it.</div>);
     if (r.custom && r.status === 'new') actions.push(<ActionButton key="rev" className="btn btn-outline-secondary w-100 mb-2" action={adminSetStatus.bind(null, r.id, 'review')}><i className="bi bi-eye" /> Mark as under review</ActionButton>);
-    if (['new', 'review', 'assigned'].includes(r.status) && employees) actions.push(
-      <AssignButton declined={r.declinedBy} key="assign" className="btn btn-primary w-100 mb-2" label={r.team.length ? 'Reassign' : 'Assign employee'} requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} hold={assignHold(r)}
+    if (ASSIGNABLE.includes(r.status) && employees) actions.push(
+      <AssignButton urgency={r.urgency} declined={r.declinedBy} key="assign" className="btn btn-primary w-100 mb-2" label={r.team.length ? 'Reassign' : 'Assign employee'} requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} hold={assignHold(r)}
         current={r.team.map(t => t.id)} employees={employees} categories={categories} />,
       assignHold(r) && <div key="hold" className="small text-muted mb-3"><i className="bi bi-lock me-1" />You can assign people once the client accepts the quotation.</div>);
     if (r.custom && ['new', 'review'].includes(r.status)) actions.push(
@@ -186,7 +194,7 @@ export function RequestDetailView({ r, viewer, employees, categories, plants = [
               <div className="col-sm-4"><span className="text-muted">People needed</span><br /><b>{r.people}</b></div>
               <div className="col-sm-4"><span className="text-muted">Received</span><br /><b>{fmtDate(r.createdAt)}</b><br />{ago(r.createdAt)}</div>
               <div className="col-12"><span className="text-muted">Description</span><p className="mb-0 fs-6">{r.description}</p></div>
-              {r.termsAcceptedAt && <div className="col-12"><span className="text-muted">Emergency terms</span><br /><b>Accepted by {r.termsAcceptedBy}</b> · {fmtDate(r.termsAcceptedAt)}, {fmtTime(r.termsAcceptedAt)}
+              {r.termsAcceptedAt && <div className="col-12"><span className="text-muted">Terms and conditions</span><br /><b>Accepted by {r.termsAcceptedBy}</b> · {fmtDate(r.termsAcceptedAt)}, {fmtTime(r.termsAcceptedAt)}
                 <details className="em-accepted"><summary>Read the accepted terms</summary><p>{r.termsText}</p></details></div>}
               {r.scope && <div className="col-12 svc-scope-cell"><ServiceScope s={r.scope} staff={role === 'admin'} /></div>}
               <div className="col-12"><FileChips files={r.files.filter(f => f.kind === 'request')} /></div>

@@ -9,21 +9,26 @@ export const viewerOf = (role: Role, u: { id: string | number; name: string }): 
 export type Urgency = 'Normal' | 'Urgent' | 'Emergency';
 
 export const STATUS: Record<string, string> = {
-  new: 'New', review: 'Under review', assigned: 'Assigned', accepted: 'Confirmed', on_way: 'On the way',
+  new: 'New', review: 'Under review', assigned: 'In queue', accepted: 'Assigned', on_way: 'On the way',
   in_progress: 'In progress', on_hold: 'On hold', completed: 'Completed', closed: 'Closed', cancelled: 'Cancelled',
 };
 // Chart colours per status
 export const STATUS_COLOR: Record<string, string> = { new: '#00bad1', review: '#8f85f3', assigned: '#2b7cc0', accepted: '#5cafff', on_way: '#00d4ec', in_progress: '#ff9f43', on_hold: '#ea5455', completed: '#28c76f', closed: '#808390', cancelled: '#ff4c51' };
 export const OPEN = ['new', 'review', 'assigned', 'accepted', 'on_way', 'in_progress', 'on_hold'];
-/** The job an engineer is busy with: accepted by the whole team and not completed yet. Another job can only be accepted after it. */
+/** A job its team is busy with. Until it is completed, other jobs of the same people wait in the queue ('assigned'). */
 export const BUSY = ['accepted', 'on_way', 'in_progress', 'on_hold'];
-export const currentJob = <T extends { status: string; team: { id: string; accepted: boolean }[] }>(jobs: T[], employeeId: string) =>
-  jobs.find(r => r.team.some(t => t.id === employeeId && t.accepted) && (BUSY.includes(r.status) || (r.status === 'assigned' && r.team.every(t => t.accepted))));
+/** Who the activity log names when a job leaves the queue by itself. */
+export const QUEUE = 'Desconservices';
+/** An engineer's waiting jobs in the order they start: emergencies first, then the oldest. */
+export const queueOrder = (a: { id: number; urgency: string; since: number }, b: { id: number; urgency: string; since: number }) =>
+  Number(b.urgency === 'Emergency') - Number(a.urgency === 'Emergency') || a.since - b.since || a.id - b.id;
+/** The office can choose or change the team until the work starts. */
+export const ASSIGNABLE = ['new', 'review', 'assigned', 'accepted'];
 export const ACTIVE_WORK = ['assigned', 'accepted', 'on_way', 'in_progress', 'on_hold'];
 /** The limit of the response clock. An urgent request is promised "in 2–3 days", so its clock runs out after 3. */
 export const SLA_HOURS: Record<string, number> = { Emergency: 24, Urgent: 72, Normal: 72 };
-/** The same promise in words, as clients read it: "assigned …". */
-export const TARGET: Record<string, string> = { Emergency: 'within 24 hours', Urgent: 'in 2\u2060–\u20603 days', Normal: 'within 72 hours' };
+/** The same promise in words, as clients read it: "assigned …". A normal request gets no promise. */
+export const TARGET: Record<string, string> = { Emergency: 'within 24 hours', Urgent: 'in 2\u2060–\u20603 days' };
 /** Most pressing first. */
 export const byUrgency = (a: { urgency: string }, b: { urgency: string }) => URGENCIES.indexOf(a.urgency) - URGENCIES.indexOf(b.urgency);
 const URGENCIES = ['Emergency', 'Urgent', 'Normal'];
@@ -52,6 +57,21 @@ export const rupees = (n: number) => `Rs ${n.toLocaleString('en-US')}`;
 export const PAY_METHODS = ['Bank transfer', 'Cash', 'Cheque', 'Online payment'];
 export const quoteCode = (id: number) => `QT-${id}`;
 export const quoteTotal = (q: { amount: number; discount: number }) => q.amount - q.discount;
+/** A service price after its discount in percent. */
+export const priceAfter = (price: number, discount: number | null) => Math.max(1, price - Math.round(price * (discount ?? 0) / 100));
+export type Promo = { active: boolean; each: boolean; percent: number | null; discounts: Record<string, number> } | null;
+/** The discount the banner gives a service, while it is on. */
+export const promoFor = (b: Promo, serviceId: string) => (!b?.active ? null : b.each ? b.discounts[serviceId] ?? null : b.percent);
+/** The discount that counts for a service: its own or the banner's, whichever is bigger. The saved prices never change. */
+export const discountFor = (b: Promo, v: { id: string; discount: number | null }) => Math.max(v.discount ?? 0, promoFor(b, v.id) ?? 0) || null;
+export const topDiscount = (list: (number | null)[]) => Math.max(0, ...list.map(x => x ?? 0)) || null;
+/** What a client saw as the price, to notice when it changes while their form is open. */
+export const priceTag = (price: number | null, discount: number | null) => (price === null ? (discount ? `-${discount}%` : '') : String(priceAfter(price, discount)));
+/** What the client has agreed to pay: the accepted quotation, or else the price of the service when they asked for it. Null while nothing is agreed or a quotation waits for their answer. */
+export const agreedTotal = (r: { price: number | null; discount: number | null }, quotes: { status: string; amount: number; discount: number }[]) => {
+  const q = quotes.find(x => ['sent', 'accepted'].includes(x.status));
+  return q ? (q.status === 'accepted' ? quoteTotal(q) : null) : r.price === null ? null : priceAfter(r.price, r.discount);
+};
 /** Text to search request codes in: the current code plus the old FactoryFix one (FF-1004). */
 // the other ways to write a number count only once a digit is typed, otherwise the letter F alone would find everything
 export const codeSearchText = (id: number, q: string) => (/\d/.test(q) ? `${code(id)} ${CODE_PREFIX}${id} FF-${id} FF${id}` : code(id));
@@ -61,17 +81,17 @@ export function parseCode(v: string): number | null {
 }
 
 /** Activity log entries that are not a job status. */
-export const EVENTS: Record<string, string> = { ...STATUS, edit_asked: 'Asked to edit', edit_allowed: 'Edit allowed', edit_refused: 'Edit refused', edited: 'Request edited', emergency_seen: 'Emergency seen by the office', quote_sent: 'Quotation sent', quote_accepted: 'Quotation accepted', quote_declined: 'Quotation declined', payment_added: 'Payment recorded', payment_removed: 'Payment removed' };
+export const EVENTS: Record<string, string> = { ...STATUS, assigned: 'Assigned', accepted: 'Ready to start', edit_asked: 'Asked to edit', edit_allowed: 'Edit allowed', edit_refused: 'Edit refused', edited: 'Request edited', emergency_seen: 'Emergency seen by the office', quote_sent: 'Quotation sent', quote_accepted: 'Quotation accepted', quote_declined: 'Quotation declined', payment_added: 'Payment recorded', payment_removed: 'Payment removed' };
 /** A client can change a request (with the office's permission) only while nobody is assigned to it. */
 export const canEdit = (status: string, team: unknown[]) => ['new', 'review'].includes(status) && !team.length;
 
 /** The three stages of a work order. The finer job status (assigned, in progress…) is shown as a badge next to it. */
 export const STAGES = ['Request', 'Proposal acceptance', 'Work completion'];
-export type StageOf = { status: string; createdAt: Date | string; proposal: { status: string; answeredAt: Date | string | null } | null; completedAt: Date | string | null };
-/** How far a work order is. A job that was started without an accepted quotation skips the second stage. */
+export type StageOf = { status: string; priced: boolean; createdAt: Date | string; proposal: { status: string; answeredAt: Date | string | null } | null; completedAt: Date | string | null };
+/** How far a work order is. The second stage is skipped by a job that started without an accepted quotation, and by a service with a price unless a quotation was sent. */
 export function stages(r: StageOf): { label: string; state: 'done' | 'now' | 'skipped' | 'next'; at?: Date | string | null; note?: string }[] {
   const agreed = r.proposal?.status === 'accepted', finished = ['completed', 'closed'].includes(r.status);
-  const started = finished || ['on_way', 'in_progress', 'on_hold'].includes(r.status);
+  const started = finished || ['on_way', 'in_progress', 'on_hold'].includes(r.status) || (r.priced && !r.proposal);
   return [
     { label: STAGES[0], state: 'done', at: r.createdAt },
     agreed ? { label: STAGES[1], state: 'done', at: r.proposal!.answeredAt } : started ? { label: STAGES[1], state: 'skipped', note: 'Not needed' }
@@ -79,9 +99,9 @@ export function stages(r: StageOf): { label: string; state: 'done' | 'now' | 'sk
     { label: STAGES[2], state: finished ? 'done' : agreed || started ? 'now' : 'next', at: finished ? r.completedAt : null },
   ];
 }
-/** Why nobody can be assigned yet, or null when it is fine: the client must accept a quotation first, except in an emergency. */
-export const assignHold = (r: { urgency: string; proposal: { status: string } | null }): 'quote' | 'answer' | null =>
-  (r.urgency === 'Emergency' || r.proposal?.status === 'accepted' ? null : r.proposal ? 'answer' : 'quote');
+/** Why nobody can be assigned yet, or null when it is fine: the client must accept a quotation first, except in an emergency or when the service had a price. A quotation that was sent anyway must be answered. */
+export const assignHold = (r: { urgency: string; priced: boolean; proposal: { status: string } | null }): 'quote' | 'answer' | null =>
+  (r.urgency === 'Emergency' || r.proposal?.status === 'accepted' ? null : r.proposal ? 'answer' : r.priced ? null : 'quote');
 export const progressPct = (r: StageOf) => (r.status === 'cancelled' ? 0 : Math.round(stages(r).filter(x => ['done', 'skipped'].includes(x.state)).length / STAGES.length * 100));
 
 const d = (v: Date | string) => (v instanceof Date ? v : new Date(v));

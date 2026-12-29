@@ -91,6 +91,19 @@ export function Select({ name, options, value, defaultValue, onChange, size, cla
 }
 
 /** Plant chooser for the request form: the client's plants, or a new site in any industrial city. */
+/** A list of reasons, with a last choice to type another one. The form gets either as `reason`. */
+export function ReasonPicker({ reasons }: { reasons: string[] }) {
+  const [v, setV] = useState(reasons[0]);
+  const own = v === '__own';
+  return (
+    <>
+      <Select name={own ? undefined : 'reason'} value={v} onChange={setV} ariaLabel="Reason"
+        options={[...reasons.map(r => ({ value: r, label: r })), { value: '__own', label: 'Other reason…', icon: 'bi-pencil' }]} />
+      {own && <textarea className="form-control mt-2" name="reason" rows={2} maxLength={200} required autoFocus aria-label="Your reason" placeholder="Type your reason" />}
+    </>
+  );
+}
+
 /** The client's own city: the first choice wherever they add a site. */
 export const HomeCity = createContext('');
 

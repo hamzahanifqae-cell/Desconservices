@@ -454,6 +454,42 @@ export function editAskedEmail(data: { number: string; service: string; companyN
   return { text, html };
 }
 
+/** To the office, when an engineer asks for leave before the next job. */
+export function leaveAskedEmail(data: { name: string; trade: string; number: string; service: string; site: string; urgency: string; reason: string; url: string }) {
+  const text = [
+    `${data.name} asks for leave before job ${data.number}.`,
+    '',
+    `Employee: ${data.name}, ${data.trade}`,
+    `Reason: ${data.reason}`,
+    `Next job: ${data.number}, ${data.service}`,
+    `Site: ${data.site}`,
+    `Urgency: ${data.urgency}`,
+    '',
+    `Approve or refuse: ${data.url}`,
+  ].join('\n');
+
+  const html = layout({
+    preheader: `${data.name}: ${data.reason}`,
+    title: `Leave request from ${data.name}`,
+    footerNote: 'The job cannot start until you answer.',
+    body: [
+      badge('Needs your answer', BRAND_SOFT, BRAND),
+      heading(`${data.name} asks for leave`),
+      para(`Open the job to approve or refuse. If you approve, ${esc(data.name)} is on leave and you can give the job to someone else.`),
+      detailRows([
+        ['Employee', `${esc(data.name)} · ${esc(data.trade)}`],
+        ['Reason', esc(data.reason)],
+        ['Next job', `${esc(data.number)} · ${esc(data.service)}`],
+        ['Site', esc(data.site)],
+        ['Urgency', esc(data.urgency)],
+      ]),
+      button(data.url, 'Open the job'),
+    ].join(''),
+  });
+
+  return { text, html };
+}
+
 /** To the client: the admin's answer. */
 export function editAnsweredEmail(data: { allowed: boolean; number: string; service: string; contactName: string; reason: string; url: string }) {
   const message = data.allowed

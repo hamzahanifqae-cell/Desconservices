@@ -5,7 +5,7 @@ import { CITIES, TRADES, certState, daysUntil, photoUrl } from '@/lib/format';
 import { Avatar, Opt, Req } from '@/components/ui';
 import { ServiceLogo } from '@/components/service-logos';
 import { ModalForm } from '@/components/interactive';
-import { GmailInput, NameInput, PhoneInput } from '@/components/fields';
+import { GivenPasswordInput, GmailInput, NameInput, PhoneInput } from '@/components/fields';
 import { PhotoField } from '@/components/photo';
 import { WorkforceTable } from '@/components/forms';
 import { Select } from '@/components/select';
@@ -63,8 +63,8 @@ export default async function Workforce() {
             <div className="col-12"><PhotoField /></div>
             <div className="col-sm-6"><label className="form-label">Full name<Req /></label><NameInput name="name" required placeholder="Letters only" /></div>
             <div className="col-sm-6"><label className="form-label">Email (used to sign in)<Req /></label><GmailInput name="email" required /></div>
-            <div className="col-sm-6"><label className="form-label">Password<Req /></label><input className="form-control" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></div>
-            <div className="col-sm-6"><label className="form-label">Confirm password<Req /></label><input className="form-control" name="passwordConfirm" type="password" required minLength={8} autoComplete="new-password" placeholder="Type it again" /></div>
+            <div className="col-sm-6"><label className="form-label">Password<Req /></label><GivenPasswordInput hidden name="password" /></div>
+            <div className="col-sm-6"><label className="form-label">Confirm password<Req /></label><GivenPasswordInput hidden name="passwordConfirm" placeholder="Type it again" /></div>
             <div className="col-12"><div className="form-text mt-0"><i className="bi bi-info-circle me-1" />Give the engineer this email and password yourself — they sign in at <b>/employee/login</b>. You can set a new one later from their card.</div></div>
             <div className="col-sm-6"><label className="form-label">Trade<Req /></label><Select name="trade" options={TRADES.map(t => ({ value: t, label: t }))} /></div>
             <div className="col-sm-6"><label className="form-label">Main skill<Req /></label><Select name="skill" options={catalog.map(c => ({ value: c.id, label: c.name, cat: c.id }))} /></div>

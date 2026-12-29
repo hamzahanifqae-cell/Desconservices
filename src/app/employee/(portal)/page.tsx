@@ -1,12 +1,10 @@
 import Link from 'next/link';
-import { acceptJob } from '@/actions/portal';
 import { requireEmployee } from '@/lib/auth';
 import { getRequests, type RequestRow } from '@/lib/queries';
-import { ACTIVE_WORK, currentJob, fmtDate } from '@/lib/format';
+import { BUSY, fmtDate } from '@/lib/format';
 import { Card, EmptyRow, RequestItem, StatusBadge, Urgency } from '@/components/ui';
 import { ServiceLogo } from '@/components/service-logos';
-import { ActionButton } from '@/components/interactive';
-import { DeclineButton, myJobs } from '@/components/employee';
+import { myJobs } from '@/components/employee';
 
 export const metadata = { title: 'My jobs' };
 
@@ -31,32 +29,28 @@ function JobTable({ rows, empty }: { rows: RequestRow[]; empty: string }) {
 
 export default async function EmployeeJobs() {
   const e = await requireEmployee();
-  const J = await myJobs(e.id);
-  const mine = (r: RequestRow) => r.team.find(t => t.id === e.id);
-  const fresh = J.filter(r => ['assigned', 'accepted'].includes(r.status) && !mine(r)?.accepted);
-  const active = J.filter(r => [...ACTIVE_WORK, 'review'].includes(r.status) && !fresh.includes(r)); // review = the office is completing the team
-  const busy = currentJob(J, e.id);
-  const waiting = J.filter(r => r.status === 'completed');
-  const current = active.find(r => ['on_way', 'in_progress'].includes(r.status)) ?? active[0];
+  const { all, current, queue } = await myJobs(e.id);
+  const active = all.filter(r => [...BUSY, 'review'].includes(r.status)); // review = the office is completing the team
+  const waiting = all.filter(r => r.status === 'completed');
   return (
     <>
       <div className="client-hero mb-4">
         <div className="client-hero-text">
           <div className="client-hero-date"><i className="bi bi-calendar3" />{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
           <h3>Hello, {e.name.split(' ')[0]}</h3>
-          <p>{e.trade} · {e.city} · {fresh.length ? `${fresh.length} new ${fresh.length === 1 ? 'job' : 'jobs'} waiting for you` : active.length ? `${active.length} active ${active.length === 1 ? 'job' : 'jobs'}` : 'no jobs right now'}</p>
+          <p>{e.trade} · {e.city} · {active.length || queue.length ? [active.length && `${active.length} active ${active.length === 1 ? 'job' : 'jobs'}`, queue.length && `${queue.length} in the queue`].filter(Boolean).join(' · ') : 'no jobs right now'}</p>
         </div>
-        {current && <div className="client-hero-actions"><Link href={`/employee/jobs/${current.id}`} className="btn btn-hero"><i className="bi bi-play-circle" /> Continue current job ({current.code})</Link></div>}
+        {current && <div className="client-hero-actions"><Link href={`/employee/jobs/${current.id}`} className="btn btn-hero"><i className="bi bi-play-circle" /> {current.status === 'accepted' ? 'Start next job' : 'Continue current job'} ({current.code})</Link></div>}
       </div>
-      {fresh.length > 0 && <div className="card mb-3 vx-new-jobs"><div className="card-header text-orange"><i className="bi bi-bell-fill" /> New jobs assigned to you</div><div className="card-body">
-        {busy && <div className="alert alert-info small"><i className="bi bi-info-circle me-1" />You can accept a new job after you complete <Link href={`/employee/jobs/${busy.id}`} className="fw-semibold text-decoration-underline">{busy.code}</Link>.</div>}
-        {fresh.map(r => (
+      <Card className="mb-3" body={false} title="My active jobs"><JobTable rows={active} empty="No active jobs right now." /></Card>
+      {queue.length > 0 && <div className="card mb-3 vx-new-jobs"><div className="card-header text-orange"><i className="bi bi-hourglass-split" /> Waiting in your queue</div><div className="card-body">
+        <div className="alert alert-info small"><i className="bi bi-info-circle me-1" />{current ? <>You can start the next job after you complete <Link href={`/employee/jobs/${current.id}`} className="fw-semibold text-decoration-underline">{current.code}</Link>.</> : 'You can start these jobs when the rest of the team is free.'}</div>
+        {queue.map((r, i) => (
           <div key={r.id} className="new-job d-flex flex-wrap justify-content-between align-items-center gap-3 border rounded-3 p-3 mb-2">
-            <div className="d-flex align-items-center gap-3"><ServiceLogo serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color ?? 'var(--primary)'} size={44} className="req-logo" /><div><div className="fw-bold text-dark">{r.title} <span className="text-muted small">{r.code}</span></div><div className="small text-muted">{r.client.name} · {r.plant.name}, {r.plant.city} · {fmtDate(r.preferredDate)} · <Urgency u={r.urgency} /></div></div></div>
-            <div className="new-job-acts d-flex gap-2"><Link href={`/employee/jobs/${r.id}`} className="btn btn-sm btn-light">Details</Link><DeclineButton id={r.id} />{busy ? <button type="button" className="btn btn-sm btn-success" disabled title={`Complete ${busy.code} first`}><i className="bi bi-lock" /> Accept</button> : <ActionButton className="btn btn-sm btn-success" action={acceptJob.bind(null, r.id)}><i className="bi bi-check-lg" /> Accept</ActionButton>}</div>
+            <div className="d-flex align-items-center gap-3"><b className="text-muted" title="Place in your queue">{i + 1}</b><ServiceLogo serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color ?? 'var(--primary)'} size={44} className="req-logo" /><div><div className="fw-bold text-dark">{r.title} <span className="text-muted small">{r.code}</span></div><div className="small text-muted">{r.client.name} · {r.plant.name}, {r.plant.city} · {fmtDate(r.preferredDate)} · <Urgency u={r.urgency} /></div></div></div>
+            <div className="new-job-acts d-flex gap-2"><Link href={`/employee/jobs/${r.id}`} className="btn btn-sm btn-light">Details</Link></div>
           </div>))}
       </div></div>}
-      <Card className="mb-3" body={false} title="My active jobs"><JobTable rows={active} empty="No active jobs right now." /></Card>
       {waiting.length > 0 && <Card body={false} title="Waiting for client sign-off"><JobTable rows={waiting} empty="" /></Card>}
     </>
   );

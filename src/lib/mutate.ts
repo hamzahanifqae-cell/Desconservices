@@ -2,10 +2,10 @@
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { and, asc, eq, inArray, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { filesError } from '@/lib/validate';
-import { BUSY, code } from '@/lib/format';
+import { BUSY, code, QUEUE, queueOrder } from '@/lib/format';
 
 export async function notify(to: string, text: string, link: string) {
   await db.insert(s.notifications).values({ to, text, link });
@@ -16,34 +16,39 @@ export async function setStatus(requestId: number, status: string, by: string, n
   await db.insert(s.events).values({ requestId, status, by, note });
 }
 
-/** Marks a job's employees (or just `ids`, e.g. people taken off it) available again when they have no other active job. */
-export async function freeEmployees(requestId: number, ids?: string[]) {
-  const team = ids ? ids.map(id => ({ id })) : await db.select({ id: s.assignments.employeeId }).from(s.assignments).where(eq(s.assignments.requestId, requestId));
-  for (const { id } of team) {
-    const busy = await db.select({ id: s.requests.id }).from(s.assignments)
-      .innerJoin(s.requests, eq(s.assignments.requestId, s.requests.id))
-      .where(and(eq(s.assignments.employeeId, id), ne(s.requests.id, requestId), eq(s.assignments.accepted, true), inArray(s.requests.status, BUSY)));
-    if (busy.length) continue;
-    const freed = await db.update(s.employees).set({ status: 'available' }).where(and(eq(s.employees.id, id), eq(s.employees.status, 'on_job'))).returning({ id: s.employees.id });
-    if (!freed.length) continue;
-    const [waiting] = await db.select({ id: s.requests.id }).from(s.assignments).innerJoin(s.requests, eq(s.assignments.requestId, s.requests.id))
-      .where(and(eq(s.assignments.employeeId, id), ne(s.requests.id, requestId), eq(s.assignments.accepted, false), inArray(s.requests.status, ['assigned', 'accepted']))).orderBy(asc(s.assignments.assignedAt)).limit(1);
-    if (waiting) await notify(`emp:${id}`, `You are free now. You can accept ${code(waiting.id)}.`, `/employee/jobs/${waiting.id}`);
-  }
-}
-
-/** Marks a job as accepted by this engineer, unless another job has to be completed first: then it returns that job. */
-export async function acceptOneJob(requestId: number, employeeId: string) {
-  return db.transaction(async tx => {
-    await tx.select({ id: s.employees.id }).from(s.employees).where(eq(s.employees.id, employeeId)).for('update'); // two taps at once are handled one after the other
-    const everyone = notExists(tx.select({ x: sql`1` }).from(sql`${s.assignments} mate`).where(sql`mate.request_id = ${s.requests.id} and not mate.accepted`));
-    const [busy] = await tx.select({ id: s.requests.id }).from(s.assignments).innerJoin(s.requests, eq(s.assignments.requestId, s.requests.id))
-      .where(and(eq(s.assignments.employeeId, employeeId), eq(s.assignments.accepted, true), ne(s.requests.id, requestId),
-        or(inArray(s.requests.status, BUSY), and(eq(s.requests.status, 'assigned'), everyone)))).limit(1);
-    if (busy) return busy;
-    await tx.update(s.assignments).set({ accepted: true }).where(and(eq(s.assignments.requestId, requestId), eq(s.assignments.employeeId, employeeId)));
-    return null;
+/** Starts every waiting job whose whole team is free, and sets who is available and who is on a job. Call it after anything that assigns or frees people.
+    `fresh`: the request being assigned right now, whose team is told by the caller. Returns the requests that left the queue. */
+export async function runQueue(fresh?: number) {
+  const started = await db.transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(727001)`); // one at a time, so nobody gets two jobs at once
+    const rows = await tx.select({ id: s.requests.id, status: s.requests.status, urgency: s.requests.urgency, at: s.assignments.assignedAt, emp: s.employees.id, empStatus: s.employees.status })
+      .from(s.assignments).innerJoin(s.requests, eq(s.assignments.requestId, s.requests.id)).innerJoin(s.employees, eq(s.assignments.employeeId, s.employees.id))
+      .where(inArray(s.requests.status, ['assigned', ...BUSY]));
+    const busy = new Set(rows.filter(r => r.status !== 'assigned').map(r => r.emp));
+    const away = new Set(rows.filter(r => r.empStatus === 'leave').map(r => r.emp));
+    const waiting = new Map<number, { id: number; urgency: string; since: number; team: string[] }>();
+    for (const r of rows.filter(r => r.status === 'assigned')) {
+      const w = waiting.get(r.id) ?? { id: r.id, urgency: r.urgency, since: +r.at, team: [] };
+      w.since = Math.min(w.since, +r.at); w.team.push(r.emp);
+      waiting.set(r.id, w);
+    }
+    const out: { id: number; team: string[] }[] = [];
+    for (const w of [...waiting.values()].sort(queueOrder)) {
+      if (w.team.some(e => busy.has(e) || away.has(e))) continue;
+      const [row] = await tx.update(s.requests).set({ status: 'accepted' }).where(and(eq(s.requests.id, w.id), eq(s.requests.status, 'assigned'))).returning({ id: s.requests.id });
+      if (!row) continue; // cancelled in the meantime
+      await tx.update(s.assignments).set({ accepted: true }).where(eq(s.assignments.requestId, w.id));
+      if (w.id !== fresh) await tx.insert(s.events).values({ requestId: w.id, status: 'accepted', by: QUEUE, note: 'Next in the queue' });
+      w.team.forEach(e => busy.add(e));
+      out.push(w);
+    }
+    const ids = [...busy];
+    if (ids.length) await tx.update(s.employees).set({ status: 'on_job' }).where(and(inArray(s.employees.id, ids), eq(s.employees.status, 'available')));
+    await tx.update(s.employees).set({ status: 'available' }).where(and(eq(s.employees.status, 'on_job'), ids.length ? notInArray(s.employees.id, ids) : undefined));
+    return out;
   });
+  for (const w of started) if (w.id !== fresh) for (const e of w.team) await notify(`emp:${e}`, `Your next job is ready to start: ${code(w.id)}`, `/employee/jobs/${w.id}`);
+  return started.map(w => w.id);
 }
 
 const isFile = (f: FormDataEntryValue | null): f is File => !!f && typeof f === 'object' && f.size > 0;

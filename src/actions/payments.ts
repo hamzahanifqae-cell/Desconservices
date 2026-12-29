@@ -1,10 +1,10 @@
 'use server';
 /* Money received from clients, written down by the office. It only records payments; nothing is charged here. */
 import { revalidatePath } from 'next/cache';
-import { and, eq, sum } from 'drizzle-orm';
+import { eq, sum } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { currentAdmin } from '@/lib/auth';
-import { code, dateInput, MAX_PRICE, PAY_METHODS, quoteTotal, rupees, validId } from '@/lib/format';
+import { agreedTotal, code, dateInput, MAX_PRICE, PAY_METHODS, rupees, validId } from '@/lib/format';
 import { notify, str } from '@/lib/mutate';
 import type { Result } from './portal';
 
@@ -23,11 +23,11 @@ export async function addPayment(requestId: number, fd: FormData): Promise<Resul
     const [r] = await tx.select().from(s.requests).where(eq(s.requests.id, requestId)).for('update'); // two payments at once cannot pass the total
     if (!r) return 'Request not found.';
     if (r.status === 'cancelled') return 'This request was cancelled.';
-    const [q] = await tx.select().from(s.quotations).where(and(eq(s.quotations.requestId, requestId), eq(s.quotations.status, 'accepted')));
-    if (q) {
+    const total = agreedTotal({ price: r.price, discount: r.priceDiscount }, await tx.select().from(s.quotations).where(eq(s.quotations.requestId, requestId)));
+    if (total !== null) {
       const [{ paid }] = await tx.select({ paid: sum(s.payments.amount) }).from(s.payments).where(eq(s.payments.requestId, requestId));
-      const left = quoteTotal(q) - Number(paid ?? 0);
-      if (amount > left) return left > 0 ? `Only ${rupees(left)} of this quotation is left to pay.` : 'This quotation is already paid in full.';
+      const left = total - Number(paid ?? 0);
+      if (amount > left) return left > 0 ? `Only ${rupees(left)} is left to pay for this job.` : 'This job is already paid in full.';
     }
     await tx.insert(s.payments).values({ requestId, amount, method, paidOn, note: str(fd, 'note').slice(0, 200), addedBy: a.name });
     return r;

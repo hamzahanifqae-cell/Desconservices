@@ -3,11 +3,12 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { createRequest } from '@/actions/portal';
 import { requireClient } from '@/lib/auth';
-import { getClientCatalog, getLiveService, getRequests } from '@/lib/queries';
-import { OPEN, avg, code, fmtDT, quoteTotal, rupees, daysUntil, photoUrl, responseHours } from '@/lib/format';
+import { getBanner, getClientCatalog, getLiveService, getRequests } from '@/lib/queries';
+import { OPEN, topDiscount, avg, code, fmtDT, quoteTotal, rupees, daysUntil, photoUrl, responseHours } from '@/lib/format';
 import { Avatar, Breakdown, MiniProgress, StatusBadge, Urgency } from '@/components/ui';
 import { ProfileProgress, profileSteps } from '@/components/profile-progress';
 import { getDrafts } from '@/lib/drafts';
+import { OfferBanner } from '@/components/banner';
 import { ServiceLogo } from '@/components/service-logos';
 import { ModalForm } from '@/components/interactive';
 import { RequestFields } from '@/components/request-fields';
@@ -16,7 +17,7 @@ export const metadata = { title: 'Dashboard' };
 
 export default async function ClientDashboard() {
   const c = await requireClient();
-  const [mine, contracts, catalog, breakdown, drafts] = await Promise.all([getRequests(eq(s.requests.clientId, c.id)), db.select().from(s.contracts).where(eq(s.contracts.clientId, c.id)), getClientCatalog(), getLiveService('maint-breakdown'), getDrafts(c.id)]);
+  const [mine, contracts, catalog, breakdown, drafts, banner] = await Promise.all([getRequests(eq(s.requests.clientId, c.id)), db.select().from(s.contracts).where(eq(s.contracts.clientId, c.id)), getClientCatalog(), getLiveService('maint-breakdown'), getDrafts(c.id), getBanner()]);
   const active = mine.filter(r => OPEN.includes(r.status));
   const awaiting = mine.filter(r => r.status === 'completed');
   const resp = mine.map(responseHours).filter((x): x is number => x !== null);
@@ -34,6 +35,8 @@ export default async function ClientDashboard() {
   const profile = profileSteps(c);
   return (
     <>
+      {banner?.active && <OfferBanner title={banner.title} description={banner.description} upTo={banner.each}
+        percent={banner.each ? topDiscount(catalog.flatMap(k => k.services).map(v => banner.discounts[v.id] ?? null)) : banner.percent} />}
       <div className="client-hero mb-4">
         <div className="client-hero-text">
           <div className="client-hero-date"><i className="bi bi-calendar3" />{today}</div>
@@ -64,7 +67,7 @@ export default async function ClientDashboard() {
       <div className="emergency-strip mb-4">
         <span className="emergency-ic"><i className="bi bi-exclamation-octagon-fill" /></span>
         <div className="flex-grow-1"><b>Machine down? Get an engineer fast.</b><div>Emergency requests are assigned within 24 hours, day or night.</div></div>
-        {emergencyForm(<><i className="bi bi-lightning-charge-fill" /> <Breakdown text="Report a breakdown" /></>, 'btn btn-danger')}
+        {emergencyForm(<><i className="bi bi-lightning-charge-fill" /> Equipment Shutdown</>, 'btn btn-danger')}
       </div>
 
       <div className="row g-3 mb-4">

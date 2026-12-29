@@ -1,5 +1,6 @@
 'use client';
 /* Client components that need local state: chat box, smart-assign dialog, service browser, workforce table. */
+import { GivenPasswordInput } from './fields';
 import { useCallback, useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -97,12 +98,12 @@ export function CancelRequestButton({ requestId, code, className = 'btn btn-outl
   );
 }
 
-type Emp = { id: string; name: string; email?: string; photo: string | null; trade: string; city: string; status: string; rating: number; jobs: number; skills: string[]; certs: { name: string; expiresAt: Date }[] };
+type Emp = { id: string; name: string; email?: string; photo: string | null; trade: string; city: string; status: string; rating: number; jobs: number; skills: string[]; certs: { name: string; expiresAt: Date }[]; emergencies: number[] };
 
 const NO_DECLINES: string[] = [];
 
-export function AssignButton({ requestId, title, catId, city, people, current, employees, categories, label, className, declined = NO_DECLINES, hold }: {
-  requestId: number; title: string; catId: string | null; city: string; people: number; current: string[];
+export function AssignButton({ requestId, title, catId, city, people, current, employees, categories, label, className, declined = NO_DECLINES, hold, urgency }: {
+  requestId: number; title: string; urgency: string; catId: string | null; city: string; people: number; current: string[];
   employees: Emp[]; categories: { id: string; name: string }[]; label: React.ReactNode; className?: string; declined?: string[]; hold: 'quote' | 'answer' | null;
 }) {
   const [open, setOpen] = useState(false);
@@ -114,13 +115,15 @@ export function AssignButton({ requestId, title, catId, city, people, current, e
   const [q, setQ] = useState('');
   const ranked = useMemo(() => employees.map(e => {
     const m = matchScore(e, cat, city);
+    // nobody gets a second emergency job
+    if (urgency === 'Emergency' && e.emergencies.some(x => x !== requestId)) return { e, score: Math.max(0, m.score - 30), why: [['bad', 'On an emergency job'] as [string, string], ...m.why.filter(w => w[1] !== 'On a job')], blocked: true, sos: true };
     // someone who already declined this job drops down the list and is clearly flagged
     return declined.includes(e.name) ? { e, ...m, score: Math.max(0, m.score - 30), why: [['bad', 'Declined this job'] as [string, string], ...m.why] } : { e, ...m };
-  }).sort((a, b) => b.score - a.score), [employees, cat, city, declined]);
+  }).sort((a, b) => b.score - a.score), [employees, cat, city, declined, urgency, requestId]);
   // the best matches and everyone already picked; a search looks through all engineers
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const list = words.length ? ranked.filter(({ e }) => words.every(w => e.name.toLowerCase().includes(w))) : ranked.filter(({ e }, i) => i < Math.max(10, people + 5) || sel.includes(e.id));
-  const free = useMemo(() => employees.filter(e => !matchScore(e, null, city).blocked).length, [employees, city]);
+  const free = ranked.filter(x => !x.blocked).length;
   const busy = employees.filter(e => e.status === 'on_job' && sel.includes(e.id) && !current.includes(e.id)).map(e => e.name);
   const toggle = (id: string) => setSel(v => (v.includes(id) ? v.filter(x => x !== id) : [...v, id]));
   // no accepted quotation yet: the button leads to it instead
@@ -139,11 +142,11 @@ export function AssignButton({ requestId, title, catId, city, people, current, e
             <div className="small text-muted mb-2" role="status">{words.length ? `${list.length} of ${employees.length} engineers match “${q.trim()}”` : <><i className="bi bi-stars text-orange" /> Best matches first, ranked by skill, city, availability, rating and valid certificates.</>}</div>
             {err && <div className="alert alert-danger py-2 small">{err}</div>}
             {!free && <div className="alert alert-warning py-2 small">No engineer is available now. Add engineers in Workforce, or wait until someone is free.</div>}
-            {list.map(({ e, score, why, blocked }) => {
+            {list.map(({ e, score, why, blocked, ...x }) => {
               const on = sel.includes(e.id);
               const tone = score >= 80 ? 'high' : score >= 60 ? 'mid' : 'low';
               return (
-                <label key={e.id} className={`match ${blocked ? 'off' : ''} ${on ? 'on' : ''}`} title={blocked ? 'Not available: on leave or certificate expired' : undefined}>
+                <label key={e.id} className={`match ${blocked ? 'off' : ''} ${on ? 'on' : ''}`} title={'sos' in x ? 'Already has an emergency job' : blocked ? 'Not available: on leave or certificate expired' : undefined}>
                   <input type="checkbox" className="match-input" checked={on} disabled={blocked && !on} onChange={() => toggle(e.id)} />
                   <span className="match-tick" aria-hidden="true"><i className="bi bi-check-lg" /></span>
                   <span className="match-avatar"><Avatar name={e.name} photo={photoUrl(e)} /></span>
@@ -162,7 +165,7 @@ export function AssignButton({ requestId, title, catId, city, people, current, e
             })}
             {!list.length && <div className="empty-state"><i className="bi bi-search" />{words.length ? 'No engineer has this name.' : 'No engineers yet.'}</div>}
           </div>
-          {busy.length > 0 && <div className="assign-busy"><i className="bi bi-hourglass-split" />{busy.join(' and ')} {busy.length > 1 ? 'are' : 'is'} on a job and can accept this one only after completing it.</div>}
+          {busy.length > 0 && <div className="assign-busy"><i className="bi bi-hourglass-split" />{busy.join(' and ')} {busy.length > 1 ? 'are' : 'is'} on a job. This job will wait in the queue and start when they finish.</div>}
           <div className="modal-footer assign-foot"><div className="assign-picked">
               {sel.length ? <span className="match-stack">{sel.slice(0, 5).map(id => { const em = employees.find(x => x.id === id); return em ? <span key={id} title={em.name}><Avatar name={em.name} photo={photoUrl(em)} size="sm" /></span> : null; })}{sel.length > 5 && <span className="assign-more">+{sel.length - 5}</span>}</span> : null}
               <span className="small text-muted">{sel.length ? <><b className="text-dark">{sel.length}</b> selected</> : 'Select at least one person'}</span></div>
@@ -222,7 +225,7 @@ export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'al
                   <h6><Breakdown text={s.name} q={q} /></h6>
                   <p className="svc-text"><Hit text={s.description} q={q} /></p>
                   {s.includes.map(l => <FoundIn key={l} icon="bi-check2" label="Included" text={l} q={q} />)}
-                  <div className="svc-mid"><div><Price value={s.price} /><ScopeFacts s={s} /></div><ServiceLogo serviceId={s.id} categoryId={c.id} color={c.color} size={96} className="svc-pic" eager={cat !== 'all'} /></div>
+                  <div className="svc-mid"><div><Price value={s.price} discount={s.discount} /><ScopeFacts s={s} /></div><ServiceLogo serviceId={s.id} categoryId={c.id} color={c.color} size={96} className="svc-pic" eager={cat !== 'all'} /></div>
                   <ModalForm trigger="Request Service" triggerClass="btn btn-primary" title="Request a service" action={createAction} submitLabel="Submit request" redirectTo="/client/requests/:id">
                     <RequestFields plants={plants} service={s} />
                   </ModalForm>
@@ -314,8 +317,8 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
               <button className="btn btn-sm btn-outline-primary" onClick={() => { setViewId(''); router.push(`/admin/requests?emp=${encodeURIComponent(view.id)}`); }}>View this person&apos;s jobs</button>
               <ModalForm trigger={<><i className="bi bi-key" /> Reset password</>} triggerClass="btn btn-sm btn-outline-secondary" title={`New password for ${view.name}`} action={resetEmployeePassword.bind(null, view.id)} submitLabel="Set password">
                 <p className="small text-muted mb-3">They sign in with <b>{view.email}</b>. Setting a new password signs them out on all devices.</p>
-                <div className="mb-3"><label className="form-label">New password<Req /></label><input className="form-control" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></div>
-                <div><label className="form-label">Confirm password<Req /></label><input className="form-control" name="passwordConfirm" type="password" required minLength={8} autoComplete="new-password" placeholder="Type it again" /></div>
+                <div className="mb-3"><label className="form-label">New password<Req /></label><GivenPasswordInput hidden name="password" /></div>
+                <div><label className="form-label">Confirm password<Req /></label><GivenPasswordInput hidden name="passwordConfirm" placeholder="Type it again" /></div>
               </ModalForm>
             </div>
           </div>

@@ -5,7 +5,7 @@ import { draftKind } from '@/lib/draft-steps';
 import { Breakdown, Opt, Price, Req } from './ui';
 import { EmergencyTerms, FilesInput, PreferredDate } from './fields';
 import type { FormService } from '@/lib/queries';
-import { AMC_SERVICE, CONTRACT_MONTHS, contractPeriod, dateInput, TARGET } from '@/lib/format';
+import { AMC_SERVICE, CONTRACT_MONTHS, contractPeriod, dateInput, priceTag, TARGET } from '@/lib/format';
 import { PlantPicker, Select } from './select';
 import { ServiceLogo } from './service-logos';
 
@@ -54,10 +54,11 @@ function Fields({ plants, service, custom, defaultTitle, categories, edit, amc, 
     <>
       <input type="hidden" name="serviceId" value={service?.id ?? ''} />
       <input type="hidden" name="custom" value={custom ? '1' : ''} />
+      {service && !edit && <input type="hidden" name="seenPrice" value={priceTag(service.price, service.discount)} />}
       {service && (
         <div className="d-flex align-items-center gap-2 p-2 rounded mb-3" style={{ background: 'var(--ff-bg)' }}>
           <ServiceLogo serviceId={service.id} categoryId={service.catId} color={service.color} size={52} />
-          <div className="min-w-0"><div className="fw-bold text-dark"><Breakdown text={service.name} /></div><div className="small text-muted">{service.catName} · <Price value={service.price} /></div><ScopeFacts s={service} /></div>
+          <div className="min-w-0"><div className="fw-bold text-dark"><Breakdown text={service.name} /></div><div className="small text-muted">{service.catName} · <Price value={service.price} discount={service.discount} /></div><ScopeFacts s={service} /></div>
         </div>
       )}
       {service && <p className="small text-muted d-lg-none">{service.description}</p>}
@@ -75,7 +76,7 @@ function Fields({ plants, service, custom, defaultTitle, categories, edit, amc, 
       <div className="row g-2 mb-3">
         {([['Normal', 'normal', 'bi-calendar-check'], ['Urgent', 'urgent', 'bi-clock-history'], ['Emergency', 'emergency', 'bi-exclamation-octagon']] as const).map(([u, c, ic]) => (
           <div className="col-4" key={u}><input type="radio" className="urg-input" name="urgency" id={`u${u}`} value={u} defaultChecked={u === urgency} />
-            <label className={`urg-opt urg-${c}`} htmlFor={`u${u}`}><i className={`bi ${ic} urg-ic`} /><span className="urg-name">{u}</span><span className="urg-time">Assigned {TARGET[u]}</span><i className="bi bi-check-circle-fill urg-ok" /></label></div>
+            <label className={`urg-opt urg-${c}`} htmlFor={`u${u}`}><i className={`bi ${ic} urg-ic`} /><span className="urg-name">{u}</span>{TARGET[u] && <span className="urg-time">Assigned {TARGET[u]}</span>}<i className="bi bi-check-circle-fill urg-ok" /></label></div>
         ))}
       </div>
       <div className="mb-3"><label className="form-label fw-semibold">{amc ? 'What should the contract cover?' : 'Describe the problem or work'}<Req /></label><textarea className="form-control" name="description" rows={3} defaultValue={edit?.description ?? was.description} required placeholder={amc ? 'Which machines, and how often we should visit' : 'What happened, which machine, anything the engineer should know'} /></div>

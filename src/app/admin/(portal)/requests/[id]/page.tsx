@@ -1,7 +1,7 @@
 import { code, validId, viewerOf } from '@/lib/format';
 import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/auth';
-import { getCatalog, getEmployees, getRequestDetail } from '@/lib/queries';
+import { getCatalog, getEmployees, getLeave, getRequestDetail } from '@/lib/queries';
 import { RequestDetailView } from '@/components/request-detail';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -14,6 +14,6 @@ export default async function AdminRequest({ params }: { params: Promise<{ id: s
   const a = await requireAdmin();
   const r = await getRequestDetail(Number(id));
   if (!r) notFound();
-  const [E, catalog] = await Promise.all([getEmployees(), getCatalog()]);
-  return <RequestDetailView r={r} viewer={viewerOf('admin', a)} employees={E} categories={catalog.map(c => ({ id: c.id, name: c.name }))} />;
+  const [E, catalog, leave] = await Promise.all([getEmployees(), getCatalog(), getLeave(r.id)]);
+  return <RequestDetailView r={r} viewer={viewerOf('admin', a)} employees={E} leave={leave} categories={catalog.map(c => ({ id: c.id, name: c.name }))} />;
 }

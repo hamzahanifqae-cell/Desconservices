@@ -1,20 +1,20 @@
 /* What the client has paid for a request. The office writes payments down; the client sees them; engineers never do. */
 import { addPayment, removePayment } from '@/actions/payments';
-import { dateInput, fmtDate, MAX_PRICE, PAY_METHODS, quoteTotal, rupees, type Role } from '@/lib/format';
+import { agreedTotal, dateInput, fmtDate, MAX_PRICE, PAY_METHODS, rupees, type Role } from '@/lib/format';
 import type { RequestDetail } from '@/lib/queries';
 import { ActionButton, ModalForm } from './interactive';
 import { Select } from './select';
 import { Card, Chip, Opt, Req } from './ui';
 
 export function PaymentsCard({ r, role }: { r: RequestDetail; role: Role }) {
-  const list = r.payments, quote = r.quotations.find(q => q.status === 'accepted');
+  const list = r.payments, quoted = r.quotations.some(q => q.status === 'accepted'), total = agreedTotal({ price: r.priced ? r.price : null, discount: r.discount }, r.quotations);
   if (role === 'employee' || (!list.length && (role === 'client' || r.status === 'cancelled'))) return null;
-  const paid = list.reduce((n, p) => n + p.amount, 0), left = quote ? quoteTotal(quote) - paid : null, today = dateInput(new Date());
+  const paid = list.reduce((n, p) => n + p.amount, 0), left = total === null ? null : total - paid, today = dateInput(new Date());
   return (
     <div id="payments" className="mb-3 qt-box o-report">
       <Card title="Payments" right={left === 0 ? <Chip cls="good" icon="bi-check2-circle">Paid in full</Chip> : undefined}>
         {(list.length > 0 || left !== null) && <dl className="qt-sums">
-          {left !== null && <div><dt>Quotation total</dt><dd>{rupees(quoteTotal(quote!))}</dd></div>}
+          {left !== null && <div><dt>{quoted ? 'Quotation total' : 'Price'}</dt><dd>{rupees(total!)}</dd></div>}
           <div className={left === null ? 'qt-total' : ''}><dt>Paid</dt><dd>{rupees(paid)}</dd></div>
           {left !== null && <div className="qt-total"><dt>Left to pay</dt><dd>{rupees(left)}</dd></div>}
         </dl>}

@@ -15,6 +15,9 @@ export const fileError = (f: { name: string; size: number }) =>
 export const filesError = (files: { name: string; size: number }[]) =>
   files.length > MAX_FILES ? `Please send up to ${MAX_FILES} files at a time.` : files.map(fileError).find(Boolean) ?? '';
 
+/** A password the office sets for a client or an engineer: 8 to 18 characters. */
+export const givenPasswordError = (v: string) => (v.length < 8 ? 'The password must be at least 8 characters.' : v.length > 18 ? `The password can have at most 18 characters. This one has ${v.length}.` : '');
+
 /** A new password: at least 8 characters, typed twice. */
 export function checkNewPassword(fd: FormData): { password: string } | { error: string } {
   const password = String(fd.get('password') ?? '');

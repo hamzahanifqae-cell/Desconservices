@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { BackLink } from './back';
 import { ServiceLogo } from './service-logos';
 import type { ReactNode } from 'react';
-import { code, codeSearchText, OPEN, STATUS, stages, progressPct, type StageOf, avatarColor, initials, sla, fmtDate, fmtDayMonth, fmtDT, daysUntil, fmtTime, ago, SLA_HOURS, clockHours, rupees } from '@/lib/format';
+import { code, codeSearchText, OPEN, STATUS, stages, progressPct, type StageOf, avatarColor, initials, sla, fmtDate, fmtDayMonth, fmtDT, daysUntil, fmtTime, ago, SLA_HOURS, clockHours, priceAfter, rupees } from '@/lib/format';
 
 /** A person's picture, or their initials when there is none (they also show if the picture fails to load). */
 export const Avatar = ({ name, photo, size = '' }: { name: string; photo?: string | null; size?: '' | 'sm' | 'lg' }) => (
@@ -23,9 +23,9 @@ export function Breakdown({ text, q = '' }: { text: string; q?: string }) {
   if (!/breakdown/i.test(text)) return <Hit text={text} q={q} />;
   return <><span className="d-lg-none"><Hit text={onPhone(text)} q={q} /></span><span className="d-none d-lg-inline"><Hit text={text} q={q} /></span></>;
 }
-/** What a service costs: a starting price, or "Price on request" while the office has not set one. */
-export const Price = ({ value }: { value: number | null }) => (value
-  ? <span className="svc-price"><small>From</small> <b>{rupees(value)}</b></span> : <span className="svc-price ask">Price on request</span>);
+/** What a service costs: its price (the old one crossed out above it when there is a discount), or "Price on request" while the office has not set one. */
+export const Price = ({ value, discount }: { value: number | null; discount: number | null }) => (value
+  ? <span className="svc-price">{discount && <><small><s><span className="visually-hidden">old price </span>{rupees(value)}</s></small> </>}<b>{rupees(priceAfter(value, discount))}</b>{discount && <> <span className="svc-off">{discount}% off</span></>}</span> : <span className="svc-price ask">Price on request{discount && <> <span className="svc-off">{discount}% off</span></>}</span>);
 /** A request number; marked whole when it was typed another way, e.g. "ds1004". */
 export const HitCode = ({ id, q }: { id: number; q: string }) => <Hit text={code(id)} q={holds(code(id), q) || !holds(codeSearchText(id, q), q) ? q : code(id)} />;
 /** An extra line for a match in something the list does not normally show. */
@@ -127,7 +127,7 @@ export function Stepper({ r }: { r: StageOf }) {
     <>
       <div className="stepper">
         {stages(r).map(({ label, state, at, note }, i) => (
-          <div key={label} className={`s ${state}`}><div className="b">{state === 'done' ? <i className="bi bi-check" /> : state === 'skipped' ? <i className="bi bi-dash" /> : i + 1}</div><span className="l">{label}</span>
+          <div key={label} className={`s ${state}`}><div className="b">{state === 'done' ? <i className="bi bi-check-lg" /> : state === 'skipped' ? <i className="bi bi-dash" /> : i + 1}</div><span className="l">{label}</span>
             {at ? <time className="t" dateTime={new Date(at).toISOString()} title={`${label}: ${fmtDT(at)}`}><span>{fmtDayMonth(at)}</span> <span>{fmtTime(at)}</span></time> : note && <span className="t">{note}</span>}</div>
         ))}
       </div>

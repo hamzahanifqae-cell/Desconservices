@@ -10,7 +10,7 @@ import { encryptSecret, hashToken, newClaimToken } from '@/lib/crypto-secret';
 import { rejectionEmail, signupRequestEmail, welcomeEmail } from '@/lib/email-templates';
 import { adminInbox, appUrl, sendMail } from '@/lib/mail';
 import { notify, str } from '@/lib/mutate';
-import { emailError, nameError } from '@/lib/validate';
+import { givenPasswordError, emailError, nameError } from '@/lib/validate';
 import { countAttempt, tooMany, visitorIp } from '@/lib/throttle';
 
 export type Result = { ok?: boolean; error?: string; message?: string };
@@ -59,7 +59,8 @@ export async function requestClientAccess(fd: FormData): Promise<Result> {
 /** The password the admin types for the client. */
 async function officePassword(fd: FormData) {
   const password = String(fd.get('password') ?? '');
-  if (password.length < 8) return { error: 'Please type a password of at least 8 characters.' };
+  const wrong = givenPasswordError(password);
+  if (wrong) return { error: wrong };
   return { password, hash: await bcrypt.hash(password, 10) };
 }
 

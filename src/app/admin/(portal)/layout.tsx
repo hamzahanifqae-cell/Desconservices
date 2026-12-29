@@ -21,6 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         { href: '/admin/workforce', label: 'Workforce', tab: 'Workforce', icon: 'bi-people' },
         { href: '/admin/clients', label: 'Clients', tab: 'Clients', icon: 'bi-buildings', badge: apps || undefined },
         { href: '/admin/services', label: 'Service catalog', icon: 'bi-grid-3x3-gap' },
+        { href: '/admin/banner', label: 'Banner', icon: 'bi-megaphone' },
         { href: '/admin/blocked-accounts', label: 'Blocked accounts', icon: 'bi-person-slash' },
         { href: '/admin/blocked-messages', label: 'Blocked messages', icon: 'bi-chat-left-dots' },
         { href: '/admin/reports', label: 'Reports', icon: 'bi-bar-chart-line' },

@@ -2,9 +2,9 @@
 /* Text fields that accept only one kind of text. The Server Actions check the same rules again. */
 import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
 import { dateInput, dueDay } from '@/lib/format';
-import { EMERGENCY_TERMS, EMERGENCY_TERMS_VERSION } from '@/lib/emergency';
+import { TERMS_VERSION } from '@/lib/emergency';
 import { shrinks } from '@/lib/shrink-images';
-import { emailError, fileError, filesError, MAX_FILE, nameError, onlyDigits, onlyLetters, phoneError } from '@/lib/validate';
+import { emailError, fileError, filesError, givenPasswordError, MAX_FILE, nameError, onlyDigits, onlyLetters, phoneError } from '@/lib/validate';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'onInput'>;
 
@@ -31,6 +31,9 @@ export const NameInput = (p: Props) => <CheckedInput type="text" maxLength={80} 
 export const PhoneInput = (p: Props) => <CheckedInput type="tel" inputMode="numeric" placeholder="03001234567" clean={v => onlyDigits(v).slice(0, 13)} check={phoneError} {...p} />;
 /** An address ending in @gmail.com. */
 export const GmailInput = (p: Props) => <CheckedInput type="email" maxLength={200} placeholder="name@gmail.com" check={emailError} {...p} />;
+
+/** A password the office sets for someone else. */
+export const GivenPasswordInput = ({ hidden, ...p }: Omit<Props, 'hidden'> & { hidden?: boolean }) => <CheckedInput type={hidden ? 'password' : 'text'} required autoComplete="new-password" placeholder="8 to 18 characters" check={givenPasswordError} {...p} />;
 
 /** The preferred date of a request. It follows the "How urgent?" choice in the same form; the client can still pick a later or earlier day. */
 export function PreferredDate({ urgency, day }: { urgency: string; day?: string }) {
@@ -63,10 +66,10 @@ export function EmergencyTerms({ urgency }: { urgency: string }) {
   return (
     <div ref={ref}>
       {on && (
-        <div className="em-terms" role="group" aria-label="Emergency terms and conditions">
-          <h6><i className="bi bi-exclamation-octagon-fill" /> Emergency terms and conditions</h6>
-          <ol>{EMERGENCY_TERMS.map(t => <li key={t}>{t}</li>)}</ol>
-          <label><input type="checkbox" className="form-check-input" name="terms" value={EMERGENCY_TERMS_VERSION} required /><span>I have read and accept these terms.<span className="lbl-req" aria-hidden="true"> *</span></span></label>
+        <div className="em-terms">
+          <input id="em-terms" type="checkbox" className="form-check-input" name="terms" value={TERMS_VERSION} required />
+          {/* a new tab, so the form stays as it is */}
+          <label htmlFor="em-terms">I accept all the <a href="/terms" target="_blank" rel="noopener">terms and conditions</a>.<span className="lbl-req" aria-hidden="true"> *</span></label>
         </div>
       )}
     </div>

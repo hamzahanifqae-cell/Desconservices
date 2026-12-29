@@ -54,7 +54,7 @@ export function ForgotView({ role }: { role: Role }) {
             {back}
           </>}
           {step === 'code' && <>
-            <p className="auth-lead text-break">If <b>{email.trim()}</b> has an account, a code is on its way{role === 'admin' && noInbox(email) ? ' to the office inbox' : ''}. It works for 10 minutes. Check Spam too.</p>
+            <p className="auth-lead text-break">{role === 'client' ? <>We are sending a code to <b>{email.trim()}</b>.</> : <>If <b>{email.trim()}</b> has an account, a code is on its way{role === 'admin' && noInbox(email) ? ' to the office inbox' : ''}.</>} It works for 10 minutes. Check Spam too.</p>
             <form onSubmit={e => { e.preventDefault(); save(); }}>
               <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
               <label className="form-label" htmlFor="code">6-digit code<Req /></label>

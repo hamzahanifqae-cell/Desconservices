@@ -1,9 +1,9 @@
 import { requireAdmin } from '@/lib/auth';
 import Link from 'next/link';
-import { asc, desc, eq, sum } from 'drizzle-orm';
+import { desc, eq, inArray, isNotNull, sum } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { getActivity, getCatalog, getEmployees, getRequests } from '@/lib/queries';
-import { assignHold, clientPhoto, quoteTotal, rupees, OPEN, SLA_HOURS, byUrgency, EVENTS, code, ago, avg, certState, responseHours } from '@/lib/format';
+import { agreedTotal, assignHold, clientPhoto, rupees, OPEN, SLA_HOURS, byUrgency, EVENTS, code, ago, avg, certState, responseHours } from '@/lib/format';
 import { Card, ClientCell, SlaClock, Urgency, EmptyRow, ReceivedCell, RequestCell, RequestItem, SlaChip } from '@/components/ui';
 import { VxCarousel } from '@/components/interactive';
 import { DoughnutChart } from '@/components/charts';
@@ -16,10 +16,11 @@ const TodoPic = ({ name }: { name: string }) => <img src={`/logos/todo-${name}.w
 
 export default async function Dashboard() {
   await requireAdmin(); // here too, not only in the layout: a page can be asked for without its layout
-  const [R, E, catalog, activity, signups, accepted, received] = await Promise.all([getRequests(), getEmployees(), getCatalog(), getActivity(),
+  const [R, E, catalog, activity, signups, quotes, received, priced] = await Promise.all([getRequests(), getEmployees(), getCatalog(), getActivity(),
     db.select({ company: s.clientApplications.companyName }).from(s.clientApplications).where(eq(s.clientApplications.status, 'pending')),
-    db.select().from(s.quotations).where(eq(s.quotations.status, 'accepted')).orderBy(asc(s.quotations.id)),
-    db.select({ requestId: s.payments.requestId, paid: sum(s.payments.amount) }).from(s.payments).groupBy(s.payments.requestId)]);
+    db.select().from(s.quotations).where(inArray(s.quotations.status, ['sent', 'accepted'])),
+    db.select({ requestId: s.payments.requestId, paid: sum(s.payments.amount) }).from(s.payments).groupBy(s.payments.requestId),
+    db.select({ id: s.requests.id, price: s.requests.price, discount: s.requests.priceDiscount }).from(s.requests).where(isNotNull(s.requests.price))]);
   const open = R.filter(r => OPEN.includes(r.status));
   const unassigned = R.filter(r => ['new', 'review'].includes(r.status)).sort(byUrgency);
   const urgentQueue = unassigned.filter(r => r.urgency !== 'Normal');
@@ -40,14 +41,17 @@ export default async function Dashboard() {
   const rated = R.filter(r => r.rating);
   const cats = catalog.map(c => ({ id: c.id, name: c.name }));
   const assign = (r: (typeof R)[number], label: React.ReactNode, cls: string) => (
-    <AssignButton declined={r.declinedBy} className={cls} label={label} requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} hold={assignHold(r)} current={r.team.map(t => t.id)} employees={E} categories={cats} />
+    <AssignButton urgency={r.urgency} declined={r.declinedBy} className={cls} label={label} requestId={r.id} title={r.title} catId={r.category?.id ?? null} city={r.plant.city} people={r.people} hold={assignHold(r)} current={r.team.map(t => t.id)} employees={E} categories={cats} />
   );
   // what waits for the office. One item opens itself, several open their list
   const inbox = '/admin/requests?tab=new', names = (l: string[]) => [...new Set(l)].slice(0, 2).join(', ') + (new Set(l).size > 2 ? ' and others' : '');
   const toQuote = unassigned.filter(r => assignHold(r) === 'quote'), toAssign = unassigned.filter(r => !assignHold(r)), asked = unassigned.filter(r => assignHold(r) === 'answer').length;
   const left = activity.filter(a => !a.submittedAt);
   const paid = new Map(received.map(p => [p.requestId, Number(p.paid)]));
-  const owed = accepted.map(q => ({ id: q.requestId, due: quoteTotal(q) - (paid.get(q.requestId) ?? 0) })).filter(q => q.due > 0 && R.some(r => r.id === q.id && r.status !== 'cancelled'));
+  // a set price is due once somebody is assigned, a quotation as soon as it is accepted
+  const owed = R.filter(r => r.status !== 'cancelled' && (r.proposal?.status === 'accepted' || !['new', 'review'].includes(r.status))).map(r => ({
+    id: r.id, due: (agreedTotal(priced.find(x => x.id === r.id) ?? { price: null, discount: null }, quotes.filter(q => q.requestId === r.id)) ?? 0) - (paid.get(r.id) ?? 0),
+  })).filter(x => x.due > 0).sort((a, b) => a.id - b.id);
   const single = (l: { id: number }[], many: string, at = '') => (l.length === 1 ? `/admin/requests/${l[0].id}${at}` : many);
   // in order of importance: the first one with something waiting becomes the big tile
   const todo = [

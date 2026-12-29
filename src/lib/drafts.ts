@@ -5,6 +5,7 @@ import { COMPLETE_STEP, DRAFT_STEPS, isDraftId, type Draft } from './draft-steps
 import { reminderEmail } from './email-templates';
 import { code, fmtDT } from './format';
 import { appUrl, sendMail } from './mail';
+import { runQueue } from './mutate';
 import { noInbox } from './validate';
 
 const d = s.drafts;
@@ -84,6 +85,7 @@ let last = 0;
 export async function runReminders() {
   if (Date.now() - last < MIN) return;
   last = Date.now();
+  await runQueue().catch(e => console.error('Queue:', (e as Error).message)); // normally nothing to do: catches a job that was left waiting
   try {
     const now = Date.now();
     const expired = await db.delete(d).where(and(open, lt(d.updatedAt, new Date(now - KEEP_DAYS * 24 * 60 * MIN)))).returning({ id: d.id, title: d.title, alertId: d.alertId });

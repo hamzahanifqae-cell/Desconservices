@@ -1,6 +1,6 @@
 /* The "Add client" form, and the password field it shares with "Approve". */
 import { addClient } from '@/actions/signup';
-import { GmailInput } from './fields';
+import { GivenPasswordInput, GmailInput } from './fields';
 import { ModalForm } from './interactive';
 import { Req } from './ui';
 
@@ -8,7 +8,7 @@ export function FirstPassword({ who }: { who: React.ReactNode }) {
   return (
     <>
       <label className="form-label fw-semibold">Password<Req /></label>
-      <input className="form-control" type="text" name="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" />
+      <GivenPasswordInput name="password" />
       <p className="small text-muted mt-2 mb-0">We email {who} a private link. They enter a code, then see this password once. They can change it later in their profile.</p>
     </>
   );

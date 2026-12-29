@@ -91,7 +91,7 @@ export async function saveService(id: string | null, fd: FormData): Promise<Resu
   const a = await currentAdmin(); if (!a) return fail(SIGN_IN);
   const name = str(fd, 'name'), description = str(fd, 'desc'), categoryId = str(fd, 'cat'), prepare = str(fd, 'prepare'), duration = str(fd, 'duration');
   const includes = str(fd, 'includes').split('\n').map(l => l.replace(/^[\s•*-]+/, '').trim()).filter(Boolean);
-  const team = Number(fd.get('team') || 1), price = str(fd, 'price') ? Number(str(fd, 'price')) : null;
+  const team = Number(fd.get('team') || 1), price = str(fd, 'price') ? Number(str(fd, 'price')) : null, off = Number(str(fd, 'discount')) || null;
   if (name.length < 2 || name.length > 80) return fail('The name needs 2 to 80 characters.');
   if (description.length < 5 || description.length > 300) return fail('The description needs 5 to 300 characters.');
   if (includes.length > 12 || includes.some(l => l.length > 140)) return fail('“What’s included” can have up to 12 lines of 140 characters.');
@@ -99,6 +99,9 @@ export async function saveService(id: string | null, fd: FormData): Promise<Resu
   if (duration && !DURATIONS.includes(duration)) return fail('Choose a usual duration from the list.');
   if (!Number.isInteger(team) || team < 1 || team > 200) return fail('The team size must be between 1 and 200.');
   if (price !== null && (!Number.isInteger(price) || price < 1 || price > MAX_PRICE)) return fail('Please enter the price in whole rupees, or leave it empty.');
+  if (off !== null && price === null) return fail('Please enter a price first. A discount needs a price.');
+  if (off !== null && !(off > 0 && off < 100)) return fail('The discount must be more than 0 and less than 100 percent.');
+  const discount = off === null ? null : Math.round(off * 100) / 100;
   const [cat] = await db.select().from(s.categories).where(eq(s.categories.id, categoryId));
   if (!cat) return fail('Choose a category.');
   const [old] = id ? await db.select().from(s.services).where(eq(s.services.id, id)) : [];
@@ -108,7 +111,7 @@ export async function saveService(id: string | null, fd: FormData): Promise<Resu
   const picture = await pictureFrom(fd);
   if ('error' in picture) return fail(picture.error);
 
-  const values = { name, description, categoryId, includes, prepare, duration, team, price, ...picture, updatedAt: new Date(), updatedBy: a.name };
+  const values = { name, description, categoryId, includes, prepare, duration, team, price, discount, ...picture, updatedAt: new Date(), updatedBy: a.name };
   if (old) await db.update(s.services).set(values).where(eq(s.services.id, old.id));
   else await db.insert(s.services).values({ id: newId(name), sort: 99, ...values });
   if (picture.image !== undefined) await dropImage(old?.image);
