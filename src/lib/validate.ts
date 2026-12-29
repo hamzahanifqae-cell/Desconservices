@@ -5,7 +5,8 @@ export const onlyDigits = (v: string) => v.replace(/[^0-9]/g, '');
 /** Each returns the message to show, or '' when the value is fine. */
 export const nameError = (v: string) => (/^\p{L}[\p{L}\p{M} ]*$/u.test(v.trim()) ? '' : 'The name can only have letters (no numbers or symbols).');
 export const phoneError = (v: string) => (/^[0-9]{10,13}$/.test(v.trim()) ? '' : 'The phone number can only have digits, 10 to 13 of them, e.g. 03001234567.');
-export const emailError = (v: string) => (/^[a-z0-9][a-z0-9._%+-]*@gmail\.com$/i.test(v.trim()) ? '' : 'The email must end with @gmail.com, e.g. name@gmail.com.');
+/** Any provider (Gmail, Yahoo, Outlook, a company's own…): one @, no spaces, and a domain with an ending such as .com or .com.pk. */
+export const emailError = (v: string) => (/^(?=.{6,200}$)[a-z0-9_]+(?:(?:\.|[%+'-]+)[a-z0-9_]+)*[+-]?@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/i.test(v.trim()) ? '' : 'Please enter a full email address, e.g. name@example.com.');
 
 /** The most one file, and everything attached to one form, may weigh. Above it Next.js would cut the upload off (bodySizeLimit). */
 export const MAX_FILE = 10 * 1024 * 1024;

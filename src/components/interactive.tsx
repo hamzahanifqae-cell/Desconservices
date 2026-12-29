@@ -10,7 +10,7 @@ import type { Result } from '@/actions/portal';
 import { CITIES, ago, initials, parseCode, type Role } from '@/lib/format';
 import type { Matches } from '@/lib/search';
 import { shrinkImages } from '@/lib/shrink-images';
-import { GmailInput, NameInput, PhoneInput } from './fields';
+import { EmailInput, NameInput, PhoneInput } from './fields';
 import { isOutdated, reachable, send, updateTab, watchForms } from './online';
 import { Select } from './select';
 import { ServiceLogo } from './service-logos';
@@ -74,7 +74,7 @@ export function FlipCard({ front, action }: { front: ReactNode; action: (fd: For
                     <div className="vx-back-short">
                       <div><label className="form-label">Your name<Req /></label><NameInput name="contactName" required placeholder="Full name" /></div>
                       <div><label className="form-label">Company name<Req /></label><input className="form-control" name="companyName" maxLength={100} required placeholder="e.g. GreenField Foods" /></div>
-                      <div><label className="form-label">Email<Req /></label><GmailInput name="email" required /></div>
+                      <div><label className="form-label">Email<Req /></label><EmailInput name="email" required /></div>
                       <div><label className="form-label">City<Req /></label><Select name="city" ariaLabel="City" defaultValue="" placeholder="Choose your city" options={CITIES.map(c => ({ value: c, label: c, icon: 'bi-geo-alt' }))} /></div>
                     </div>
                     <button className="btn btn-primary w-100 mt-2 vx-back-submit">{pending ? <><span className="spinner-border spinner-border-sm" /> Sending…</> : <>Send request <i className="bi bi-send" /></>}</button>

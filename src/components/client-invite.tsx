@@ -1,6 +1,6 @@
 /* The "Add client" form, and the password field it shares with "Approve". */
 import { addClient } from '@/actions/signup';
-import { GivenPasswordInput, GmailInput } from './fields';
+import { GivenPasswordInput, EmailInput } from './fields';
 import { ModalForm } from './interactive';
 import { Req } from './ui';
 
@@ -17,7 +17,7 @@ export function FirstPassword({ who }: { who: React.ReactNode }) {
 export const AddClient = () => (
   <ModalForm trigger={<><i className="bi bi-person-plus" /> Add client</>} triggerClass="btn btn-primary btn-sm text-nowrap" title="Add client" action={addClient} submitLabel="Save & send email">
     <div className="mb-3"><label className="form-label fw-semibold">Client name<Req /></label><input className="form-control" name="name" required minLength={2} maxLength={100} placeholder="Company or person" /></div>
-    <div className="mb-3"><label className="form-label fw-semibold">Email<Req /></label><GmailInput name="email" required /></div>
+    <div className="mb-3"><label className="form-label fw-semibold">Email<Req /></label><EmailInput name="email" required /></div>
     <FirstPassword who="the client" />
   </ModalForm>
 );

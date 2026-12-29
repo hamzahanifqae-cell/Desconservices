@@ -29,8 +29,8 @@ function CheckedInput({ clean, check, defaultValue, ...props }: Props & { type: 
 export const NameInput = (p: Props) => <CheckedInput type="text" maxLength={80} autoCapitalize="words" clean={onlyLetters} check={nameError} {...p} />;
 /** Digits only; phones show the number keypad. */
 export const PhoneInput = (p: Props) => <CheckedInput type="tel" inputMode="numeric" placeholder="03001234567" clean={v => onlyDigits(v).slice(0, 13)} check={phoneError} {...p} />;
-/** An address ending in @gmail.com. */
-export const GmailInput = (p: Props) => <CheckedInput type="email" maxLength={200} placeholder="name@gmail.com" check={emailError} {...p} />;
+/** An email address of any provider. */
+export const EmailInput = (p: Props) => <CheckedInput type="email" maxLength={200} placeholder="name@example.com" check={emailError} {...p} />;
 
 /** A password the office sets for someone else. */
 export const GivenPasswordInput = ({ hidden, ...p }: Omit<Props, 'hidden'> & { hidden?: boolean }) => <CheckedInput type={hidden ? 'password' : 'text'} required autoComplete="new-password" placeholder="8 to 18 characters" check={givenPasswordError} {...p} />;
