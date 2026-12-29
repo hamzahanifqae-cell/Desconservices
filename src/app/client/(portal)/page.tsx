@@ -4,7 +4,7 @@ import { db, schema as s } from '@/db';
 import { createRequest } from '@/actions/portal';
 import { requireClient } from '@/lib/auth';
 import { getBanner, getClientCatalog, getLiveService, getRequests } from '@/lib/queries';
-import { OPEN, topDiscount, avg, code, fmtDT, quoteTotal, rupees, daysUntil, photoUrl, responseHours } from '@/lib/format';
+import { OPEN, offerPercent, avg, code, fmtDT, quoteTotal, rupees, daysUntil, photoUrl, responseHours } from '@/lib/format';
 import { Avatar, Breakdown, MiniProgress, StatusBadge, Urgency } from '@/components/ui';
 import { ProfileProgress, profileSteps } from '@/components/profile-progress';
 import { getDrafts } from '@/lib/drafts';
@@ -35,8 +35,7 @@ export default async function ClientDashboard() {
   const profile = profileSteps(c);
   return (
     <>
-      {banner?.active && <OfferBanner title={banner.title} description={banner.description} upTo={banner.each}
-        percent={banner.each ? topDiscount(catalog.flatMap(k => k.services).map(v => banner.discounts[v.id] ?? null)) : banner.percent} />}
+      {banner?.active && <OfferBanner title={banner.title} description={banner.description} {...offerPercent(banner, catalog.flatMap(k => k.services))} />}
       <div className="client-hero mb-4">
         <div className="client-hero-text">
           <div className="client-hero-date"><i className="bi bi-calendar3" />{today}</div>

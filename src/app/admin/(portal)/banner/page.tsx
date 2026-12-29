@@ -17,7 +17,7 @@ export default async function BannerPage() {
           <div className="small text-muted">{!b ? 'Write it below and save it first. Then you can switch it on.' : b.active ? 'Clients see it on their front page, and its discounts count.' : 'Clients don’t see it, and prices are as you saved them in the catalog.'}{b && ` Last changed ${fmtDT(b.updatedAt)} by ${b.updatedBy}.`}</div></div>
         <ActionSwitch checked={!!b?.active} label="Show the banner to clients" action={setBannerActive} />
       </div></div>
-      <BannerForm saved={b && { title: b.title, description: b.description, percent: b.percent, each: b.each, discounts: b.discounts }}
+      <BannerForm saved={b && { title: b.title, description: b.description, percent: b.percent, each: b.each, discounts: b.discounts, choices: b.choices, active: b.active }}
         catalog={catalog.map(c => ({ id: c.id, name: c.name, color: c.color, active: c.active, services: c.services.map(v => ({ id: v.id, name: v.name, price: v.price, discount: v.discount, active: v.active })) }))} />
     </>
   );

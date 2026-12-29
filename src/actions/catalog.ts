@@ -5,7 +5,7 @@ import { and, asc, count, eq, inArray, not, sql } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { currentAdmin } from '@/lib/auth';
 import { CATEGORY_COLORS, CATEGORY_ICONS, CORE_SERVICES, DURATIONS } from '@/lib/catalog';
-import { MAX_PRICE } from '@/lib/format';
+import { clash, isChoice, MAX_PRICE, promoFor } from '@/lib/format';
 import { dropImage, notify, readPhoto, storeImage, str } from '@/lib/mutate';
 import type { Result } from './portal';
 
@@ -108,12 +108,21 @@ export async function saveService(id: string | null, fd: FormData): Promise<Resu
   if (id && !old) return fail('This service no longer exists.');
   const others = await db.select({ name: s.services.name }).from(s.services).where(and(eq(s.services.categoryId, categoryId), id ? not(eq(s.services.id, id)) : undefined));
   if (others.some(o => same(o.name, name))) return fail(`${cat.name} already has a service called “${name}”.`);
+  const sid = old?.id ?? newId(name);
+  // the banner may give this service another discount: the office chooses which one counts
+  const [promo] = await db.select().from(s.banner), given = promoFor(promo ?? null, sid), answer = fd.get('answer');
+  const open = clash(discount, given) && (discount !== (old?.discount ?? null) || !promo.choices[sid]);
+  if (open && !isChoice(answer)) return { ask: {
+    title: `The banner already gives ${given}% off`, text: `You entered ${discount}% for “${name}”. Which discount should clients get?`,
+    options: [{ value: 'banner', label: `Keep the previous ${given}%` }, { value: 'own', label: `Use the new ${discount}%` }],
+  } };
   const picture = await pictureFrom(fd);
   if ('error' in picture) return fail(picture.error);
 
   const values = { name, description, categoryId, includes, prepare, duration, team, price, discount, ...picture, updatedAt: new Date(), updatedBy: a.name };
   if (old) await db.update(s.services).set(values).where(eq(s.services.id, old.id));
-  else await db.insert(s.services).values({ id: newId(name), sort: 99, ...values });
+  else await db.insert(s.services).values({ id: sid, sort: 99, ...values });
+  if (open && isChoice(answer)) await db.update(s.banner).set({ choices: sql`${s.banner.choices} || jsonb_build_object(${sid}::text, ${answer}::text)` });
   if (picture.image !== undefined) await dropImage(old?.image);
   return done({ message: old ? `“${name}” saved` : `“${name}” added to ${cat.name}${cat.active ? '' : '. It will show once the category is on'}` });
 }

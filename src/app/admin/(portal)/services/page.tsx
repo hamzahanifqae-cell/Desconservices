@@ -47,7 +47,7 @@ export default async function Services({ searchParams }: { searchParams: Promise
   };
 
   return (
-    <CatalogChoices all={catalog.map(c => ({ id: c.id, name: c.name }))} engineers={engineers} promo={banner && { active: banner.active, each: banner.each, percent: banner.percent, discounts: banner.discounts }}>
+    <CatalogChoices all={catalog.map(c => ({ id: c.id, name: c.name }))} engineers={engineers} promo={banner && { active: banner.active, each: banner.each, percent: banner.percent, discounts: banner.discounts, choices: banner.choices }}>
       <div className="client-hero mb-4">
         <div className="client-hero-text">
           <div className="client-hero-date"><i className="bi bi-grid-3x3-gap" />Service catalog</div>

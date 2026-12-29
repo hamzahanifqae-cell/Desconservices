@@ -9,6 +9,7 @@ import { PortalShell } from '@/components/shell';
 import { ModalForm } from '@/components/interactive';
 import { Breakdown } from '@/components/ui';
 import { getDrafts } from '@/lib/drafts';
+import { clientNav } from '@/lib/client-nav';
 import { DraftsProvider } from '@/components/drafts';
 import { HomeCity } from '@/components/select';
 import { RequestFields } from '@/components/request-fields';
@@ -33,13 +34,7 @@ export default async function ClientLayout({ children }: { children: React.React
           <RequestFields plants={c.plants} custom categories={catalog.map(k => ({ id: k.id, name: k.name }))} />
         </ModalForm>
       </>}
-      nav={[
-        { href: '/client', label: 'Dashboard', tab: 'Home', icon: 'bi-grid-1x2' },
-        { href: '/client/services', label: 'Request a service', tab: 'Services', icon: 'bi-plus-square' },
-        { href: '/client/requests', label: 'My requests', tab: 'Requests', icon: 'bi-card-checklist', badge: n, badgeClass: 'bg-warning text-dark' },
-        { href: '/client/contracts', label: 'Maintenance contracts', short: 'Contracts', icon: 'bi-calendar2-check' },
-        { href: '/client/profile', label: 'My profile', icon: 'bi-person-badge' },
-      ]}>
+      nav={clientNav(n)}>
       {children}
     </PortalShell></DraftsProvider></HomeCity>
   );

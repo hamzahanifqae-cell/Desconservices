@@ -9,7 +9,7 @@ export function FirstPassword({ who }: { who: React.ReactNode }) {
     <>
       <label className="form-label fw-semibold">Password<Req /></label>
       <GivenPasswordInput name="password" />
-      <p className="small text-muted mt-2 mb-0">We email {who} a private link. They enter a code, then see this password once. They can change it later in their profile.</p>
+      <p className="small text-muted mt-2 mb-0">We email this password to {who}. When they first sign in, they must choose a new one.</p>
     </>
   );
 }

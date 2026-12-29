@@ -59,12 +59,24 @@ export const quoteCode = (id: number) => `QT-${id}`;
 export const quoteTotal = (q: { amount: number; discount: number }) => q.amount - q.discount;
 /** A service price after its discount in percent. */
 export const priceAfter = (price: number, discount: number | null) => Math.max(1, price - Math.round(price * (discount ?? 0) / 100));
-export type Promo = { active: boolean; each: boolean; percent: number | null; discounts: Record<string, number> } | null;
+/** Where a service has its own discount and the banner gives another one, the office chooses which counts. */
+export type Choice = 'own' | 'banner';
+export const isChoice = (v: unknown): v is Choice => v === 'own' || v === 'banner';
+export type Promo = { active: boolean; each: boolean; percent: number | null; discounts: Record<string, number>; choices: Record<string, Choice> } | null;
 /** The discount the banner gives a service, while it is on. */
 export const promoFor = (b: Promo, serviceId: string) => (!b?.active ? null : b.each ? b.discounts[serviceId] ?? null : b.percent);
-/** The discount that counts for a service: its own or the banner's, whichever is bigger. The saved prices never change. */
-export const discountFor = (b: Promo, v: { id: string; discount: number | null }) => Math.max(v.discount ?? 0, promoFor(b, v.id) ?? 0) || null;
-export const topDiscount = (list: (number | null)[]) => Math.max(0, ...list.map(x => x ?? 0)) || null;
+/** Two different discounts for one service, so the office has to choose. */
+export const clash = (own: number | null, promo: number | null) => !!own && !!promo && own !== promo;
+/** The one that counts: the only one there is, or the chosen one. Before anyone has chosen, the bigger one. */
+export const pickDiscount = (own: number | null, promo: number | null, choice?: Choice) =>
+  (clash(own, promo) && choice ? (choice === 'own' ? own : promo) : Math.max(own ?? 0, promo ?? 0) || null);
+/** The discount clients get on a service. The saved prices never change. */
+export const discountFor = (b: Promo, v: { id: string; discount: number | null }) => pickDiscount(v.discount, promoFor(b, v.id), b?.choices[v.id]);
+const topDiscount = (list: (number | null)[]) => Math.max(0, ...list.map(x => x ?? 0)) || null;
+/** The percent on the banner: flat with one discount for every service, "up to" when services have different ones. `discount` is the one clients get. */
+export const offerPercent = (b: { each: boolean; percent: number | null; discounts: Record<string, number> }, services: { id: string; discount: number | null }[]) => (b.each
+  ? { upTo: new Set(services.map(v => b.discounts[v.id] ?? 0)).size > 1, percent: topDiscount(services.map(v => (b.discounts[v.id] ? v.discount : null))) }
+  : { upTo: false, percent: b.percent });
 /** What a client saw as the price, to notice when it changes while their form is open. */
 export const priceTag = (price: number | null, discount: number | null) => (price === null ? (discount ? `-${discount}%` : '') : String(priceAfter(price, discount)));
 /** What the client has agreed to pay: the accepted quotation, or else the price of the service when they asked for it. Null while nothing is agreed or a quotation waits for their answer. */

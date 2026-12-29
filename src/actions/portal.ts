@@ -6,7 +6,7 @@ import { after } from 'next/server';
 import { and, eq, inArray, isNotNull, isNull, lte, ne, not } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { db, schema as s } from '@/db';
-import { createSession, currentAdmin, currentClient, currentEmployee } from '@/lib/auth';
+import { clientToChange, createSession, currentAdmin, currentClient, currentEmployee } from '@/lib/auth';
 import { clearAttempts, countAttempt, tooMany } from '@/lib/throttle';
 import { notify, setStatus, fileProblem, readPhoto, runQueue, saveFiles, setClientPhoto, setPhoto, str } from '@/lib/mutate';
 import { TERMS_VERSION, termsText } from '@/lib/emergency';
@@ -16,7 +16,9 @@ import { finishDraft } from '@/lib/drafts';
 import { beforeBlock, cameFromQueue, emergencyJobs, getBanner, getLeave } from '@/lib/queries';
 import { AMC_SERVICE, ASSIGNABLE, assignHold, canEdit, CITIES, code, CONTRACT_MONTHS, contractPeriod, dateInput, fmtDate, fmtTime, OPEN, discountFor, priceTag, TARGET, type Role, validId, viewerOf, type Viewer } from '@/lib/format';
 
-export type Result = { ok?: boolean; error?: string; message?: string; id?: number | string };
+/** A question the office answers before something is saved. The form is then sent again with the chosen value as `answer`. */
+export type Ask = { title: string; text: string; lines?: { name: string; note: string }[]; options: { value: string; label: string }[] };
+export type Result = { ok?: boolean; error?: string; message?: string; id?: number | string; /** Nothing is saved yet. */ ask?: Ask };
 const done = (r: Result = { ok: true }): Result => { revalidatePath('/', 'layout'); return { ok: true, ...r }; };
 const fail = (error: string): Result => ({ error });
 
@@ -136,6 +138,22 @@ export async function changeMyPassword(fd: FormData): Promise<Result> {
   });
   await createSession('client', c.id); // this device stays signed in, all others are signed out
   return done({ message: 'Password changed. Your other devices were signed out.' });
+}
+
+/** The first own password, in place of the one from the email. Until then no other client action works. */
+export async function setOwnPassword(fd: FormData): Promise<Result> {
+  const c = await clientToChange();
+  if (!c) return fail('Please sign in again.');
+  const pw = checkNewPassword(fd);
+  if ('error' in pw) return fail(pw.error);
+  if (c.passwordHash && await bcrypt.compare(pw.password, c.passwordHash)) return fail('This is the password from the email. Please choose a different one.');
+  const passwordHash = await bcrypt.hash(pw.password, 10);
+  await db.transaction(async tx => {
+    await tx.update(s.clients).set({ passwordHash, mustChangePassword: false }).where(eq(s.clients.id, c.id));
+    await tx.delete(s.sessions).where(and(eq(s.sessions.role, 'client'), eq(s.sessions.userId, c.id))); // anyone else who used the emailed password is signed out
+  });
+  await createSession('client', c.id);
+  return done({ message: 'Your new password is saved.' });
 }
 
 /** What to save when a request becomes an emergency: the accepted terms, and the start of the alarm in the admin portal. */

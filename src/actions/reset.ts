@@ -74,7 +74,7 @@ export async function resetPassword(role: Role, emailTyped: string, fd: FormData
     if (role === 'admin') await tx.update(s.admins).set({ passwordHash }).where(eq(s.admins.id, Number(user.id)));
     else if (role === 'employee') await tx.update(s.employees).set({ passwordHash }).where(eq(s.employees.id, user.id));
     else {
-      await tx.update(s.clients).set({ passwordHash }).where(eq(s.clients.id, user.id));
+      await tx.update(s.clients).set({ passwordHash, mustChangePassword: false }).where(eq(s.clients.id, user.id));
       // an unopened "See your password" link would show the old password
       await tx.update(s.credentialClaims).set({ passwordEnc: '', expiresAt: new Date() }).where(and(eq(s.credentialClaims.clientId, user.id), isNull(s.credentialClaims.revealedAt)));
     }

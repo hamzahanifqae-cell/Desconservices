@@ -1,12 +1,11 @@
 'use server';
-/* New client accounts: asked for on the sign-in page and approved, or added by the admin. Either way the admin sets the first password and the client gets a welcome email with a private link that shows it once. */
+/* New client accounts: asked for on the sign-in page and approved, or added by the admin. Either way the admin sets the first password and the client gets it in the welcome email. They have to choose their own at the first sign-in. */
 import { revalidatePath } from 'next/cache';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { db, schema as s } from '@/db';
 import { currentAdmin } from '@/lib/auth';
 import { CITIES } from '@/lib/format';
-import { encryptSecret, hashToken, newClaimToken } from '@/lib/crypto-secret';
 import { rejectionEmail, signupRequestEmail, welcomeEmail } from '@/lib/email-templates';
 import { adminInbox, appUrl, sendMail } from '@/lib/mail';
 import { notify, str } from '@/lib/mutate';
@@ -17,7 +16,6 @@ export type Result = { ok?: boolean; error?: string; message?: string };
 const done = (r: Result = { ok: true }): Result => { revalidatePath('/', 'layout'); return { ok: true, ...r }; };
 const fail = (error: string): Result => ({ error });
 
-const LINK_DAYS = 7;
 const TAKEN = 'A client with this email already exists.';
 const newClientId = (name: string) => `c-${name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'client'}-${Date.now().toString(36)}`;
 const pendingFor = (email: string) => and(eq(sql`lower(${s.clientApplications.email})`, email), eq(s.clientApplications.status, 'pending'));
@@ -53,7 +51,7 @@ export async function requestClientAccess(fd: FormData): Promise<Result> {
     // Client did not send this mail — Desconservices did. Reply-To lets you answer the client directly.
     replyTo: { name: `${contactName} via ${companyName}`, address: email },
   });
-  return done({ message: 'Our team will review it. Once it is approved, we will email you a private link to your password.' });
+  return done({ message: 'Our team will review it. Once it is approved, we will email you your password.' });
 }
 
 /** The password the admin types for the client. */
@@ -64,14 +62,12 @@ async function officePassword(fd: FormData) {
   return { password, hash: await bcrypt.hash(password, 10) };
 }
 
-/** Emails a private link that shows the password once, after a code (earlier links stop working). Returns the sentence to show the admin. */
+/** Emails the password (links from older emails stop working). Returns the sentence to show the admin. */
 async function sendWelcome(c: { id: string; name: string; contactName: string; email: string }, password: string) {
   await db.update(s.credentialClaims).set({ passwordEnc: '', expiresAt: new Date() }).where(and(eq(s.credentialClaims.clientId, c.id), isNull(s.credentialClaims.revealedAt)));
-  const token = newClaimToken();
-  await db.insert(s.credentialClaims).values({ clientId: c.id, tokenHash: hashToken(token), passwordEnc: encryptSecret(password), email: c.email, expiresAt: new Date(Date.now() + LINK_DAYS * 864e5) });
   const mailed = await sendMail({
     to: c.email, subject: 'Welcome to Desconservices: your account is ready',
-    ...welcomeEmail({ contactName: c.contactName, companyName: c.name, email: c.email, claimUrl: `${appUrl()}/client/claim/${token}`, loginUrl: `${appUrl()}/client/login`, days: LINK_DAYS }),
+    ...welcomeEmail({ contactName: c.contactName, companyName: c.name, email: c.email, password, loginUrl: `${appUrl()}/client/login` }),
   });
   return mailed.ok && !mailed.skipped ? `Welcome email sent to ${c.email}` : 'The welcome email could not be sent. Please give the client the password yourself.';
 }
@@ -85,7 +81,7 @@ export async function addClient(fd: FormData): Promise<Result> {
   if (wrong) return fail(wrong);
   const pw = await officePassword(fd);
   if ('error' in pw) return fail(pw.error!);
-  const [client] = await db.insert(s.clients).values({ id: newClientId(name), name, contactName: name, email, industry: '', contactRole: '', phone: '', passwordHash: pw.hash })
+  const [client] = await db.insert(s.clients).values({ id: newClientId(name), name, contactName: name, email, industry: '', contactRole: '', phone: '', passwordHash: pw.hash, mustChangePassword: true })
     .onConflictDoNothing({ target: s.clients.email }).returning();
   if (!client) return fail(TAKEN);
   // they had also asked for an account themselves: nothing is left to approve
@@ -102,7 +98,7 @@ export async function approveClientApplication(applicationId: number, fd: FormDa
     const [app] = await tx.select().from(s.clientApplications).where(eq(s.clientApplications.id, applicationId)).for('update');
     if (!app || app.status !== 'pending') return 'This application is not pending.';
     const [client] = await tx.insert(s.clients).values({
-      id: newClientId(app.companyName), name: app.companyName, industry: app.industry, contactName: app.contactName, contactRole: app.contactRole, email: app.email.toLowerCase(), phone: app.phone, city: app.plantCity, passwordHash: pw.hash,
+      id: newClientId(app.companyName), name: app.companyName, industry: app.industry, contactName: app.contactName, contactRole: app.contactRole, email: app.email.toLowerCase(), phone: app.phone, city: app.plantCity, passwordHash: pw.hash, mustChangePassword: true,
     }).onConflictDoNothing({ target: s.clients.email }).returning();
     if (!client) return TAKEN;
     // requests sent before the form was shortened came with a plant
@@ -138,14 +134,15 @@ export async function rejectClientApplication(applicationId: number, fd: FormDat
   return done({ message: 'Application rejected and applicant notified.' });
 }
 
-/** A new password and a fresh private link, for a client who lost the first one. */
-export async function reissueSecurePasswordLink(applicationId: number, fd: FormData): Promise<Result> {
+/** A new password by email, for a client who lost the first one. */
+export async function sendNewPassword(applicationId: number, fd: FormData): Promise<Result> {
   if (!await currentAdmin()) return fail('Please sign in again.');
   const [app] = await db.select().from(s.clientApplications).where(eq(s.clientApplications.id, applicationId));
-  if (!app || app.status !== 'approved') return fail('Only approved applications can get a new link.');
+  if (!app || app.status !== 'approved') return fail('Only approved applications can get a new password.');
   const pw = await officePassword(fd);
   if ('error' in pw) return fail(pw.error!);
-  const [client] = await db.update(s.clients).set({ passwordHash: pw.hash }).where(eq(sql`lower(${s.clients.email})`, app.email.toLowerCase())).returning();
+  const [client] = await db.update(s.clients).set({ passwordHash: pw.hash, mustChangePassword: true }).where(eq(sql`lower(${s.clients.email})`, app.email.toLowerCase())).returning();
   if (!client) return fail('Client account not found for this application.');
+  await db.delete(s.sessions).where(and(eq(s.sessions.role, 'client'), eq(s.sessions.userId, client.id))); // a device still signed in must not choose the new password
   return done({ message: `New password set. ${await sendWelcome(client, pw.password)}` });
 }

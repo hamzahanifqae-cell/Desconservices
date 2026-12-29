@@ -163,27 +163,26 @@ export function signupRequestEmail(data: { companyName: string; contactName: str
   return { text, html };
 }
 
-/** Sent when the admin adds a client or approves a signup request, with a private link to the password: the password itself is never in an email. */
-export function welcomeEmail(data: { contactName: string; companyName: string; email: string; claimUrl: string; loginUrl: string; days: number }) {
+/** Sent when the admin adds a client, approves a signup request or sets a new password. The client must change this password at the next sign-in. */
+export function welcomeEmail(data: { contactName: string; companyName: string; email: string; password: string; loginUrl: string }) {
   const account = `${data.companyName === data.contactName ? 'Your Desconservices account is ready.' : `Your Desconservices account for ${data.companyName} is ready.`} With it you can request engineers, follow each job and read the reports.`;
   const steps = [
-    'Press the button below. We email you a 6-digit code: enter it and your password is shown once, so copy it.',
-    'Sign in with your email and this password.',
-    'Change the password in My profile, so that only you know it.',
+    'Sign in with the email and password above.',
+    'You will be asked to choose a new password straight away, so that only you know it.',
     'On your phone, press “Install” on the first page to keep the app on your home screen.',
   ];
-  const note = `For your safety, the password is not in this email. The link works once, for ${data.days} days. Please do not share it.`;
+  const note = 'Please sign in and change this password soon, and do not share or forward this email.';
   const text = [
     `Hi ${data.contactName},`,
     '',
     account,
     '',
     `Your email: ${data.email}`,
-    `See your password: ${data.claimUrl}`,
-    `Sign-in page: ${data.loginUrl}`,
+    `Your password: ${data.password}`,
+    `Sign in: ${data.loginUrl}`,
     '',
     'How to get in:',
-    ...steps.map((s, i) => `${i + 1}. ${s.replace('Press the button below', 'Open the link above')}`),
+    ...steps.map((s, i) => `${i + 1}. ${s}`),
     '',
     note,
     '',
@@ -191,7 +190,7 @@ export function welcomeEmail(data: { contactName: string; companyName: string; e
   ].join('\n');
 
   const html = layout({
-    preheader: 'Open your private link to see your password',
+    preheader: 'Your account is ready. Sign in and choose your own password.',
     title: 'Welcome to Desconservices',
     footerNote: 'If you did not expect this email, you can ignore it or reply to tell us.',
     body: [
@@ -200,10 +199,11 @@ export function welcomeEmail(data: { contactName: string; companyName: string; e
       para(account),
       detailRows([
         ['Your email', esc(data.email)],
+        ['Your password', `<span style="font-family:Consolas,Menlo,monospace;font-size:16px;font-weight:700;white-space:pre-wrap;word-break:break-all;">${esc(data.password)}</span>`],
         ...steps.map((s, i): [string, string] => [`Step ${i + 1}`, esc(s)]),
       ]),
-      button(data.claimUrl, 'See your password'),
-      `<p style="margin:0 0 12px;font-family:${FONT};font-size:13px;line-height:1.5;color:${MUTED};">${note} Later, sign in at ${link(data.loginUrl, 'the client portal')}.</p>`,
+      button(data.loginUrl, 'Sign in'),
+      `<p style="margin:0 0 12px;font-family:${FONT};font-size:13px;line-height:1.5;color:${MUTED};">${note}</p>`,
     ].join(''),
   });
 

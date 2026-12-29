@@ -19,12 +19,13 @@ export const clients = pgTable('clients', {
   phone: text('phone').notNull(),
   city: text('city').notNull().default(''), // '' when the admin added the client and it was not filled in yet
   passwordHash: text('password_hash'), // the first one is set by the admin
+  mustChangePassword: boolean('must_change_password').notNull().default(false), // the password came by email: nothing opens until the client has chosen their own
   blockedAt: timestamp('blocked_at', { withTimezone: true }), // set while the admin has blocked the account
   openedAt: timestamp('opened_at', { withTimezone: true }), // last time the client opened the app
   photo: text('photo'), // file name in the uploads folder
 });
 
-/** One-time secure password reveal after email OTP verification. */
+/** Links from older welcome emails, which showed the password once after a code. No new ones are made. */
 export const credentialClaims = pgTable('credential_claims', {
   id: serial('id').primaryKey(),
   clientId: text('client_id').notNull().references(() => clients.id, { onDelete: 'cascade' }),
@@ -129,6 +130,7 @@ export const banner = pgTable('banner', {
   percent: real('percent'), // one discount for every service; null = none
   each: boolean('each').notNull().default(false), // then `discounts` counts: service id -> percent
   discounts: jsonb('discounts').$type<Record<string, number>>().notNull().default({}),
+  choices: jsonb('choices').$type<Record<string, 'own' | 'banner'>>().notNull().default({}), // service id -> which discount the office chose where the service has its own one too
   active: boolean('active').notNull().default(false),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   updatedBy: text('updated_by').notNull(),

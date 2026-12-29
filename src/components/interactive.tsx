@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { usePathname, useRouter } from 'next/navigation';
 import { login, type LoginState } from '@/actions/auth';
-import type { Result } from '@/actions/portal';
+import type { Ask, Result } from '@/actions/portal';
 import { CITIES, ago, initials, parseCode, type Role } from '@/lib/format';
 import type { Matches } from '@/lib/search';
 import { shrinkImages } from '@/lib/shrink-images';
@@ -246,12 +246,15 @@ export function useLayoutChange(active: boolean, cb: (laptop: boolean) => void) 
 }
 
 /** Calls `close` for the Escape key, and on Android for the phone's Back button, which then doesn't leave the page. Returns the clean-up. */
+const layers: object[] = []; // what is open, the newest last: Escape closes only that one
 function onBack(close: () => void) {
-  const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
+  const me = {};
+  layers.push(me);
+  const esc = (e: KeyboardEvent) => e.key === 'Escape' && layers.at(-1) === me && close();
   const Watcher = matchMedia('(pointer: coarse)').matches ? (window as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void } }).CloseWatcher : undefined;
   const back = Watcher && new Watcher();
   if (back) back.onclose = close; else window.addEventListener('keydown', esc);
-  return () => { window.removeEventListener('keydown', esc); back?.destroy(); };
+  return () => { layers.splice(layers.indexOf(me), 1); window.removeEventListener('keydown', esc); back?.destroy(); };
 }
 
 /** For cards in the top bar, which stays while pages change: Back closes them, and so does going to another page (iPhones have no Back button to catch). */
@@ -270,7 +273,9 @@ function useCloseOnBack(open: boolean, close: () => void) {
 }
 
 let openModals = 0;
-export function Modal({ title, onClose, size = '', children }: { title: ReactNode; onClose: () => void; size?: string; children: ReactNode }) {
+const stay = () => {};
+/** Without `onClose` it cannot be closed: what is in it has to be done first. */
+export function Modal({ title, onClose = stay, size = '', children }: { title: ReactNode; onClose?: () => void; size?: string; children: ReactNode }) {
   const { sheet, grip } = useSheetDrag(onClose);
   useEffect(() => {
     openModals++;
@@ -283,8 +288,8 @@ export function Modal({ title, onClose, size = '', children }: { title: ReactNod
     <div className="modal ff-modal" role="dialog" aria-modal="true" onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div ref={sheet} className={`modal-dialog modal-dialog-scrollable ${size}`}>
         <div className="modal-content">
-          <div className="sheet-grab" aria-hidden="true" {...grip} />
-          <div className="modal-header" {...grip}><h5 className="modal-title fw-bold">{title}</h5><button type="button" className="btn-close" aria-label="Close" onClick={onClose} /></div>
+          {onClose !== stay && <div className="sheet-grab" aria-hidden="true" {...grip} />}
+          <div className="modal-header" {...(onClose !== stay && grip)}><h5 className="modal-title fw-bold">{title}</h5>{onClose !== stay && <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />}</div>
           {children}
         </div>
       </div>
@@ -304,9 +309,21 @@ export function ModalForm({ trigger, triggerClass = 'btn btn-primary', title, ac
   const [pending, start] = useTransition();
   const toast = useToast();
   const router = useRouter();
-  const close = useCallback(() => { setOpen(false); setErr(''); }, []);
+  const [ask, setAsk] = useState<{ q: Ask; fd: FormData } | null>(null);
+  const closeAsk = useCallback(() => setAsk(null), []);
+  const close = useCallback(() => { setOpen(false); setErr(''); setAsk(null); }, []);
+  const save = async (fd: FormData) => {
+    const r = await send(() => action(fd));
+    if (r?.error) { setAsk(null); setErr(r.error); document.querySelector('.modal-body')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if ('ask' in r && r.ask) { setAsk({ q: r.ask, fd }); return; }
+    endDraft(fd.get('draft'));
+    close();
+    if ('message' in r && r.message) toast(r.message);
+    if (redirectTo) router.push(redirectTo.replace(':id', String(('id' in r && r.id) || '')));
+  };
   return (
     <>
+      {ask && open && <AskBox ask={ask.q} pending={pending} onNo={closeAsk} onPick={v => { ask.fd.set('answer', v); start(() => save(ask.fd)); }} />}
       <button type="button" className={triggerClass} onClick={() => setOpen(true)}>{trigger}</button>
       {open && (
         <Modal title={title} onClose={close} size={size}>
@@ -317,12 +334,8 @@ export function ModalForm({ trigger, triggerClass = 'btn btn-primary', title, ac
             const body = e.currentTarget.querySelector('.modal-body');
             start(async () => {
               const ready = await shrinkImages(fd);
-              const r = ready.error ? { error: ready.error } : await send(() => action(ready.fd));
-              if (r?.error) { setErr(r.error); body?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-              endDraft(fd.get('draft'));
-              close();
-              if ('message' in r && r.message) toast(r.message);
-              if (redirectTo) router.push(redirectTo.replace(':id', String(('id' in r && r.id) || '')));
+              if (ready.error) { setErr(ready.error); body?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+              await save(ready.fd);
             });
           }}>
             <div className="modal-body">
@@ -348,6 +361,17 @@ function ConfirmBox({ text, danger, onYes, onNo }: { text: string; danger?: bool
         <button type="button" className="btn btn-light" onClick={onNo}>No, go back</button>
         <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-primary'} px-4`} autoFocus onClick={onYes}>Yes, continue</button>
       </div>
+    </Modal>
+  );
+}
+
+/** A question from the server with its own answers. Closing it saves nothing. */
+export function AskBox({ ask, pending, onPick, onNo }: { ask: Ask; pending: boolean; onPick: (value: string) => void; onNo: () => void }) {
+  return (
+    <Modal title={ask.title} onClose={onNo} size="modal-ask">
+      <div className="modal-body"><p className="mb-0">{ask.text}</p>
+        {ask.lines && <ul className="ask-list">{ask.lines.map((l, i) => <li key={i}><b>{l.name}</b><span>{l.note}</span></li>)}</ul>}</div>
+      <div className="modal-footer">{ask.options.map((o, i) => <button key={o.value} type="button" className={`btn ${i ? 'btn-primary' : 'btn-light'}`} disabled={pending} onClick={() => onPick(o.value)}>{o.label}</button>)}</div>
     </Modal>
   );
 }
@@ -378,15 +402,18 @@ export function ActionButton({ action, children, className = 'btn btn-primary', 
 }
 
 /** A switch that calls a Server Action with its new value. */
-export function ActionSwitch({ checked, action, label, confirmOff }: { checked: boolean; action: (v: boolean) => Promise<Result>; label?: string; confirmOff?: string }) {
+export function ActionSwitch({ checked, action, label, confirmOff }: { checked: boolean; action: (v: boolean, answer?: string) => Promise<Result>; label?: string; confirmOff?: string }) {
   const [pending, start] = useTransition();
   const [on, setOn] = useOptimistic(checked); // moves at once, and goes back by itself if the action fails
   const [asking, setAsking] = useState(false);
   const toast = useToast();
   const closeAsk = useCallback(() => setAsking(false), []);
-  const run = (v: boolean) => start(async () => {
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const dropAsk = useCallback(() => setAsk(null), []);
+  const run = (v: boolean, answer?: string) => start(async () => {
     setOn(v);
-    const r = await send(() => action(v));
+    const r = await send(() => (answer ? action(v, answer) : action(v)));
+    setAsk((r && 'ask' in r && r.ask) || null);
     if (r?.error) toast(r.error, true); else if ('message' in r && r.message) toast(r.message);
   });
   return (
@@ -394,6 +421,7 @@ export function ActionSwitch({ checked, action, label, confirmOff }: { checked: 
       <input className="form-check-input" type="checkbox" role="switch" aria-label={label} title={label} checked={on} disabled={pending}
         onChange={e => { if (!e.target.checked && confirmOff) setAsking(true); else run(e.target.checked); }} />
       {asking && <ConfirmBox text={confirmOff!} onNo={closeAsk} onYes={() => { setAsking(false); run(false); }} />}
+      {ask && <AskBox ask={ask} pending={pending} onNo={dropAsk} onPick={v => run(true, v)} />}
     </div>
   );
 }
@@ -554,7 +582,6 @@ function UserMenu({ name, photo, sub, profile, logoutAction }: { name: string; p
       <button type="button" className={`user-block ${open ? 'is-open' : ''}`} title={name} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         {avatar}
         <span className="ub-text"><span className="ub-name">{name}</span><span className="ub-role">{sub}</span></span>
-        <span className="ub-caret"><i className="bi bi-chevron-expand" /></span>
       </button>
     </div>
   );
@@ -773,6 +800,17 @@ export function LoginForm({ role, needsPassword, passwordOptional, demo, demoPas
   const [email, setEmail] = useState(state.email ?? '');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
+  const [clock, setClock] = useState({ of: state, left: 0 }); // counts down to the next try
+  const left = clock.of === state ? clock.left : state.wait ?? 0;
+  useEffect(() => {
+    const until = Date.now() + (state.wait ?? 0) * 1000;
+    const tick = () => { const s = Math.max(0, Math.ceil((until - Date.now()) / 1000)); setClock({ of: state, left: s }); return s; };
+    if (!tick()) return;
+    const t = setInterval(() => { if (!tick()) clearInterval(t); }, 500);
+    return () => clearInterval(t);
+  }, [state]);
+  const waiting = left > 0 && email.trim().toLowerCase() === state.email; // another account may still sign in
+  const over = !!state.wait && !left && !pending; // the wait has ended
   const showPassword = needsPassword || passwordOptional;
   const fillDemo = (em: string) => {
     setEmail(em);
@@ -792,8 +830,9 @@ export function LoginForm({ role, needsPassword, passwordOptional, demo, demoPas
             <Link href={`/${role}/forgot`} className="small vx-forgot vx-forgot-top">Forgot password?</Link></div>
           {needsPassword && !passwordOptional && <div className="form-check mb-3 mt-3"><input className="form-check-input" type="checkbox" id="remember" defaultChecked /><label className="form-check-label" htmlFor="remember">Remember me</label></div>}
         </>}
-        {state.error && <div className="alert alert-danger py-2 small">{state.error}</div>}
-        <button className="btn btn-primary auth-submit w-100 mt-2" disabled={pending}>{pending ? <><span className="spinner-border spinner-border-sm" /> Signing in…</> : <>Sign in <i className="bi bi-arrow-right" /></>}</button>
+        {state.error && !over && <div className="alert alert-danger py-2 small" role="alert">{state.error}{waiting && <> Please wait before you try again, or use “Forgot password?”.</>}</div>}
+        {over && <div className="alert alert-info py-2 small" role="status">You can try again now.</div>}
+        <button className="btn btn-primary auth-submit w-100 mt-2" disabled={pending || waiting}>{waiting ? <><i className="bi bi-clock" /> Try again in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</> : pending ? <><span className="spinner-border spinner-border-sm" /> Signing in…</> : <>Sign in <i className="bi bi-arrow-right" /></>}</button>
       </form>
       {demo.length > 0 && (
         <div className="auth-demo">

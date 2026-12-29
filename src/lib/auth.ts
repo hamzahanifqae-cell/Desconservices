@@ -62,9 +62,16 @@ export async function currentClient() {
   const ses = await getSession('client');
   if (!ses) return null;
   const [c] = await db.select().from(s.clients).where(eq(s.clients.id, ses.userId));
-  if (!c || c.blockedAt) return null; // every client page, action and file asks here, so a block works at once
+  if (!c || c.blockedAt || c.mustChangePassword) return null; // every client page, action and file asks here, so a block works at once, and nothing opens with an emailed password
   const plants = await db.select().from(s.plants).where(eq(s.plants.clientId, c.id));
   return { ...c, plants };
+}
+/** A client who signed in with the password from the email and has not chosen their own yet. */
+export async function clientToChange() {
+  const ses = await getSession('client');
+  if (!ses) return null;
+  const [c] = await db.select().from(s.clients).where(and(eq(s.clients.id, ses.userId), eq(s.clients.mustChangePassword, true)));
+  return c && !c.blockedAt ? c : null;
 }
 export async function currentEmployee() {
   const ses = await getSession('employee');
@@ -76,5 +83,5 @@ export async function currentEmployee() {
 }
 
 export async function requireAdmin() { const a = await currentAdmin(); if (!a) redirect('/admin/login'); return a; }
-export async function requireClient() { const c = await currentClient(); if (!c) redirect('/client/login'); return c; }
+export async function requireClient() { const c = await currentClient(); if (!c) redirect(await clientToChange() ? '/client/new-password' : '/client/login'); return c; }
 export async function requireEmployee() { const e = await currentEmployee(); if (!e) redirect('/employee/login'); return e; }

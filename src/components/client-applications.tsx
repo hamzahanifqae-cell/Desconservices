@@ -1,6 +1,6 @@
 'use client';
 /* Admin UI to approve/reject new-client signup requests. */
-import { approveClientApplication, rejectClientApplication, reissueSecurePasswordLink } from '@/actions/signup';
+import { approveClientApplication, rejectClientApplication, sendNewPassword } from '@/actions/signup';
 import { ModalForm } from './interactive';
 import { FirstPassword } from './client-invite';
 import { ClientCell, ReceivedCell, Req } from './ui';
@@ -81,11 +81,11 @@ export function ClientApplications({ items }: { items: App[] }) {
                 )}
                 {a.status === 'approved' && (
                   <ModalForm
-                    trigger={<><i className="bi bi-shield-lock" /> Resend secure link</>}
+                    trigger={<><i className="bi bi-key" /> Send new password</>}
                     triggerClass="btn btn-sm btn-outline-primary"
-                    title="Reset password & send new link"
-                    action={reissueSecurePasswordLink.bind(null, a.id)}
-                    submitLabel="Send new secure link"
+                    title="Send a new password"
+                    action={sendNewPassword.bind(null, a.id)}
+                    submitLabel="Save & send email"
                     submitClass="btn-primary"
                   >
                     <FirstPassword who={<><b>{a.companyName}</b> ({a.email})</>} />
