@@ -547,7 +547,7 @@ export async function resetEmployeePassword(employeeId: string, fd: FormData): P
   return done({ message: `New password set for ${e.name}` });
 }
 
-/** Deletes an engineer. Someone who has worked on requests leaves only their name, so those jobs and reports stay complete. */
+/** Deletes an engineer. Someone who has worked on requests, or read their chats, leaves only their name, so those jobs, reports and chats stay complete. */
 export async function deleteEmployee(employeeId: string): Promise<Result> {
   const a = await admin(); if (!a) return fail('Please sign in again.');
   const gone = await db.transaction(async tx => {
@@ -555,13 +555,13 @@ export async function deleteEmployee(employeeId: string): Promise<Result> {
     if (!e) return 'This employee no longer exists.';
     const keep = keepEmployee(e.name, (await unfinishedJobs(e.id, tx)).map(r => r.id));
     if (keep) return keep;
-    const [[jobs], [reports]] = [await tx.select({ n: count() }).from(s.assignments).where(eq(s.assignments.employeeId, e.id)), await tx.select({ n: count() }).from(s.reports).where(eq(s.reports.employeeId, e.id))];
+    const [[jobs], [reports], [reads]] = [await tx.select({ n: count() }).from(s.assignments).where(eq(s.assignments.employeeId, e.id)), await tx.select({ n: count() }).from(s.reports).where(eq(s.reports.employeeId, e.id)), await tx.select({ n: count() }).from(s.messageReads).where(eq(s.messageReads.reader, `emp:${e.id}`))];
     await tx.delete(s.sessions).where(and(eq(s.sessions.role, 'employee'), eq(s.sessions.userId, e.id)));
     await tx.delete(s.passwordResets).where(and(eq(s.passwordResets.role, 'employee'), eq(s.passwordResets.userId, e.id)));
     await tx.delete(s.notifications).where(eq(s.notifications.to, `emp:${e.id}`));
     await tx.delete(s.chatBlocks).where(eq(s.chatBlocks.person, `emp:${e.id}`));
     await tx.delete(s.certificates).where(eq(s.certificates.employeeId, e.id));
-    if (jobs.n || reports.n) await tx.update(s.employees).set({ status: 'removed', email: `deleted-${e.id}`, passwordHash: '', phone: '—', photo: null, skills: [] }).where(eq(s.employees.id, e.id));
+    if (jobs.n || reports.n || reads.n) await tx.update(s.employees).set({ status: 'removed', email: `deleted-${e.id}`, passwordHash: '', phone: '—', photo: null, skills: [] }).where(eq(s.employees.id, e.id));
     else await tx.delete(s.employees).where(eq(s.employees.id, e.id));
     return e;
   });

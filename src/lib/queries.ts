@@ -119,7 +119,8 @@ export async function getRequestDetail(rawId: number | string) {
     ...r, clientFull, history, files, chatBlocked, quotations, payments, scope: scope ?? null,
     // the price the client saw, or else today's price as a start for the quotation
     price: money.asked ?? money.now, discount: money.asked !== null ? money.askedOff : money.askedOff ?? money.nowOff,
-    messages: msgs.map(m => ({ ...m, reads: reads.filter(x => x.messageId === m.id).map(x => ({ reader: x.reader, at: x.at, name: x.reader === 'admin' ? ROLE_LABEL.admin : x.employee ?? clientFull.contactName })) })),
+    // an engineer who no longer exists is just "Engineer", never the client
+    messages: msgs.map(m => ({ ...m, reads: reads.filter(x => x.messageId === m.id).map(x => ({ reader: x.reader, at: x.at, name: x.reader === 'admin' ? ROLE_LABEL.admin : x.reader.startsWith('emp:') ? x.employee ?? ROLE_LABEL.employee : clientFull.contactName })) })),
     report: report ?? null,
     teamFull: teamFull.map(e => ({ ...e, accepted: r.team.find(t => t.id === e.id)?.accepted ?? false, certs: certs.filter(c => c.employeeId === e.id) })),
   };
