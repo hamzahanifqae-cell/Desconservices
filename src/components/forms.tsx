@@ -4,10 +4,10 @@ import { GivenPasswordInput } from './fields';
 import { useCallback, useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { assignRequest, cancelRequest, removeEmployeePhoto, resetEmployeePassword, setEmployeePhoto, type Result } from '@/actions/portal';
-import { certState, EMP_STATUS, fmtDate, matchScore, daysUntil, photoUrl, type Role } from '@/lib/format';
-import { Avatar, Breakdown, Chip, FoundIn, Hit, Price, Stars, RatingText, Req } from './ui';
-import { Modal, ModalForm, useToast } from './interactive';
+import { assignRequest, cancelRequest, deleteEmployee, removeEmployeePhoto, resetEmployeePassword, setEmployeePhoto, type Result } from '@/actions/portal';
+import { certState, EMP_STATUS, fmtDate, keepEmployee, matchScore, daysUntil, photoUrl, type Role } from '@/lib/format';
+import { Avatar, Breakdown, Chip, FoundIn, Hit, Price, Stars, RatingText, Req, Tick } from './ui';
+import { ActionButton, Modal, ModalForm, useToast } from './interactive';
 import { PhotoEditor } from './photo';
 import { RequestFields, ScopeFacts } from './request-fields';
 import type { FormService } from '@/lib/queries';
@@ -63,12 +63,12 @@ export function CancelRequestButton({ requestId, code, className = 'btn btn-outl
             <div className="d-flex flex-column gap-2">
               {CANCEL_REASONS.map(opt => (
                 <label key={opt} className="form-check check-row border rounded p-2 mb-0">
-                  <input className="form-check-input" type="radio" name="cancel-reason" value={opt} checked={reason === opt} onChange={() => setReason(opt)} />
+                  <Tick type="radio" name="cancel-reason" value={opt} checked={reason === opt} onChange={() => setReason(opt)} />
                   <span className="form-check-label">{opt}</span>
                 </label>
               ))}
               <label className="form-check check-row border rounded p-2 mb-0">
-                <input className="form-check-input" type="radio" name="cancel-reason" value="Other" checked={reason === 'Other'} onChange={() => setReason('Other')} />
+                <Tick type="radio" name="cancel-reason" value="Other" checked={reason === 'Other'} onChange={() => setReason('Other')} />
                 <span className="form-check-label">Other</span>
               </label>
               {reason === 'Other' && (
@@ -98,7 +98,7 @@ export function CancelRequestButton({ requestId, code, className = 'btn btn-outl
   );
 }
 
-type Emp = { id: string; name: string; email?: string; photo: string | null; trade: string; city: string; status: string; rating: number; jobs: number; skills: string[]; certs: { name: string; expiresAt: Date }[]; emergencies: number[] };
+type Emp = { id: string; name: string; email?: string; photo: string | null; trade: string; city: string; status: string; rating: number; jobs: number; skills: string[]; certs: { name: string; expiresAt: Date }[]; emergencies: number[]; openJobs: number[] };
 
 const NO_DECLINES: string[] = [];
 
@@ -252,6 +252,16 @@ export function ServiceBrowser({ catalog, plants, createAction, initialCat = 'al
   );
 }
 
+/** `icon`: the small one in the table. The click must not open the row's pop-up as well. */
+const DeleteEmployee = ({ e, icon }: { e: Emp; icon?: boolean }) => (
+  <span onClick={x => x.stopPropagation()}>
+    <ActionButton className={icon ? 'btn btn-sm btn-light svc-del' : 'btn btn-sm btn-outline-danger'} title={`Delete ${e.name}`} blocked={keepEmployee(e.name, e.openJobs)} action={deleteEmployee.bind(null, e.id)}
+      confirmText={`Delete ${e.name}? They can no longer sign in, and their details and certificates are removed. Their name stays on any jobs they did. This cannot be undone.`}>
+      <i className="bi bi-trash" />{icon ? <span className="visually-hidden">Delete {e.name}</span> : ' Delete employee'}
+    </ActionButton>
+  </span>
+);
+
 export function WorkforceTable({ employees, categories, actions }: { employees: Emp[]; categories: { id: string; name: string }[]; actions?: React.ReactNode }) {
   const [q, setQ] = useState(''); const [trade, setTrade] = useState(''); const [city, setCity] = useState(''); const [status, setStatus] = useState('');
   const [viewId, setViewId] = useState('');
@@ -302,7 +312,7 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
             <td><Chip cls={sc} icon={e.status === 'available' ? 'bi-check-circle' : e.status === 'on_job' ? 'bi-tools' : 'bi-moon'}>{sl}</Chip></td>
             <td><span className="cl-count"><b>{e.jobs}</b></span></td>
             <td><Chip cls={c.cls} icon={c.cls === 'good' ? 'bi-patch-check' : 'bi-exclamation-triangle'}>{c.text}</Chip>{next && <div className="client-sub mt-1">{next.name} · {fmtDate(next.expiresAt)}</div>}</td>
-            <td className="text-end"><span className="btn btn-sm btn-outline-primary text-nowrap">View <i className="bi bi-arrow-right" /></span></td>
+            <td className="text-end"><div className="d-flex justify-content-end gap-2 wf-acts"><span className="btn btn-sm btn-outline-primary text-nowrap">View <i className="bi bi-arrow-right" /></span><DeleteEmployee e={e} icon /></div></td>
           </tr>); })}
           {!rows.length && <tr><td colSpan={7}><div className="empty-state">{employees.length ? <><i className="bi bi-search" />No employees match these filters.</> : <><i className="bi bi-people" />No engineers yet. Click <b className="mx-1">Add employee</b> to create the first one.</>}</div></td></tr>}</tbody>
       </table></div>
@@ -320,6 +330,7 @@ export function WorkforceTable({ employees, categories, actions }: { employees: 
                 <div className="mb-3"><label className="form-label">New password<Req /></label><GivenPasswordInput hidden name="password" /></div>
                 <div><label className="form-label">Confirm password<Req /></label><GivenPasswordInput hidden name="passwordConfirm" placeholder="Type it again" /></div>
               </ModalForm>
+              <DeleteEmployee e={view} />
             </div>
           </div>
         </Modal>

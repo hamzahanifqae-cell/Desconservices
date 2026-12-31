@@ -1,10 +1,11 @@
 'use client';
 /* Text fields that accept only one kind of text. The Server Actions check the same rules again. */
-import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
-import { dateInput, dueDay } from '@/lib/format';
+import { useEffect, useRef, useState, type InputHTMLAttributes, type RefObject } from 'react';
+import { dateInput, dueDay, LAST_DAY } from '@/lib/format';
 import { TERMS_VERSION } from '@/lib/emergency';
 import { shrinks } from '@/lib/shrink-images';
 import { emailError, fileError, filesError, givenPasswordError, MAX_FILE, nameError, onlyDigits, onlyLetters, phoneError } from '@/lib/validate';
+import { Tick } from './ui';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'onInput'>;
 
@@ -35,6 +36,19 @@ export const EmailInput = (p: Props) => <CheckedInput type="email" maxLength={20
 /** A password the office sets for someone else. */
 export const GivenPasswordInput = ({ hidden, ...p }: Omit<Props, 'hidden'> & { hidden?: boolean }) => <CheckedInput type={hidden ? 'password' : 'text'} required autoComplete="new-password" placeholder="8 to 18 characters" check={givenPasswordError} {...p} />;
 
+/** A date box. Real phones draw an empty one blank and without a calendar, so there it gets its own hint and icon (.date-box in the css). */
+export function DateInput({ ref, ...p }: Props & { ref?: RefObject<HTMLInputElement | null> }) {
+  const own = useRef<HTMLInputElement>(null), el = ref ?? own;
+  const [empty, setEmpty] = useState(!p.defaultValue);
+  useEffect(() => {
+    const i = el.current; if (!i) return;
+    const h = () => setEmpty(!i.value);
+    i.addEventListener('input', h); i.addEventListener('change', h);
+    return () => { i.removeEventListener('input', h); i.removeEventListener('change', h); };
+  }, [el]);
+  return <span className={`date-box ${empty ? 'empty' : ''}`}><input {...p} ref={el} type="date" className="form-control" /><span aria-hidden="true">Choose a date</span><i className="bi bi-calendar3" aria-hidden="true" /></span>;
+}
+
 /** The preferred date of a request. It follows the "How urgent?" choice in the same form; the client can still pick a later or earlier day. */
 export function PreferredDate({ urgency, day }: { urgency: string; day?: string }) {
   const ref = useRef<HTMLInputElement>(null);
@@ -45,12 +59,12 @@ export function PreferredDate({ urgency, day }: { urgency: string; day?: string 
       const t = e.target;
       if (!(t instanceof HTMLInputElement) || t.name !== 'urgency') return;
       el.min = dateInput(new Date()); // the form may have been open past midnight
-      el.value = dueDay(t.value);
+      el.value = dueDay(t.value); el.dispatchEvent(new Event('input'));
     };
     form.addEventListener('change', h);
     return () => form.removeEventListener('change', h);
   }, []);
-  return <input ref={ref} type="date" className="form-control" name="date" min={[dateInput(new Date()), day ?? '9'].sort()[0]} defaultValue={day ?? dueDay(urgency)} required />;
+  return <DateInput ref={ref} name="date" min={[dateInput(new Date()), day ?? '9'].sort()[0]} max={LAST_DAY} defaultValue={day ?? dueDay(urgency)} required />;
 }
 
 /** The emergency terms, shown while "Emergency" is chosen in the same form. The form cannot be sent until they are accepted. */
@@ -67,7 +81,7 @@ export function EmergencyTerms({ urgency }: { urgency: string }) {
     <div ref={ref}>
       {on && (
         <div className="em-terms">
-          <input id="em-terms" type="checkbox" className="form-check-input" name="terms" value={TERMS_VERSION} required />
+          <Tick id="em-terms" name="terms" value={TERMS_VERSION} required />
           {/* a new tab, so the form stays as it is */}
           <label htmlFor="em-terms">I accept all the <a href="/terms" target="_blank" rel="noopener">terms and conditions</a>.<span className="lbl-req" aria-hidden="true"> *</span></label>
         </div>

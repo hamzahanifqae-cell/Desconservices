@@ -201,6 +201,25 @@ export function AppSetup() {
     window.addEventListener('keydown', key, true); window.addEventListener('pointerdown', tap, true);
     return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('pointerdown', tap, true); };
   }, []);
+  // data-kb: the phone's keyboard is open, because it took a part of the screen's height while someone types. Then the bars at the bottom are out of the way.
+  useEffect(() => {
+    const v = window.visualViewport, root = document.documentElement;
+    if (!v) return;
+    const height = () => v.height * v.scale; // the same while zoomed in
+    const typing = () => document.activeElement?.matches('textarea, input:not([type=checkbox], [type=radio], [type=file], [type=button], [type=submit])');
+    let width = innerWidth, full = height(), left = 0;
+    const check = () => {
+      const h = height(), open = 'kb' in root.dataset;
+      if (innerWidth !== width) { width = innerWidth; full = open ? h + 160 : h; } // turned: the full height is not known yet
+      full = Math.max(full, h);
+      if (full - h <= 150) delete root.dataset.kb; // the address bar takes less than this
+      else if (open || typing()) root.dataset.kb = ''; // it stays until the keyboard has gone, also when a button is pressed
+    };
+    // nobody types any more: a screen that is still smaller was made smaller (two apps side by side)
+    const leave = () => { clearTimeout(left); left = window.setTimeout(() => { if (!typing()) { full = height(); delete root.dataset.kb; } }, 1000); };
+    v.addEventListener('resize', check); document.addEventListener('focusout', leave);
+    return () => { clearTimeout(left); v.removeEventListener('resize', check); document.removeEventListener('focusout', leave); delete root.dataset.kb; };
+  }, []);
   // the phone's status bar takes the colour of the title bar
   useEffect(() => {
     const paint = () => document.querySelectorAll('meta[name=theme-color]').forEach(m => m.setAttribute('content', document.documentElement.getAttribute('data-bs-theme') === 'dark' ? '#172331' : '#ffffff'));

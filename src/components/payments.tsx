@@ -2,6 +2,7 @@
 import { addPayment, removePayment } from '@/actions/payments';
 import { agreedTotal, dateInput, fmtDate, MAX_PRICE, PAY_METHODS, rupees, type Role } from '@/lib/format';
 import type { RequestDetail } from '@/lib/queries';
+import { DateInput } from './fields';
 import { ActionButton, ModalForm } from './interactive';
 import { Select } from './select';
 import { Card, Chip, Opt, Req } from './ui';
@@ -27,7 +28,7 @@ export function PaymentsCard({ r, role }: { r: RequestDetail; role: Role }) {
             <ModalForm trigger={<><i className="bi bi-cash-coin" /> Record payment</>} triggerClass="btn btn-outline-primary" title="Record payment" action={addPayment.bind(null, r.id)} submitLabel="Save payment">
               <div className="mb-3"><label className="form-label" htmlFor="pay-amount">Amount received in rupees<Req /></label><input id="pay-amount" type="number" inputMode="numeric" className="form-control" name="amount" min={1} max={left ?? MAX_PRICE} step={1} defaultValue={left ?? ''} required placeholder="e.g. 25000" />{left !== null && <div className="form-text">{rupees(left)} is left to pay.</div>}</div>
               <div className="row g-3 mb-3"><div className="col-sm-6"><label className="form-label">Paid by<Req /></label><Select name="method" ariaLabel="Paid by" options={PAY_METHODS.map(m => ({ value: m, label: m }))} /></div>
-                <div className="col-sm-6"><label className="form-label" htmlFor="pay-day">Day paid<Req /></label><input id="pay-day" type="date" className="form-control" name="paidOn" max={today} defaultValue={today} required /></div></div>
+                <div className="col-sm-6"><label className="form-label" htmlFor="pay-day">Day paid<Req /></label><DateInput id="pay-day" name="paidOn" max={today} defaultValue={today} required /></div></div>
               <div><label className="form-label" htmlFor="pay-note">Reference<Opt /></label><input id="pay-note" className="form-control" name="note" maxLength={200} placeholder="e.g. Cheque 00123" /></div>
             </ModalForm></div>
         )}

@@ -1,6 +1,6 @@
 import { validId } from '@/lib/format';
 /* Read-side database queries used by server components. */
-import { and, asc, count, desc, eq, inArray, isNotNull, not, notExists, notLike, type SQL, like, max, sql, lte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, ne, not, notInArray, notExists, notLike, type SQL, like, max, sql, lte } from 'drizzle-orm';
 import { cache } from 'react';
 import { db, schema as s } from '@/db';
 import { BUSY, code, discountFor, QUEUE, ROLE_LABEL, type Viewer } from './format';
@@ -159,12 +159,16 @@ export async function cameFromQueue(requestId: number) {
   return last?.status === 'accepted' && last.by === QUEUE;
 }
 
+/** The requests an engineer is on that are not finished yet: until then the office cannot delete them. */
+export const unfinishedJobs = (employeeId?: string, on: Pick<typeof db, 'select'> = db) => on.select({ id: s.requests.id, employeeId: s.assignments.employeeId }).from(s.assignments).innerJoin(s.requests, eq(s.assignments.requestId, s.requests.id))
+  .where(and(notInArray(s.requests.status, ['closed', 'cancelled']), employeeId === undefined ? undefined : eq(s.assignments.employeeId, employeeId))).orderBy(asc(s.requests.id));
+
 export async function getEmployees() {
-  const emps = await db.select().from(s.employees).orderBy(asc(s.employees.name));
+  const emps = await db.select().from(s.employees).where(ne(s.employees.status, 'removed')).orderBy(asc(s.employees.name));
   const certs = await db.select().from(s.certificates);
-  const sos = await emergencyJobs();
+  const sos = await emergencyJobs(), open = await unfinishedJobs();
   // this list is sent to the browser (assign pop-up, workforce table), so the password hash must stay behind
-  return emps.map(({ passwordHash: _, ...e }) => ({ ...e, emergencies: sos.filter(x => x.employeeId === e.id).map(x => x.id), certs: certs.filter(c => c.employeeId === e.id) }));
+  return emps.map(({ passwordHash: _, ...e }) => ({ ...e, emergencies: sos.filter(x => x.employeeId === e.id).map(x => x.id), openJobs: open.filter(x => x.employeeId === e.id).map(x => x.id), certs: certs.filter(c => c.employeeId === e.id) }));
 }
 export type EmployeeRow = Awaited<ReturnType<typeof getEmployees>>[number];
 

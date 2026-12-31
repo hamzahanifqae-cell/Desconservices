@@ -53,8 +53,8 @@ export default async function Requests({ searchParams }: { searchParams: Promise
         ))}</ul>
         <LiveSearch className="ms-auto" action="/admin/requests" q={q}><input type="hidden" name="tab" value={tab} />{Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<input className="form-control form-control-sm" style={{ maxWidth: 260 }} name="q" defaultValue={q} placeholder="Search ID, client, city, employee" autoComplete="off" /></LiveSearch>
       </div>
-      {(emp || client) && <div className="req-scope">{person && <Avatar name={person.name} photo={photoUrl(person)} size="sm" />}{!person && <i className="bi bi-buildings" />}
-        <span>{emp ? 'Jobs assigned to' : 'Requests from'} <b>{emp ? person?.name ?? 'this engineer' : company}</b></span><Link href="/admin/requests"><i className="bi bi-x-lg" />Show all requests</Link></div>}
+      {(emp || client) && <div className="req-scope">{person && <Avatar name={person.name} photo={photoUrl(person)} />}{!person && <i className="bi bi-buildings req-scope-ic" />}
+        <span className="req-scope-who">{emp ? 'Jobs assigned to' : 'Requests from'} <b>{emp ? person?.name ?? 'this engineer' : company}</b></span><Link href="/admin/requests" className="btn btn-sm btn-outline-primary"><i className="bi bi-list-ul" />Show all requests</Link></div>}
       <ul className="app-items d-lg-none">
         {rows.map(r => (
           <RequestItem key={r.id} href={`/admin/requests/${r.id}`} title={<Hit text={r.title} q={q} />} sub={<><HitCode id={r.id} q={q} />{' · '}<Hit text={r.client.name} q={q} />{' · '}<Hit text={`${r.plant.name}, ${r.plant.city}`} q={q} /></>} serviceId={r.serviceId} categoryId={r.category?.id} color={r.category?.color} status={r.status} urgency={r.urgency} tags={OPEN.includes(r.status) && !r.assignedAt ? <SlaChip {...r} /> : null}>

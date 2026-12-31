@@ -7,8 +7,9 @@ import { offerPercent, pickDiscount, promoFor, type Promo } from '@/lib/format';
 import { OfferBanner } from './banner';
 import { AskBox, useToast } from './interactive';
 import { send } from './online';
+import { PercentInput } from './percent-input';
 import { CategoryLogo } from './service-logos';
-import { Opt, Price, Req } from './ui';
+import { Opt, Price, Req, Tick } from './ui';
 
 type Saved = { title: string; description: string } & NonNullable<Promo>;
 type Cat = { id: string; name: string; color: string; active: boolean; services: { id: string; name: string; price: number | null; discount: number | null; active: boolean }[] };
@@ -49,16 +50,16 @@ export function BannerForm({ saved, catalog }: { saved: Saved | null; catalog: C
         <div className="card-body">
           <div className="row g-3">
             <div className={each ? 'col-12' : 'col-md-8'}><label className="form-label" htmlFor="bn-title">Heading<Req /></label><input id="bn-title" className="form-control" name="title" value={title} onChange={e => setTitle(e.target.value)} required minLength={3} maxLength={80} placeholder="e.g. Flat 30% discount on every service" /></div>
-            {!each && <div className="col-md-4"><label className="form-label" htmlFor="bn-percent">Discount in percent<Opt /></label><input id="bn-percent" type="number" inputMode="decimal" className="form-control" name="percent" min={0} max={99.99} step={0.01} value={percent} onChange={e => typePercent(e.target.value)} placeholder="e.g. 30" /><div className="form-text">Fills in the heading for you.</div></div>}
+            {!each && <div className="col-md-4"><label className="form-label" htmlFor="bn-percent">Discount in percent<Opt /></label><PercentInput id="bn-percent" name="percent" value={percent} onValue={typePercent} placeholder="e.g. 30" /><div className="form-text">Fills in the heading for you.</div></div>}
             <div className="col-12"><label className="form-label" htmlFor="bn-text">Description<Opt /></label><textarea id="bn-text" className="form-control" name="description" rows={2} maxLength={300} value={description} onChange={e => setDescription(e.target.value)} placeholder="e.g. Book any service before 31 January." /></div>
-            <div className="col-12"><div className="form-check"><input id="bn-each" type="checkbox" className="form-check-input" name="each" value="1" checked={each} onChange={e => toggle(e.target.checked)} /><label className="form-check-label" htmlFor="bn-each">Give each service its own discount</label></div>
+            <div className="col-12"><div className="form-check"><Tick id="bn-each" name="each" value="1" checked={each} onChange={e => toggle(e.target.checked)} /><label className="form-check-label" htmlFor="bn-each">Give each service its own discount</label></div>
               <div className="form-text">If a service already has its own discount in the catalog, the app asks you which one to use when you save{saved?.active ? '' : ' and the banner is on'}.</div></div>
           </div>
           {each && <div className="bn-list">{catalog.filter(c => c.services.length).map(c => (
             <fieldset key={c.id}><legend><CategoryLogo categoryId={c.id} color={c.color} size={24} /> {c.name}</legend>
               {c.services.map(v => (
                 <div className="bn-row" key={v.id}><label htmlFor={`bn-${v.id}`}>{v.name}</label><Price value={v.price} discount={shown(v)} />
-                  <span className="input-group"><input id={`bn-${v.id}`} type="number" inputMode="decimal" className="form-control" name={`d:${v.id}`} min={0} max={99.99} step={0.01} value={own[v.id] ?? ''} onChange={e => setOwn(o => ({ ...o, [v.id]: e.target.value }))} placeholder="0" /><span className="input-group-text">%</span></span></div>
+                  <PercentInput sign id={`bn-${v.id}`} name={`d:${v.id}`} value={own[v.id] ?? ''} onValue={x => setOwn(o => ({ ...o, [v.id]: x }))} placeholder="0" /></div>
               ))}</fieldset>
           ))}</div>}
           {err && <div className="alert alert-danger py-2 small mt-3 mb-0" role="alert">{err}</div>}

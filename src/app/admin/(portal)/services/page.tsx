@@ -1,6 +1,6 @@
 import { requireAdmin } from '@/lib/auth';
 import Link from 'next/link';
-import { asc } from 'drizzle-orm';
+import { asc, ne } from 'drizzle-orm';
 import { deleteService, setCategoryActive, setServiceActive } from '@/actions/catalog';
 import { db, schema as s } from '@/db';
 import { discountFor, OPEN } from '@/lib/format';
@@ -22,7 +22,7 @@ export default async function Services({ searchParams }: { searchParams: Promise
   const [catalog, banner, requests, engineers] = await Promise.all([
     getCatalog(), getBanner(),
     db.select({ serviceId: s.requests.serviceId, categoryId: s.requests.categoryId, status: s.requests.status }).from(s.requests),
-    db.select({ id: s.employees.id, name: s.employees.name, trade: s.employees.trade, photo: s.employees.photo, skills: s.employees.skills }).from(s.employees).orderBy(asc(s.employees.name)),
+    db.select({ id: s.employees.id, name: s.employees.name, trade: s.employees.trade, photo: s.employees.photo, skills: s.employees.skills }).from(s.employees).where(ne(s.employees.status, 'removed')).orderBy(asc(s.employees.name)),
   ]);
   const total = catalog.reduce((n, c) => n + c.services.length, 0);
   const visible = catalog.reduce((n, c) => n + (c.active ? c.services.filter(v => v.active).length : 0), 0);

@@ -9,7 +9,7 @@ import { ActionButton, ModalForm } from './interactive';
 import { PhotoField } from './photo';
 import { PriceFields } from './price-fields';
 import { Select } from './select';
-import { Avatar, Opt, Req } from './ui';
+import { Avatar, Opt, Req, Tick } from './ui';
 
 type Category = Omit<Catalog[number], 'services'>;
 type Service = Catalog[number]['services'][number];
@@ -48,7 +48,7 @@ function CategoryFields({ category, deletable = false }: { category?: Category; 
         </div></fieldset>
         <fieldset className="col-12"><legend className="form-label">Who can do this work?<Opt /></legend>
           <div className="cat-team">{engineers.map(e => (
-            <label key={e.id}><input type="checkbox" className="form-check-input" name="team" value={e.id} defaultChecked={!!category && e.skills.includes(category.id)} /><Avatar name={e.name} photo={photoUrl(e)} size="sm" /><span><b>{e.name}</b><small>{e.trade}</small></span></label>
+            <label key={e.id}><Tick name="team" value={e.id} defaultChecked={!!category && e.skills.includes(category.id)} /><Avatar name={e.name} photo={photoUrl(e)} size="sm" /><span><b>{e.name}</b><small>{e.trade}</small></span></label>
           ))}</div>
           <div className="form-text">These people are suggested first when you assign a job in this category.</div>
         </fieldset>

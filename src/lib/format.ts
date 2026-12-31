@@ -33,6 +33,8 @@ export const TARGET: Record<string, string> = { Emergency: 'within 24 hours', Ur
 export const byUrgency = (a: { urgency: string }, b: { urgency: string }) => URGENCIES.indexOf(a.urgency) - URGENCIES.indexOf(b.urgency);
 const URGENCIES = ['Emergency', 'Urgent', 'Normal'];
 export const EMP_STATUS: Record<string, [string, 'good' | 'warn' | 'bad']> = { available: ['Available', 'good'], on_job: ['On a job', 'warn'], leave: ['On leave', 'bad'] };
+/** Why an engineer cannot be deleted now, or '' when they can. */
+export const keepEmployee = (name: string, openJobs: number[]) => (openJobs.length ? `${name} is still on ${openJobs.slice(0, 3).map(code).join(', ')}${openJobs.length > 3 ? ` and ${openJobs.length - 3} more` : ''}. Assign someone else or finish the work first.` : '');
 /** Pakistan's main industrial cities and estates, A–Z (used wherever a city is chosen). */
 /** Engineer job titles offered when adding an employee (works even when nobody has been added yet). */
 export const TRADES = [
@@ -139,6 +141,8 @@ export function contractEnd(start: Date | string, months: number) {
 }
 /** YYYY-MM-DD for a date field. */
 export const dateInput = (v: Date) => v.toLocaleDateString('en-CA', { timeZone });
+/** The `max` of a date field: without it the browser lets people type a year of 6 digits. */
+export const LAST_DAY = '9999-12-31';
 /** The day the promised hours run out, e.g. tomorrow for an emergency. */
 export const dueDay = (urgency: string, from = new Date()) => dateInput(new Date(+from + (SLA_HOURS[urgency] ?? 72) * 36e5));
 /** "Today", "Yesterday" or the date, for grouping messages. */

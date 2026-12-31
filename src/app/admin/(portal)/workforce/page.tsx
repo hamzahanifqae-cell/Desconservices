@@ -1,11 +1,11 @@
 import { requireAdmin } from '@/lib/auth';
 import { addEmployee } from '@/actions/portal';
 import { getCatalog, getEmployees } from '@/lib/queries';
-import { CITIES, TRADES, certState, daysUntil, photoUrl } from '@/lib/format';
+import { CITIES, LAST_DAY, TRADES, certState, dateInput, daysUntil, photoUrl } from '@/lib/format';
 import { Avatar, Opt, Req } from '@/components/ui';
 import { ServiceLogo } from '@/components/service-logos';
 import { ModalForm } from '@/components/interactive';
-import { GivenPasswordInput, EmailInput, NameInput, PhoneInput } from '@/components/fields';
+import { DateInput, GivenPasswordInput, EmailInput, NameInput, PhoneInput } from '@/components/fields';
 import { PhotoField } from '@/components/photo';
 import { WorkforceTable } from '@/components/forms';
 import { Select } from '@/components/select';
@@ -71,7 +71,7 @@ export default async function Workforce() {
             <div className="col-sm-6"><label className="form-label">City<Req /></label><Select name="city" options={CITIES.map(c => ({ value: c, label: c, icon: 'bi-geo-alt' }))} /></div>
             <div className="col-sm-6"><label className="form-label">Phone<Opt /></label><PhoneInput name="phone" /></div>
             <div className="col-sm-6"><label className="form-label">Certificate<Opt /></label><input className="form-control" name="cert" placeholder="e.g. PEC Registration" /></div>
-            <div className="col-sm-6"><label className="form-label">Valid until<Opt /></label><input type="date" className="form-control" name="certExp" /></div>
+            <div className="col-sm-6"><label className="form-label">Valid until<Opt /></label><DateInput name="certExp" aria-label="Valid until" min={dateInput(new Date())} max={LAST_DAY} /></div>
           </div>
         </ModalForm>
       </>} /></div>

@@ -29,7 +29,9 @@ export function Select({ name, options, value, defaultValue, onChange, size, cla
     const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
     const want = Math.min(300, options.length * 40 + 12);
     const up = below < want && above > below;
-    setPos({ left: r.left, top: up ? r.top - 6 : r.bottom + 6, width: Math.max(r.width, 200), up, maxH: Math.max(140, Math.min(300, up ? above : below)) });
+    // too wide to start at the button's left side: end at its right side instead, and never leave the screen
+    const wide = Math.max(r.width, 200), w = Math.max(wide, list.current?.offsetWidth ?? 0), end = document.documentElement.clientWidth - 12;
+    setPos({ left: r.left + w <= end ? r.left : Math.max(12, Math.min(r.right, end) - w), top: up ? r.top - 6 : r.bottom + 6, width: wide, up, maxH: Math.max(140, Math.min(300, up ? above : below)) });
   }, [options.length]);
 
   const show = () => { setActive(Math.max(0, options.findIndex(o => o.value === current))); place(); setOpen(true); };

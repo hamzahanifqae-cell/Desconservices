@@ -75,7 +75,7 @@ export const employees = pgTable('employees', {
   trade: text('trade').notNull(),
   skills: text('skills').array().notNull(), // category ids
   city: text('city').notNull(),
-  status: text('status').notNull().default('available'), // available | on_job | leave
+  status: text('status').notNull().default('available'), // available | on_job | leave | removed (deleted by the office; only the name stays, on the jobs they did)
   rating: real('rating').notNull().default(4.5),
   jobs: integer('jobs').notNull().default(0),
   experience: integer('experience').notNull().default(1),

@@ -3,18 +3,18 @@
 import { checkNewPassword, emailError, givenPasswordError, nameError, noInbox, phoneError } from '@/lib/validate';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
-import { and, eq, inArray, isNotNull, isNull, lte, ne, not } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, isNull, lte, ne, not } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { db, schema as s } from '@/db';
 import { clientToChange, createSession, currentAdmin, currentClient, currentEmployee } from '@/lib/auth';
 import { clearAttempts, countAttempt, tooMany } from '@/lib/throttle';
-import { notify, setStatus, fileProblem, readPhoto, runQueue, saveFiles, setClientPhoto, setPhoto, str } from '@/lib/mutate';
+import { dropImage, notify, setStatus, fileProblem, readPhoto, runQueue, saveFiles, setClientPhoto, setPhoto, str } from '@/lib/mutate';
 import { TERMS_VERSION, termsText } from '@/lib/emergency';
 import { accountBlockedEmail, chatBlockedEmail, editAnsweredEmail, editAskedEmail, emergencyEmail, leaveAskedEmail } from '@/lib/email-templates';
 import { adminInbox, appUrl, sendMail } from '@/lib/mail';
 import { finishDraft } from '@/lib/drafts';
-import { beforeBlock, cameFromQueue, emergencyJobs, getBanner, getLeave } from '@/lib/queries';
-import { AMC_SERVICE, ASSIGNABLE, assignHold, canEdit, CITIES, code, CONTRACT_MONTHS, contractPeriod, dateInput, fmtDate, fmtTime, OPEN, discountFor, priceTag, TARGET, type Role, validId, viewerOf, type Viewer } from '@/lib/format';
+import { beforeBlock, cameFromQueue, emergencyJobs, getBanner, getLeave, unfinishedJobs } from '@/lib/queries';
+import { AMC_SERVICE, ASSIGNABLE, assignHold, canEdit, CITIES, code, CONTRACT_MONTHS, contractPeriod, dateInput, fmtDate, fmtTime, keepEmployee, OPEN, discountFor, priceTag, TARGET, type Role, validId, viewerOf, type Viewer } from '@/lib/format';
 
 /** A question the office answers before something is saved. The form is then sent again with the chosen value as `answer`. */
 export type Ask = { title: string; text: string; lines?: { name: string; note: string }[]; options: { value: string; label: string }[] };
@@ -446,7 +446,7 @@ export async function assignRequest(id: number, employeeIds: string[]): Promise<
   // the office decides how many to send, whatever number the client asked for
   if (!employeeIds.length) return fail('Select at least one employee.');
   const emps = await db.select().from(s.employees).where(inArray(s.employees.id, employeeIds));
-  if (emps.length !== employeeIds.length) return fail('Unknown employee selected.');
+  if (emps.length !== employeeIds.length || emps.some(e => e.status === 'removed')) return fail('Unknown employee selected.');
   if (emps.some(e => e.status === 'leave')) return fail('One of the selected employees is on leave.');
   if (r.urgency === 'Emergency') {
     const taken = (await emergencyJobs()).find(x => x.id !== id && employeeIds.includes(x.employeeId));
@@ -516,6 +516,9 @@ export async function addEmployee(fd: FormData): Promise<Result> {
   const email = str(fd, 'email').toLowerCase(), phone = str(fd, 'phone');
   const wrong = nameError(name) || emailError(email) || (phone && phoneError(phone));
   if (wrong) return fail(wrong);
+  const cert = str(fd, 'cert'), certExp = str(fd, 'certExp');
+  if (certExp && (!/^\d{4}-\d{2}-\d{2}$/.test(certExp) || isNaN(+new Date(certExp)))) return fail('Please choose a valid date for the certificate.');
+  if (certExp && certExp < dateInput(new Date())) return fail('“Valid until” cannot be before today.');
   const [exists] = await db.select({ id: s.employees.id }).from(s.employees).where(eq(s.employees.email, email));
   if (exists) return fail('An employee with this email already exists.');
   const photo = await readPhoto(fd);
@@ -526,8 +529,7 @@ export async function addEmployee(fd: FormData): Promise<Result> {
   const id = `e${Date.now().toString(36)}`;
   const passwordHash = await bcrypt.hash(pw.password, 10);
   await db.insert(s.employees).values({ id, name, email, passwordHash, trade: str(fd, 'trade'), skills: [str(fd, 'skill')], city: str(fd, 'city'), phone: phone || '—', experience: Number(fd.get('experience')) || 1 });
-  const cert = str(fd, 'cert');
-  if (cert) await db.insert(s.certificates).values({ employeeId: id, name: cert, expiresAt: str(fd, 'certExp') ? new Date(str(fd, 'certExp')) : new Date(Date.now() + 365 * 864e5) });
+  if (cert) await db.insert(s.certificates).values({ employeeId: id, name: cert, expiresAt: certExp ? new Date(certExp) : new Date(Date.now() + 365 * 864e5) });
   if (photo) await setPhoto(id, photo);
   return done({ message: `${name} added — they can sign in with ${email}` });
 }
@@ -543,6 +545,29 @@ export async function resetEmployeePassword(employeeId: string, fd: FormData): P
   await db.update(s.employees).set({ passwordHash: await bcrypt.hash(pw.password, 10) }).where(eq(s.employees.id, e.id));
   await db.delete(s.sessions).where(and(eq(s.sessions.role, 'employee'), eq(s.sessions.userId, e.id)));
   return done({ message: `New password set for ${e.name}` });
+}
+
+/** Deletes an engineer. Someone who has worked on requests leaves only their name, so those jobs and reports stay complete. */
+export async function deleteEmployee(employeeId: string): Promise<Result> {
+  const a = await admin(); if (!a) return fail('Please sign in again.');
+  const gone = await db.transaction(async tx => {
+    const [e] = await tx.select().from(s.employees).where(and(eq(s.employees.id, String(employeeId)), ne(s.employees.status, 'removed'))).for('update'); // nobody can assign them meanwhile
+    if (!e) return 'This employee no longer exists.';
+    const keep = keepEmployee(e.name, (await unfinishedJobs(e.id, tx)).map(r => r.id));
+    if (keep) return keep;
+    const [[jobs], [reports]] = [await tx.select({ n: count() }).from(s.assignments).where(eq(s.assignments.employeeId, e.id)), await tx.select({ n: count() }).from(s.reports).where(eq(s.reports.employeeId, e.id))];
+    await tx.delete(s.sessions).where(and(eq(s.sessions.role, 'employee'), eq(s.sessions.userId, e.id)));
+    await tx.delete(s.passwordResets).where(and(eq(s.passwordResets.role, 'employee'), eq(s.passwordResets.userId, e.id)));
+    await tx.delete(s.notifications).where(eq(s.notifications.to, `emp:${e.id}`));
+    await tx.delete(s.chatBlocks).where(eq(s.chatBlocks.person, `emp:${e.id}`));
+    await tx.delete(s.certificates).where(eq(s.certificates.employeeId, e.id));
+    if (jobs.n || reports.n) await tx.update(s.employees).set({ status: 'removed', email: `deleted-${e.id}`, passwordHash: '', phone: '—', photo: null, skills: [] }).where(eq(s.employees.id, e.id));
+    else await tx.delete(s.employees).where(eq(s.employees.id, e.id));
+    return e;
+  });
+  if (typeof gone === 'string') return fail(gone);
+  await dropImage(gone.photo);
+  return done({ message: `${gone.name} deleted` });
 }
 
 /** The office can change anyone's picture. */

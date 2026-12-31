@@ -7,7 +7,7 @@ import { askLeave, completeSafety, holdJob, resumeJob, submitReport, withdrawLea
 import { requireEmployee } from '@/lib/auth';
 import { cameFromQueue, getLeave, getRequestDetail } from '@/lib/queries';
 import { ago, fmtDate, fmtDT, isAmc } from '@/lib/format';
-import { Card, Chip, JobHero, StatusBadge, Stepper, Urgency, Opt, Req } from '@/components/ui';
+import { Card, Chip, JobHero, StatusBadge, Stepper, Urgency, Opt, Req, Tick } from '@/components/ui';
 import { ActionButton, ModalForm, SignaturePad } from '@/components/interactive';
 import { ServiceScope } from '@/components/request-fields';
 import { ContractPeriod, FileChips, Messages, ReportCard, ReviewCard, TeamCard } from '@/components/request-detail';
@@ -50,7 +50,7 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
     {myLeave === 'refused' && <div className="alert alert-warning small"><i className="bi bi-info-circle me-1" />The office could not approve your leave. Please go on with this job.</div>}
     <ModalForm trigger={<><i className="bi bi-play-fill" /> Start work</>} triggerClass="btn btn-primary w-100" title="Safety checklist" action={safetyAction.bind(null, r.id)} submitLabel="Start work" hideCancel>
       <p className="small text-muted">Tick every item before starting work.<Req /></p>
-      {SAFETY.map((t, i) => <div className="form-check check-row border rounded p-3 mb-2" key={t}><input className="form-check-input" type="checkbox" name="check" value={i} required id={`sf${i}`} /><label className="form-check-label" htmlFor={`sf${i}`}>{t}</label></div>)}
+      {SAFETY.map((t, i) => <div className="form-check check-row border rounded p-3 mb-2" key={t}><Tick name="check" value={i} required id={`sf${i}`} /><label className="form-check-label" htmlFor={`sf${i}`}>{t}</label></div>)}
     </ModalForm><div className="small text-muted mt-2">Press this at the plant. You will complete the safety checklist first.</div>
     {canAsk && <ModalForm trigger={<><i className="bi bi-moon" /> Ask for leave</>} triggerClass="btn btn-outline-secondary w-100 mt-3" title="Ask for leave" action={askLeave.bind(null, r.id)} submitLabel="Send request"><LeaveReason /></ModalForm>}</>;
   else if (r.status === 'in_progress') next = <>

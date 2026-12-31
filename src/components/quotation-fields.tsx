@@ -2,6 +2,7 @@
 /* The office's quotation form, with the total worked out while typing. The Server Action works it out again. */
 import { useState } from 'react';
 import { MAX_PRICE, rupees } from '@/lib/format';
+import { PercentInput } from './percent-input';
 import { Select } from './select';
 import { Opt, Req } from './ui';
 
@@ -20,7 +21,8 @@ export function QuotationFields({ price, discount, from }: { price: number | nul
       <div className="row g-3 mb-3">
         <div className="col-sm-6"><label className="form-label">Discount</label><Select name="discountKind" ariaLabel="Discount" value={kind} onChange={k => { setKind(k); setValue(''); }} options={[{ value: '', label: 'No discount' }, { value: 'percent', label: 'Percent (%)', icon: 'bi-percent' }, { value: 'rupees', label: 'Rupees (Rs)', icon: 'bi-cash' }]} /></div>
         {kind && <div className="col-sm-6"><label className="form-label" htmlFor="qt-value">{kind === 'percent' ? 'Percent off' : 'Rupees off'}<Req /></label>
-          <input id="qt-value" type="number" inputMode="decimal" className="form-control" name="discountValue" min={kind === 'percent' ? 0.01 : 1} max={kind === 'percent' ? 99.99 : Math.max(1, a - 1)} step={kind === 'percent' ? 0.01 : 1} value={value} onChange={e => setValue(e.target.value)} required placeholder={kind === 'percent' ? 'e.g. 10' : 'e.g. 2500'} /></div>}
+          {kind === 'percent' ? <PercentInput id="qt-value" name="discountValue" value={value} onValue={setValue} required placeholder="e.g. 10" />
+            : <input id="qt-value" type="number" inputMode="numeric" className="form-control" name="discountValue" min={1} max={Math.max(1, a - 1)} step={1} value={value} onChange={e => setValue(e.target.value)} required placeholder="e.g. 2500" />}</div>}
       </div>
       <dl className="qt-sums" aria-live="polite">
         {kind && <><div><dt>Original amount</dt><dd>{rupees(a)}</dd></div><div className="qt-off"><dt>Discount</dt><dd>− {rupees(off)}</dd></div></>}

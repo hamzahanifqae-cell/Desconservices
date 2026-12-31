@@ -224,6 +224,11 @@ export const Brand = () => (
   </>
 );
 
+/** A tick box (or a round option) drawn by the app. Phone browsers with their own dark mode wash out the standard box, so its tick could not be seen. */
+export const Tick = ({ type = 'checkbox', ...p }: Omit<React.ComponentProps<'input'>, 'type' | 'className'> & { type?: 'checkbox' | 'radio' }) => (
+  <span className="tick"><input type={type} {...p} /><span aria-hidden="true"><i className={`bi ${type === 'radio' ? 'bi-circle-fill' : 'bi-check-lg'}`} /></span></span>
+);
+
 /* ---------- form labels: every field says whether it must be filled in ---------- */
 export const Req = () => <span className="lbl-req" title="Required" aria-hidden="true"> *</span>;
 export const Opt = () => <span className="lbl-opt"> (optional)</span>;

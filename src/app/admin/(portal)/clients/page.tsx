@@ -35,9 +35,10 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
     const last = rs.reduce<Date | null>((m, r) => { const d = new Date(r.createdAt); return !m || d > m ? d : m; }, null);
     return { c, rs, open, ps, last, emergency: open.some(r => r.urgency === 'Emergency'), rated: rs.filter(r => r.rating).map(r => r.rating!), ct: contracts.filter(k => k.clientId === c.id) };
   }).filter(x => !needle || `${x.c.name} ${x.c.industry} ${x.c.city} ${x.c.contactName} ${x.c.email} ${x.ps.map(p => `${p.name} ${p.city}`).join(' ')}`.toLowerCase().includes(needle));
+  const empty = !(showApps ? applications : showActivity ? activity : showTop ? top : rows).length;
 
   return (
-    <div className="card">
+    <div className={`card ${empty ? 'card-none' : ''}`}>
       <div className="card-header d-flex flex-wrap gap-2 align-items-center">
         <ul className="nav nav-pills">
           <li className="nav-item"><Link className={`nav-link py-1 ${companies ? 'active' : 'text-dark'}`} href="/admin/clients">Companies <span className="badge bg-light text-dark">{clients.length}</span></Link></li>
@@ -47,7 +48,8 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         </ul>
         {id && showApps ? <span className="small text-muted ms-2"><i className="bi bi-bell me-1" />Opened from notification · #{id}</span> : null}
         {companies && <LiveSearch className="ms-auto" action="/admin/clients" q={q}><input className="form-control form-control-sm" style={{ maxWidth: 260 }} name="q" defaultValue={q} placeholder="Search company, contact, plant" autoComplete="off" /></LiveSearch>}
-        <div className={companies ? '' : 'ms-auto'}><AddClient /></div>
+        {/* on a phone with an empty list, the button comes under the message instead, the same on every tab */}
+        <div className={`add-wide ${companies ? '' : 'ms-auto'} ${empty ? 'd-none d-lg-block' : ''}`}><AddClient /></div>
       </div>
       {showApps ? (
         <ClientApplications items={applications} />
@@ -94,6 +96,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
           </tbody>
         </table></div>
       </>)}
+      {empty && <div className="add-wide d-lg-none px-3 pb-3"><AddClient /></div>}
     </div>
   );
 }

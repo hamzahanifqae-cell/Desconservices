@@ -93,8 +93,8 @@ export function TeamCard({ r }: { r: RequestDetail }) {
       {r.teamFull.length ? r.teamFull.map(e => { const c = certState(e.certs); return (
         <div key={e.id} className="team-row d-flex gap-2 align-items-center mb-3"><Avatar name={e.name} photo={photoUrl(e)} />
           <div className="flex-grow-1 min-w-0 lh-sm"><div className="fw-semibold text-dark">{e.name}</div><div className="small text-muted">{e.trade} · {e.experience} yrs</div><div className="small"><RatingText rating={e.rating} jobs={e.jobs} /> <span className="text-muted">· {e.jobs} jobs</span></div></div>
-          <div className="text-end"><Chip cls={c.cls} icon="bi-patch-check">{c.cls === 'good' ? 'Certified' : c.text}</Chip>
-            <div className="small text-muted mt-1">{r.status !== 'assigned' ? 'On the team' : e.status === 'on_job' ? 'Busy now' : e.status === 'leave' ? 'On leave' : 'Ready'}</div></div>
+          <div className="text-end">{e.status !== 'removed' && <Chip cls={c.cls} icon="bi-patch-check">{c.cls === 'good' ? 'Certified' : c.text}</Chip>}
+            <div className="small text-muted mt-1">{e.status === 'removed' ? 'No longer works here' : r.status !== 'assigned' ? 'On the team' : e.status === 'on_job' ? 'Busy now' : e.status === 'leave' ? 'On leave' : 'Ready'}</div></div>
         </div>); }) : <div className="text-muted small">Not assigned yet.</div>}
     </Card>
   );

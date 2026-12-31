@@ -1,7 +1,7 @@
 'use client';
 /* Client-side interactive components: modals, toasts, menus, live refresh, signature pad and sign-in form. */
 import { endDraft } from './drafts';
-import { createContext, useActionState, useCallback, useContext, useEffect, useOptimistic, useRef, useState, useTransition, type PointerEvent as DragEvent, type ReactNode } from 'react';
+import { createContext, useActionState, useCallback, useContext, useEffect, useOptimistic, useRef, useState, useTransition, type PointerEvent as DragEvent, type ReactNode, type TouchEvent } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { usePathname, useRouter } from 'next/navigation';
@@ -14,7 +14,7 @@ import { EmailInput, NameInput, PhoneInput } from './fields';
 import { isOutdated, reachable, send, updateTab, watchForms } from './online';
 import { Select } from './select';
 import { ServiceLogo } from './service-logos';
-import { Avatar, Brand, FoundIn, Hit, HitCode, leadOf, Opt, Req, StatusBadge } from './ui';
+import { Avatar, Brand, FoundIn, Hit, HitCode, leadOf, Opt, Req, StatusBadge, Tick } from './ui';
 
 /* ---------- toasts ---------- */
 type Toast = { id: number; text: string; error?: boolean };
@@ -121,8 +121,22 @@ export function VxCarousel({ slides, seconds = 6 }: { slides: VxSlide[]; seconds
   useEffect(() => { if (paused) return; const t = setTimeout(() => setI(v => (v + 1) % slides.length), seconds * 1000); return () => clearTimeout(t); }, [i, tick, paused, slides.length, seconds]);
   const go = (n: number) => { setI((n + slides.length) % slides.length); setTick(t => t + 1); };
   const s = slides[i];
+  // a finger moves the slide sideways; up and down still scrolls the page (touch-action in the css)
+  const body = useRef<HTMLDivElement>(null), from = useRef<{ x: number; y: number } | null>(null);
+  const moved = (e: TouchEvent<HTMLElement>) => {
+    const t = e.changedTouches[0], x = from.current ? t.clientX - from.current.x : 0;
+    return from.current && Math.abs(x) > 8 && Math.abs(x) > Math.abs(t.clientY - from.current.y) ? x : 0;
+  };
+  const letGo = (x = 0) => {
+    if (body.current) body.current.style.translate = '';
+    from.current = null; setPaused(false);
+    if (Math.abs(x) > 40) go(x < 0 ? i + 1 : i - 1);
+  };
   return (
-    <div className="card vx-banner h-100" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <div className="card vx-banner h-100" onPointerEnter={e => { if (e.pointerType === 'mouse') setPaused(true); }} onPointerLeave={e => { if (e.pointerType === 'mouse') setPaused(false); }}
+      onTouchStart={e => { if (e.touches.length > 1) return letGo(); from.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; setPaused(true); }}
+      onTouchMove={e => { if (from.current && body.current) body.current.style.translate = `${moved(e)}px`; }}
+      onTouchEnd={e => letGo(moved(e))} onTouchCancel={() => letGo()}>
       <div className="vx-banner-pattern" aria-hidden="true" />
       <i className={`bi ${s.icon} vx-banner-watermark`} aria-hidden="true" key={`w${i}`} />
       <div className="vx-banner-top">
@@ -133,7 +147,7 @@ export function VxCarousel({ slides, seconds = 6 }: { slides: VxSlide[]; seconds
           <button type="button" aria-label="Next" onClick={() => go(i + 1)}><i className="bi bi-chevron-right" /></button>
         </div>
       </div>
-      <div className="vx-banner-body" key={i}>
+      <div className="vx-banner-body" key={i} ref={body}>
         <div className="vx-banner-text">
           <h5>{s.title}</h5>
           <p>{s.sub}</p>
@@ -327,8 +341,9 @@ export function ModalForm({ trigger, triggerClass = 'btn btn-primary', title, ac
       <button type="button" className={triggerClass} onClick={() => setOpen(true)}>{trigger}</button>
       {open && (
         <Modal title={title} onClose={close} size={size}>
-          {/* onSubmit (not a form action) so React does not clear what was typed when the server returns an error. */}
-          <form onSubmit={e => {
+          {/* onSubmit (not a form action) so React does not clear what was typed when the server returns an error.
+              autoComplete off: the browser's list of old entries covers the form, and stays behind when the phone keyboard closes. */}
+          <form autoComplete="off" onSubmit={e => {
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
             const body = e.currentTarget.querySelector('.modal-body');
@@ -828,7 +843,7 @@ export function LoginForm({ role, needsPassword, passwordOptional, demo, demoPas
               <button type="button" className="auth-eye" onClick={() => setShow(!show)} title={show ? 'Hide password' : 'Show password'}><i className={`bi ${show ? 'bi-eye-slash' : 'bi-eye'}`} /></button></div>
             {/* After the password box, so Tab goes from the email straight to the password. */}
             <Link href={`/${role}/forgot`} className="small vx-forgot vx-forgot-top">Forgot password?</Link></div>
-          {needsPassword && !passwordOptional && <div className="form-check mb-3 mt-3"><input className="form-check-input" type="checkbox" id="remember" defaultChecked /><label className="form-check-label" htmlFor="remember">Remember me</label></div>}
+          {needsPassword && !passwordOptional && <div className="form-check mb-3 mt-3"><Tick id="remember" defaultChecked /><label className="form-check-label" htmlFor="remember">Remember me</label></div>}
         </>}
         {state.error && !over && <div className="alert alert-danger py-2 small" role="alert">{state.error}{waiting && <> Please wait before you try again, or use “Forgot password?”.</>}</div>}
         {over && <div className="alert alert-info py-2 small" role="status">You can try again now.</div>}
